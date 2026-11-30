@@ -1,5 +1,4 @@
 import type { ApiRequest, ApiResponse } from "../server/memory-api";
-import { app } from "../server/index";
 
 export const config = { api: { bodyParser: false } };
 
@@ -16,8 +15,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   if (path === "/api/_debug") {
+    let app = "not-loaded";
+    try {
+      await import("../server/index");
+      app = "ok";
+    } catch (error) {
+      app = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    }
     sendJson(res, 200, {
-      app: "loaded",
+      app,
       databaseUrl: Boolean(process.env.DATABASE_URL),
       jwtSecret: Boolean(process.env.JWT_SECRET),
       nodeEnv: process.env.NODE_ENV ?? "unset",
@@ -25,11 +31,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  try {
-    return app(req as never, res as never);
-  } catch (error) {
-    sendJson(res, 500, {
-      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-    });
-  }
+  const { app } = await import("../server/index");
+  return app(req as never, res as never);
 }

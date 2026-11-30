@@ -5,6 +5,11 @@
   "devCommand": "expo",
   "cleanUrls": true,
   "framework": null,
+  "functions": {
+    "api/[...path].ts": {
+      "includeFiles": "server/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/:path((?!api/|_expo/|assets/|favicon\\.ico|metadata\\.json).*)",
