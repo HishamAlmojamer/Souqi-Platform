@@ -6,7 +6,9 @@ import { config } from "./config";
 import { prisma } from "./db";
 import { ApiError, asyncRoute } from "./http";
 
-const secretKey = new TextEncoder().encode(config.jwtSecret);
+function getSecretKey() {
+  return new TextEncoder().encode(config.jwtSecret);
+}
 
 export interface AuthAccount {
   id: string;
@@ -47,7 +49,7 @@ export async function issueToken(account: AuthAccount): Promise<string> {
     .setSubject(account.id)
     .setIssuedAt()
     .setExpirationTime("15m")
-    .sign(secretKey);
+    .sign(getSecretKey());
 }
 
 const refreshTokenTtlMs = 30 * 24 * 60 * 60 * 1000;
@@ -119,7 +121,7 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
   }
 
   try {
-    const { payload } = await jwtVerify(token, secretKey, {
+    const { payload } = await jwtVerify(token, getSecretKey(), {
       algorithms: ["HS256"],
     });
     if (!payload.sub) {

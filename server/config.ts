@@ -18,8 +18,12 @@ function parsePort(): number {
 }
 
 export const config = {
-  databaseUrl: requiredEnv("DATABASE_URL"),
-  jwtSecret: requiredEnv("JWT_SECRET"),
+  get databaseUrl() {
+    return requiredEnv("DATABASE_URL");
+  },
+  get jwtSecret() {
+    return requiredEnv("JWT_SECRET");
+  },
   port: parsePort(),
   allowedOrigins: (process.env.ALLOWED_ORIGINS ?? "")
     .split(",")
