@@ -7,7 +7,7 @@
   "framework": null,
   "functions": {
     "api/[...path].ts": {
-      "includeFiles": "server/**"
+      "includeFiles": "server-dist/**"
     }
   },
   "rewrites": [

@@ -1,5 +1,6 @@
 import type { ApiRequest, ApiResponse } from "../server/memory-api";
-import { app } from "../server/index";
+
+type ServerModule = typeof import("../server/index");
 
 export const config = { api: { bodyParser: false } };
 
@@ -16,6 +17,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   try {
+    const { app } = (await import("../server-dist/server/index.js")) as ServerModule;
     return app(req as never, res as never);
   } catch (error) {
     sendJson(res, 500, {
