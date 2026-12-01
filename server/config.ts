@@ -1,4 +1,5 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config();
 
 function requiredEnv(name: string): string {
   const value = process.env[name]?.trim();
