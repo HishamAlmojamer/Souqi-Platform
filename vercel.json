@@ -6,11 +6,15 @@
   "cleanUrls": true,
   "framework": null,
   "functions": {
-    "api/[...path].ts": {
+    "api/index.ts": {
       "includeFiles": "server-dist/**"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index.ts"
+    },
     {
       "source": "/:path((?!api/|_expo/|assets/|favicon\\.ico|metadata\\.json).*)",
       "destination": "/"
