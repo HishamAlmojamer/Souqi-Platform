@@ -7,7 +7,7 @@ import { assertPermission, ROLE_SETS } from "../domain/permissions";
 import { assertTransition, INSPECTION_REPORT_TRANSITIONS } from "../domain/transitions";
 import { ApiError, asyncRoute, routeParam } from "../http";
 import { createInspectionReportSchema, inspectionStatusSchema } from "../validation";
-import { assertOrganizationObjectKey } from "./products";
+import { assertOrganizationObjectKey } from "./products.js";
 
 export const inspectionsRouter = Router();
 

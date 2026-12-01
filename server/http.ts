@@ -6,7 +6,7 @@ import type {
   Response,
 } from "express";
 import { ZodError } from "zod";
-import { isKnownPrismaError } from "./db";
+import { isKnownPrismaError } from "./db.js";
 
 export class ApiError extends Error {
   constructor(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { AccessContext } from "./auth";
+import type { AccessContext } from "./auth.js";
 import {
   assertPermission,
   assertRole,
@@ -10,8 +10,8 @@ import {
   PERMISSION_KEYS,
   permissionsForRole,
   ROLE_SETS,
-} from "./domain/permissions";
-import { validateRequirements } from "./domain/rules";
+} from "./domain/permissions.js";
+import { validateRequirements } from "./domain/rules.js";
 import {
   ESCROW_CONDITION_TRANSITIONS,
   ESCROW_HOLD_TRANSITIONS,
@@ -24,8 +24,8 @@ import {
   SAMPLE_TRANSITIONS,
   SHIPMENT_TRANSITIONS,
   assertTransition,
-} from "./domain/transitions";
-import { ApiError } from "./http";
+} from "./domain/transitions.js";
+import { ApiError } from "./http.js";
 import {
   adminCreateAccountSchema,
   createEscrowSchema,
@@ -39,7 +39,7 @@ import {
   registerSchema,
   sendMessageSchema,
   shipmentEventSchema,
-} from "./validation";
+} from "./validation.js";
 
 function context(role: AccessContext["role"], isPlatformAdmin = false): AccessContext {
   return {

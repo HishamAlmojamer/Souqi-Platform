@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import bcrypt from 'bcryptjs';
-import { SignJWT, jwtVerify } from 'jose';
 import { ZodError } from 'zod';
 
 import {
@@ -9,7 +8,7 @@ import {
   ROLE_PERMISSION_KEYS,
   type AppRole,
 } from '../src/state/permissions';
-import { loginSchema, refreshTokenSchema, registerSchema } from './validation';
+import { loginSchema, refreshTokenSchema, registerSchema } from './validation.js';
 
 export type ApiRequest = {
   method?: string;
@@ -130,12 +129,17 @@ function toClientAccount(account: Account) {
   };
 }
 
+async function getJose() {
+  return import('jose');
+}
+
 function findAccountByEmail(email: string) {
   return [...state.accounts.values()].find((account) => account.email === email);
 }
 
 async function issueSession(account: Account) {
-  const token = await new SignJWT({
+  const jose = await getJose();
+  const token = await new jose.SignJWT({
     accountType: account.accountType,
     isPlatformAdmin: false,
   })
@@ -162,7 +166,8 @@ async function requireAccount(req: ApiRequest): Promise<Account | null> {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, state.secret);
+    const jose = await getJose();
+    const { payload } = await jose.jwtVerify(token, state.secret);
     return payload.sub ? state.accounts.get(payload.sub) ?? null : null;
   } catch {
     return null;

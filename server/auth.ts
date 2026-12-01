@@ -1,10 +1,9 @@
 import type { MembershipRole, OrganizationStatus, OrganizationType } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import type { RequestHandler } from "express";
-import { SignJWT, jwtVerify } from "jose";
-import { config } from "./config";
-import { prisma } from "./db";
-import { ApiError, asyncRoute } from "./http";
+import { config } from "./config.js";
+import { prisma } from "./db.js";
+import { ApiError, asyncRoute } from "./http.js";
 
 function getSecretKey() {
   return new TextEncoder().encode(config.jwtSecret);
@@ -40,8 +39,13 @@ declare global {
   }
 }
 
+async function getJose() {
+  return import("jose");
+}
+
 export async function issueToken(account: AuthAccount): Promise<string> {
-  return new SignJWT({
+  const jose = await getJose();
+  return new jose.SignJWT({
     accountType: account.accountType,
     isPlatformAdmin: account.isPlatformAdmin,
   })
@@ -121,7 +125,8 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
   }
 
   try {
-    const { payload } = await jwtVerify(token, getSecretKey(), {
+    const jose = await getJose();
+    const { payload } = await jose.jwtVerify(token, getSecretKey(), {
       algorithms: ["HS256"],
     });
     if (!payload.sub) {
