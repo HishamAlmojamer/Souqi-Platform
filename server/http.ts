@@ -114,12 +114,15 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
         return;
       case "P1001":
       case "P1002":
+      case "P2005":
+      case "P2006":
+      case "P2008":
       case "P2021":
       case "P2022":
         res.status(503).json({
           code: "DATABASE_UNAVAILABLE",
-          error: "قاعدة البيانات غير متاحة حاليًا",
-          message: "قاعدة البيانات غير متاحة حاليًا",
+          error: "قاعدة البيانات غير متاحة حاليًا. تأكد من تشغيل قاعدة البيانات وتطبيق migrations.",
+          message: "قاعدة البيانات غير متاحة حاليًا. تأكد من تشغيل قاعدة البيانات وتطبيق migrations.",
           ...(rid ? { requestId: rid } : {}),
         });
         return;

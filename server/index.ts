@@ -179,6 +179,14 @@ export function createApp() {
 export const app = createApp();
 
 if (require.main === module) {
+  (async () => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      console.log("✓ Database connection verified");
+    } catch {
+      console.error("✗ Database connection failed. Run: docker compose up -d database && npx prisma migrate deploy");
+    }
+  })();
   const server = app.listen(config.port, () => {
     console.log(`Souqi API listening on http://localhost:${config.port}`);
   });
