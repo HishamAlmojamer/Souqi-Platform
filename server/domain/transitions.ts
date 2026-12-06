@@ -1,8 +1,11 @@
 import type {
+  BusinessOrderStatus,
   EscrowConditionStatus,
   EscrowHoldStatus,
   InspectionReportStatus,
+  ManufacturingProjectStatus,
   MessageThreadStatus,
+  QualityInspectionStatus,
   MilestoneStatus,
   ProductStatus,
   PurchaseOrderStatus,
@@ -24,10 +27,11 @@ export const RFQ_TRANSITIONS: TransitionMap<RFQStatus> = {
 
 export const QUOTE_TRANSITIONS: TransitionMap<QuoteStatus> = {
   DRAFT: ["SUBMITTED", "WITHDRAWN"],
-  SUBMITTED: ["SUPERSEDED", "WITHDRAWN", "LOST"],
+  SUBMITTED: ["SUPERSEDED", "WITHDRAWN", "LOST", "AWARDED"],
   SUPERSEDED: [],
   WITHDRAWN: [],
   LOST: [],
+  AWARDED: [],
 };
 
 export const PURCHASE_ORDER_TRANSITIONS: TransitionMap<PurchaseOrderStatus> = {
@@ -110,6 +114,36 @@ export const SHIPMENT_TRANSITIONS: TransitionMap<ShipmentStatus> = {
   DELIVERED: [],
 };
 
+
+export const MANUFACTURING_PROJECT_TRANSITIONS: TransitionMap<ManufacturingProjectStatus> = {
+  DRAFT: ["SCOPING", "CANCELLED"],
+  SCOPING: ["SAMPLING", "IN_PRODUCTION", "CANCELLED"],
+  SAMPLING: ["IN_PRODUCTION", "CANCELLED"],
+  IN_PRODUCTION: ["QUALITY_CHECK", "CANCELLED"],
+  QUALITY_CHECK: ["COMPLETED", "IN_PRODUCTION", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export const QUALITY_INSPECTION_TRANSITIONS: TransitionMap<QualityInspectionStatus> = {
+  REQUESTED: ["ASSIGNED", "IN_PROGRESS"],
+  ASSIGNED: ["IN_PROGRESS"],
+  IN_PROGRESS: ["PASSED", "FAILED", "CONDITIONAL_PASS"],
+  PASSED: [],
+  FAILED: [],
+  CONDITIONAL_PASS: [],
+};
+export const BUSINESS_ORDER_TRANSITIONS: TransitionMap<BusinessOrderStatus> = {
+  PENDING_PAYMENT: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["IN_FULFILLMENT", "CANCELLED", "DISPUTED"],
+  IN_FULFILLMENT: ["SHIPPED", "CANCELLED", "DISPUTED"],
+  SHIPPED: ["DELIVERED", "DISPUTED"],
+  DELIVERED: ["COMPLETED", "DISPUTED"],
+  COMPLETED: [],
+  CANCELLED: [],
+  DISPUTED: ["COMPLETED", "CANCELLED"],
+};
+
 export function assertTransition<T extends string>(
   map: TransitionMap<T>,
   from: T,
@@ -119,7 +153,7 @@ export function assertTransition<T extends string>(
   if (!map[from]?.includes(to)) {
     throw new ApiError(
       409,
-      `لا يمكن تغيير حالة ${label} من ${from} إلى ${to}`,
+      `ظ„ط§ ظٹظ…ظƒظ† طھط؛ظٹظٹط± ط­ط§ظ„ط© ${label} ظ…ظ† ${from} ط¥ظ„ظ‰ ${to}`,
       "INVALID_TRANSITION",
     );
   }

@@ -12,7 +12,7 @@ import { useAuth } from '@/state/AuthContext';
 import { roleLabel } from '@/state/permissions';
 
 type AppHeaderProps = {
-  active?: 'home' | 'dashboard' | 'admin' | 'workspace' | 'request' | 'suppliers' | 'production' | 'orders' | 'supplier' | 'notifications';
+  active?: 'home' | 'dashboard' | 'admin' | 'workspace' | 'request' | 'suppliers' | 'factories' | 'marketplace' | 'entrepreneur' | 'wholesale' | 'privateLabel' | 'business' | 'finance' | 'production' | 'orders' | 'supplier' | 'notifications' | 'assistant';
 };
 
 export function AppHeader({ active }: AppHeaderProps) {
@@ -32,15 +32,23 @@ export function AppHeader({ active }: AppHeaderProps) {
   );
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
   const links = [
-    { href: '/', label: 'الرئيسية', visible: true, active: active === 'home', badge: 0 },
-    { href: '/dashboard', label: 'لوحتي', visible: Boolean(token), active: active === 'dashboard', badge: 0 },
-    { href: '/admin', label: 'الإدارة', visible: isAdmin, active: active === 'admin', badge: pendingApprovals },
-    { href: '/rfq/new', label: 'طلب عروض جديد', visible: hasPermission('rfq.create'), active: active === 'request', badge: 0 },
-    { href: '/orders', label: 'الطلبات', visible: hasPermission('rfq.view') || hasPermission('purchaseOrder.view'), active: active === 'orders', badge: 0 },
-    { href: '/production', label: 'التنفيذ', visible: hasPermission('milestone.manage') || hasPermission('purchaseOrder.view'), active: active === 'production', badge: 0 },
-    { href: '/suppliers', label: 'الموردون', visible: Boolean(account?.accountType === 'buyer' || hasPermission('supplierProfile.manage')), active: active === 'suppliers', badge: 0 },
-    { href: '/supplier', label: 'بوابة المورد', visible: Boolean(account?.accountType === 'supplier' || hasPermission('quote.create')), active: active === 'supplier', badge: 0 },
-    { href: '/notifications', label: 'الإشعارات', visible: Boolean(token), active: active === 'notifications', badge: unreadCount },
+    { href: '/business', label: 'أوامر الأعمال', visible: Boolean(token), active: active === 'business', badge: 0 },
+    { href: '/finance', label: 'التمويل واللوجستيات', visible: Boolean(token), active: active === 'finance', badge: 0 },
+    { href: '/assistant', label: 'المساعد الذكي', visible: Boolean(token), active: active === 'assistant', badge: 0 },
+    { href: '/', label: 'ط§ظ„ط±ط¦ظٹط³ظٹط©', visible: true, active: active === 'home', badge: 0 },
+    { href: '/dashboard', label: 'ظ„ظˆط­طھظٹ', visible: Boolean(token), active: active === 'dashboard', badge: 0 },
+    { href: '/admin', label: 'ط§ظ„ط¥ط¯ط§ط±ط©', visible: isAdmin, active: active === 'admin', badge: pendingApprovals },
+    { href: '/rfq/new', label: 'ط·ظ„ط¨ ط¹ط±ظˆط¶ ط¬ط¯ظٹط¯', visible: hasPermission('rfq.create'), active: active === 'request', badge: 0 },
+    { href: '/orders', label: 'ط§ظ„ط·ظ„ط¨ط§طھ', visible: hasPermission('rfq.view') || hasPermission('purchaseOrder.view'), active: active === 'orders', badge: 0 },
+    { href: '/production', label: 'ط§ظ„طھظ†ظپظٹط°', visible: hasPermission('milestone.manage') || hasPermission('purchaseOrder.view'), active: active === 'production', badge: 0 },
+    { href: '/suppliers', label: 'ط§ظ„ظ…ظˆط±ط¯ظˆظ†', visible: Boolean(account?.accountType === 'buyer' || hasPermission('supplierProfile.manage')), active: active === 'suppliers', badge: 0 },
+    { href: '/factories', label: 'ط§ظ„ظ…طµط§ظ†ط¹', visible: Boolean(token), active: active === 'factories', badge: 0 },
+    { href: '/marketplace', label: 'ط§ظ„ط³ظˆظ‚', visible: Boolean(token), active: active === 'marketplace', badge: 0 },
+    { href: '/entrepreneur', label: 'ط±ظٹط§ط¯ط© ط§ظ„ط£ط¹ظ…ط§ظ„', visible: Boolean(token), active: active === 'entrepreneur', badge: 0 },
+    { href: '/wholesale', label: 'سوق الجملة', visible: Boolean(token), active: active === 'wholesale', badge: 0 },
+    { href: '/private-label', label: 'العلامة الخاصة', visible: Boolean(token), active: active === 'privateLabel', badge: 0 },
+    { href: '/supplier', label: 'ط¨ظˆط§ط¨ط© ط§ظ„ظ…ظˆط±ط¯', visible: Boolean(account?.accountType === 'supplier' || hasPermission('quote.create')), active: active === 'supplier', badge: 0 },
+    { href: '/notifications', label: 'ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ', visible: Boolean(token), active: active === 'notifications', badge: unreadCount },
   ].filter((link) => link.visible);
   const closeMenu = () => setMenuOpen(false);
 
@@ -49,7 +57,7 @@ export function AppHeader({ active }: AppHeaderProps) {
       <View style={[styles.inner, { paddingHorizontal: gutter }]}>
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="العودة إلى الرئيسية"
+          accessibilityLabel="ط§ظ„ط¹ظˆط¯ط© ط¥ظ„ظ‰ ط§ظ„ط±ط¦ظٹط³ظٹط©"
           onPress={() => router.navigate('/')}
           style={styles.brand}
           pressedStyle={styles.brandPressed}
@@ -57,8 +65,8 @@ export function AppHeader({ active }: AppHeaderProps) {
         >
           <BrandMark size={isDesktop ? 44 : 38} />
           <View style={styles.brandCopy}>
-            <Text style={styles.brandName}>سوقي</Text>
-            <Text style={styles.brandSub}>للتصنيع والتوريد</Text>
+            <Text style={styles.brandName}>ط³ظˆظ‚ظٹ</Text>
+            <Text style={styles.brandSub}>ظ„ظ„طھطµظ†ظٹط¹ ظˆط§ظ„طھظˆط±ظٹط¯</Text>
           </View>
         </MotionPressable>
         {isDesktop ? (
@@ -70,13 +78,13 @@ export function AppHeader({ active }: AppHeaderProps) {
         ) : (
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+            accessibilityLabel={menuOpen ? 'ط¥ط؛ظ„ط§ظ‚ ط§ظ„ظ‚ط§ط¦ظ…ط©' : 'ظپطھط­ ط§ظ„ظ‚ط§ط¦ظ…ط©'}
             onPress={() => setMenuOpen((open) => !open)}
             style={styles.mobileMenuButton}
             pressedStyle={styles.mobileButtonPressed}
             hoverStyle={styles.mobileMenuHover}
           >
-            <Text style={styles.mobileButtonText}>{menuOpen ? 'إغلاق' : 'القائمة'}</Text>
+            <Text style={styles.mobileButtonText}>{menuOpen ? 'ط¥ط؛ظ„ط§ظ‚' : 'ط§ظ„ظ‚ط§ط¦ظ…ط©'}</Text>
           </MotionPressable>
         )}
         {isDesktop ? token ? (
@@ -89,7 +97,7 @@ export function AppHeader({ active }: AppHeaderProps) {
               pressedStyle={styles.accountButtonPressed}
               hoverStyle={styles.accountButtonHover}
             >
-              <Text style={styles.accountButtonText}>لوحتي</Text>
+              <Text style={styles.accountButtonText}>ظ„ظˆط­طھظٹ</Text>
             </MotionPressable>
             <MotionPressable
               accessibilityRole="button"
@@ -98,7 +106,7 @@ export function AppHeader({ active }: AppHeaderProps) {
               pressedStyle={styles.accountButtonPressed}
               hoverStyle={styles.logoutHover}
             >
-              <Text style={styles.logoutText}>خروج</Text>
+              <Text style={styles.logoutText}>ط®ط±ظˆط¬</Text>
             </MotionPressable>
           </View>
         ) : (
@@ -109,7 +117,7 @@ export function AppHeader({ active }: AppHeaderProps) {
             pressedStyle={styles.accountButtonPressed}
             hoverStyle={styles.accountButtonHover}
           >
-            <Text style={styles.accountButtonText}>تسجيل الدخول</Text>
+            <Text style={styles.accountButtonText}>طھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„</Text>
           </MotionPressable>
         ) : null}
         {!isDesktop && menuOpen ? (
@@ -128,13 +136,13 @@ export function AppHeader({ active }: AppHeaderProps) {
               {token ? (
                 <>
                   <MotionPressable accessibilityRole="button" onPress={() => { closeMenu(); void logout(); }} style={styles.mobileAccountButton} pressedStyle={styles.accountButtonPressed} hoverStyle={styles.accountButtonHover}>
-                    <Text style={styles.mobileAccountText}>تسجيل الخروج</Text>
+                    <Text style={styles.mobileAccountText}>طھط³ط¬ظٹظ„ ط§ظ„ط®ط±ظˆط¬</Text>
                   </MotionPressable>
                   <Text style={styles.mobileRole}>{roleLabel(role)}</Text>
                 </>
               ) : (
                 <MotionPressable accessibilityRole="button" onPress={() => { closeMenu(); router.navigate('/login' as any); }} style={styles.mobileAccountButton} pressedStyle={styles.accountButtonPressed} hoverStyle={styles.accountButtonHover}>
-                  <Text style={styles.mobileAccountText}>تسجيل الدخول</Text>
+                  <Text style={styles.mobileAccountText}>طھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„</Text>
                 </MotionPressable>
               )}
             </View>
@@ -151,7 +159,7 @@ function HeaderLink({ href, label, active, badge = 0, onPress }: { href: string;
   return (
     <MotionPressable
       accessibilityRole="link"
-      accessibilityLabel={badge > 0 ? `${label}، ${badge} إشعارات غير مقروءة` : label}
+      accessibilityLabel={badge > 0 ? `${label}طŒ ${badge} ط¥ط´ط¹ط§ط±ط§طھ ط؛ظٹط± ظ…ظ‚ط±ظˆط،ط©` : label}
       accessibilityState={{ selected: active }}
       onPress={() => {
         onPress?.();
@@ -164,7 +172,7 @@ function HeaderLink({ href, label, active, badge = 0, onPress }: { href: string;
       <Text style={[styles.navText, active && styles.navTextActive]}>{label}</Text>
       {badge > 0 ? (
         <PulseBadge style={styles.navBadge}>
-          <Text style={styles.navBadgeText}>{badge > 9 ? '٩+' : badge}</Text>
+          <Text style={styles.navBadgeText}>{badge > 9 ? 'ظ©+' : badge}</Text>
         </PulseBadge>
       ) : null}
       <TabIndicator active={active} color={colors.accent} />

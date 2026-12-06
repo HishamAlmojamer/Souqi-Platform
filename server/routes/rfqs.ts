@@ -167,11 +167,25 @@ rfqsRouter.get(
           select: { organizationId: true },
         })
       ).map((membership) => membership.organizationId);
+      const isBuyer = myOrgIds.includes(rfq.buyerOrgId);
       const canView =
-        myOrgIds.includes(rfq.buyerOrgId) ||
+        isBuyer ||
         rfq.invitations.some((invitation) => myOrgIds.includes(invitation.supplierOrgId));
       if (!canView) {
         throw new ApiError(403, "غير مسموح لك بعرض هذا الطلب", "FORBIDDEN");
+      }
+      if (!isBuyer) {
+        const invitations = rfq.invitations.filter((invitation) =>
+          myOrgIds.includes(invitation.supplierOrgId),
+        );
+        const quotes = rfq.quotes.filter((quote) =>
+          myOrgIds.includes(quote.supplierOrgId),
+        );
+        const attachments = rfq.attachments.filter(
+          (attachment) => attachment.confidentiality !== "INTERNAL",
+        );
+        res.json({ rfq: { ...rfq, invitations, quotes, attachments } });
+        return;
       }
     }
     res.json({ rfq });
@@ -260,6 +274,9 @@ rfqsRouter.post(
       validateRequirements(rfq.schemaVersion.schemaJson, rfq.requirements);
     }
 
+    assertRole(context, ROLE_SETS.manageOrganization);
+    assertPermission(context, "rfq.publish");
+
     const updated = await prisma.rfq.update({
       where: { id: rfq.id },
       data: {
@@ -282,8 +299,6 @@ rfqsRouter.post(
       eventType: `RFQ_${input.status}`,
       payload: { status: input.status, buyerOrgId: rfq.buyerOrgId },
     });
-    assertRole(context, ROLE_SETS.manageOrganization);
-    assertPermission(context, "rfq.publish");
     res.json({ rfq: updated });
   }),
 );
@@ -436,9 +451,19 @@ async function rfqAttachmentAccess(req: Parameters<typeof requireAccount>[0], rf
 rfqsRouter.get(
   "/rfqs/:id/attachments",
   asyncRoute(async (req, res) => {
-    const { rfq } = await rfqAttachmentAccess(req, routeParam(req.params.id));
+    const { account, rfq, myOrgIds } = await rfqAttachmentAccess(
+      req,
+      routeParam(req.params.id),
+    );
+    const canViewInternal =
+      account.isPlatformAdmin || myOrgIds.includes(rfq.buyerOrgId);
     const attachments = await prisma.rfqAttachment.findMany({
-      where: { rfqId: rfq.id },
+      where: {
+        rfqId: rfq.id,
+        ...(canViewInternal
+          ? {}
+          : { confidentiality: { in: ["INVITED_SUPPLIERS", "PUBLIC"] } }),
+      },
       orderBy: { createdAt: "desc" },
     });
     res.json({ attachments });
@@ -456,7 +481,7 @@ rfqsRouter.post(
     if (!account.isPlatformAdmin && !myOrgIds.includes(rfq.buyerOrgId)) {
       throw new ApiError(403, "فقط صاحب الطلب يمكنه إضافة المرفقات", "FORBIDDEN");
     }
-    const organizationId = account.isPlatformAdmin ? rfq.buyerOrgId : myOrgIds[0];
+    const organizationId = rfq.buyerOrgId;
     if (!input.objectKey.startsWith(`${organizationId}/`)) {
       throw new ApiError(400, "مفتاح الملف يجب أن يبدأ بمعرّف المؤسسة", "INVALID_OBJECT_KEY");
     }

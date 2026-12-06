@@ -34,10 +34,10 @@ type SuppliersPayload = { suppliers: ApiSupplier[] };
 type InvitationsPayload = { invitations: ApiRfqInvitation[] };
 
 const invitationLabels: Record<string, string> = {
-  PENDING: 'بانتظار الرد',
-  ACCEPTED: 'تم تقديم العرض',
-  DECLINED: 'معتذرة',
-  EXPIRED: 'منتهية',
+  PENDING: 'ط¨ط§ظ†طھط¸ط§ط± ط§ظ„ط±ط¯',
+  ACCEPTED: 'طھظ… طھظ‚ط¯ظٹظ… ط§ظ„ط¹ط±ط¶',
+  DECLINED: 'ظ…ط¹طھط°ط±ط©',
+  EXPIRED: 'ظ…ظ†طھظ‡ظٹط©',
 };
 
 export default function RFQDetailScreen() {
@@ -88,7 +88,7 @@ export default function RFQDetailScreen() {
     setActionError('');
     setInviteMessage('');
     if (selectedSuppliers.length === 0) {
-      setActionError('اختر موردًا واحدًا على الأقل قبل الإرسال.');
+      setActionError('ط§ط®طھط± ظ…ظˆط±ط¯ظ‹ط§ ظˆط§ط­ط¯ظ‹ط§ ط¹ظ„ظ‰ ط§ظ„ط£ظ‚ظ„ ظ‚ط¨ظ„ ط§ظ„ط¥ط±ط³ط§ظ„.');
       return;
     }
     try {
@@ -97,7 +97,7 @@ export default function RFQDetailScreen() {
         method: 'POST',
         body: { supplierOrgIds: selectedSuppliers },
       });
-      setInviteMessage(`تم إرسال ${formatNumber(result.invited)} دعوة.`);
+      setInviteMessage(`طھظ… ط¥ط±ط³ط§ظ„ ${formatNumber(result.invited)} ط¯ط¹ظˆط©.`);
       setSelectedSuppliers([]);
     } catch (cause) {
       setActionError(errorMessage(cause));
@@ -121,11 +121,11 @@ export default function RFQDetailScreen() {
           <View style={styles.topRow}>
             <Link href={'/workspace' as any} asChild>
               <MotionPressable accessibilityRole="button" style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>← عودة</Text>
+                <Text style={styles.secondaryButtonText}>â†گ ط¹ظˆط¯ط©</Text>
               </MotionPressable>
             </Link>
             <View style={styles.headerMeta}>
-              <Text style={styles.kicker}>تفاصيل طلب التوريد</Text>
+              <Text style={styles.kicker}>طھظپط§طµظٹظ„ ط·ظ„ط¨ ط§ظ„طھظˆط±ظٹط¯</Text>
               <Text style={styles.requestId}>{rfq?.id ?? id}</Text>
             </View>
           </View>
@@ -134,8 +134,8 @@ export default function RFQDetailScreen() {
             loading={loading}
             error={error}
             empty={!loading && !rfq}
-            emptyTitle="الطلب غير موجود"
-            emptyBody="قد يكون الطلب حذفه صاحبه أو أنك لا تملك صلاحية الاطلاع عليه."
+            emptyTitle="ط§ظ„ط·ظ„ط¨ ط؛ظٹط± ظ…ظˆط¬ظˆط¯"
+            emptyBody="ظ‚ط¯ ظٹظƒظˆظ† ط§ظ„ط·ظ„ط¨ ط­ط°ظپظ‡ طµط§ط­ط¨ظ‡ ط£ظˆ ط£ظ†ظƒ ظ„ط§ طھظ…ظ„ظƒ طµظ„ط§ط­ظٹط© ط§ظ„ط§ط·ظ„ط§ط¹ ط¹ظ„ظٹظ‡."
             onRetry={() => { void rfqQuery.refetch(); void quotesQuery.refetch(); }}
           />
 
@@ -149,7 +149,7 @@ export default function RFQDetailScreen() {
                 <Text style={styles.summary}>{rfq.destination}</Text>
                 <Link href={{ pathname: '/rfq/[id]/messages' as any, params: { id: rfq.id } } as any} asChild>
                   <MotionPressable accessibilityRole="link" style={styles.secondaryAction}>
-                    <Text style={styles.secondaryActionText}>افتح محادثة التفاوض</Text>
+                    <Text style={styles.secondaryActionText}>ط§ظپطھط­ ظ…ط­ط§ط¯ط«ط© ط§ظ„طھظپط§ظˆط¶</Text>
                   </MotionPressable>
                 </Link>
                 {rfq.status === 'DRAFT' && hasPermission('rfq.manage') ? (
@@ -158,17 +158,17 @@ export default function RFQDetailScreen() {
                     asChild
                   >
                     <MotionPressable accessibilityRole="button" style={styles.editButton}>
-                      <Text style={styles.editButtonText}>تعديل المسودة</Text>
+                      <Text style={styles.editButtonText}>طھط¹ط¯ظٹظ„ ط§ظ„ظ…ط³ظˆط¯ط©</Text>
                     </MotionPressable>
                   </Link>
                 ) : null}
                 <View style={styles.quickFacts}>
-                  <QuickFact label="القطاع" value={rfq.industry?.nameAr ?? rfq.category ?? '—'} />
-                  <QuickFact label="الكمية" value={`${formatNumber(rfq.quantity)} ${rfq.unit}`} />
-                  <QuickFact label="السعر المستهدف" value={rfq.targetUnitPriceCents ? formatMoney(rfq.targetUnitPriceCents, rfq.currency) : '—'} />
-                  <QuickFact label="Incoterms" value={rfq.incoterm ?? '—'} />
-                  <QuickFact label="الموعد" value={formatDate(rfq.targetDate)} />
-                  <QuickFact label="تاريخ الإنشاء" value={formatDate(rfq.createdAt)} />
+                  <QuickFact label="ط§ظ„ظ‚ط·ط§ط¹" value={rfq.industry?.nameAr ?? rfq.category ?? 'â€”'} />
+                  <QuickFact label="ط§ظ„ظƒظ…ظٹط©" value={`${formatNumber(rfq.quantity)} ${rfq.unit}`} />
+                  <QuickFact label="ط§ظ„ط³ط¹ط± ط§ظ„ظ…ط³طھظ‡ط¯ظپ" value={rfq.targetUnitPriceCents ? formatMoney(rfq.targetUnitPriceCents, rfq.currency) : 'â€”'} />
+                  <QuickFact label="Incoterms" value={rfq.incoterm ?? 'â€”'} />
+                  <QuickFact label="ط§ظ„ظ…ظˆط¹ط¯" value={formatDate(rfq.targetDate)} />
+                  <QuickFact label="طھط§ط±ظٹط® ط§ظ„ط¥ظ†ط´ط§ط،" value={formatDate(rfq.createdAt)} />
                 </View>
                 {rfq.status === 'DRAFT' && hasPermission('rfq.publish') ? (
                   <MotionPressable
@@ -177,7 +177,7 @@ export default function RFQDetailScreen() {
                     style={styles.actionButton}
                     onPress={() => { void runAction(`/api/rfqs/${rfq.id}/status`, { status: 'PUBLISHED' }); }}
                   >
-                    <Text style={styles.actionButtonText}>{changeStatus.isPending ? 'جارٍ النشر…' : 'نشر الطلب للموردين'}</Text>
+                    <Text style={styles.actionButtonText}>{changeStatus.isPending ? 'ط¬ط§ط±ظچ ط§ظ„ظ†ط´ط±â€¦' : 'ظ†ط´ط± ط§ظ„ط·ظ„ط¨ ظ„ظ„ظ…ظˆط±ط¯ظٹظ†'}</Text>
                   </MotionPressable>
                 ) : null}
                 {rfq.status === 'PUBLISHED' && hasPermission('rfq.publish') ? (
@@ -187,7 +187,7 @@ export default function RFQDetailScreen() {
                     style={styles.secondaryAction}
                     onPress={() => { void runAction(`/api/rfqs/${rfq.id}/status`, { status: 'CLOSED' }); }}
                   >
-                    <Text style={styles.secondaryActionText}>{changeStatus.isPending ? 'جارٍ الإغلاق…' : 'إغلاق الطلب'}</Text>
+                    <Text style={styles.secondaryActionText}>{changeStatus.isPending ? 'ط¬ط§ط±ظچ ط§ظ„ط¥ط؛ظ„ط§ظ‚â€¦' : 'ط¥ط؛ظ„ط§ظ‚ ط§ظ„ط·ظ„ط¨'}</Text>
                   </MotionPressable>
                 ) : null}
               </View>
@@ -196,36 +196,36 @@ export default function RFQDetailScreen() {
               {awardedPoId ? (
                 <Link href={'/production' as any} asChild>
                   <MotionPressable accessibilityRole="button" style={styles.successBanner}>
-                    <Text style={styles.successBannerText}>تم إنشاء أمر التوريد {awardedPoId} · افتح لوحة التنفيذ</Text>
+                    <Text style={styles.successBannerText}>طھظ… ط¥ظ†ط´ط§ط، ط£ظ…ط± ط§ظ„طھظˆط±ظٹط¯ {awardedPoId} آ· ط§ظپطھط­ ظ„ظˆط­ط© ط§ظ„طھظ†ظپظٹط°</Text>
                   </MotionPressable>
                 </Link>
               ) : null}
 
               <View style={styles.grid}>
                 <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>مواصفات الطلب</Text>
+                  <Text style={styles.sectionTitle}>ظ…ظˆط§طµظپط§طھ ط§ظ„ط·ظ„ط¨</Text>
                   {fields.length > 0 ? fields.map((field) => (
                     <View key={field.id} style={styles.detailRow}>
                       <Text style={styles.detailLabel}>{field.label}</Text>
-                      <Text style={styles.detailValue}>{String(rfq.requirements?.[field.id] ?? '—')}</Text>
+                      <Text style={styles.detailValue}>{String(rfq.requirements?.[field.id] ?? 'â€”')}</Text>
                     </View>
                   )) : (
-                    <Text style={styles.emptyDetail}>لا توجد حقول مواصفات في إصدار المخطط المرتبط بهذا الطلب.</Text>
+                    <Text style={styles.emptyDetail}>ظ„ط§ طھظˆط¬ط¯ ط­ظ‚ظˆظ„ ظ…ظˆط§طµظپط§طھ ظپظٹ ط¥طµط¯ط§ط± ط§ظ„ظ…ط®ط·ط· ط§ظ„ظ…ط±طھط¨ط· ط¨ظ‡ط°ط§ ط§ظ„ط·ظ„ط¨.</Text>
                   )}
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>إصدار المخطط</Text>
-                    <Text style={styles.detailValue}>{schemaQuery.data?.version?.version ?? '—'}</Text>
+                    <Text style={styles.detailLabel}>ط¥طµط¯ط§ط± ط§ظ„ظ…ط®ط·ط·</Text>
+                    <Text style={styles.detailValue}>{schemaQuery.data?.version?.version ?? 'â€”'}</Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>متطلبات العلامة</Text>
-                    <Text style={styles.detailValue}>{rfq.brandingRequirements ?? '—'}</Text>
+                    <Text style={styles.detailLabel}>ظ…طھط·ظ„ط¨ط§طھ ط§ظ„ط¹ظ„ط§ظ…ط©</Text>
+                    <Text style={styles.detailValue}>{rfq.brandingRequirements ?? 'â€”'}</Text>
                   </View>
                 </View>
 
                 <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>المرفقات الهندسية</Text>
+                  <Text style={styles.sectionTitle}>ط§ظ„ظ…ط±ظپظ‚ط§طھ ط§ظ„ظ‡ظ†ط¯ط³ظٹط©</Text>
                   {(rfq.attachments ?? []).length === 0 ? (
-                    <Text style={styles.emptyDetail}>لا توجد مرفقات مضافة إلى هذه المسودة.</Text>
+                    <Text style={styles.emptyDetail}>ظ„ط§ طھظˆط¬ط¯ ظ…ط±ظپظ‚ط§طھ ظ…ط¶ط§ظپط© ط¥ظ„ظ‰ ظ‡ط°ظ‡ ط§ظ„ظ…ط³ظˆط¯ط©.</Text>
                   ) : rfq.attachments?.map((attachment) => (
                     <View key={attachment.id} style={styles.detailRow}>
                       <Text style={styles.detailLabel}>{attachment.label}</Text>
@@ -235,8 +235,12 @@ export default function RFQDetailScreen() {
                 </View>
 
                 <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>العروض الحالية</Text>
-                  <View style={styles.offerList}>
+                  <Text style={styles.sectionTitle}>ط§ظ„ط¹ط±ظˆط¶ ط§ظ„ط­ط§ظ„ظٹط©</Text>
+                  <Link href={{ pathname: '/rfq/[id]/compare' as any, params: { id: rfq.id } } as any} asChild>
+                    <MotionPressable accessibilityRole="link" style={styles.secondaryAction}>
+                      <Text style={styles.secondaryActionText}>مقارنة العروض</Text>
+                    </MotionPressable>
+                  </Link>                  <View style={styles.offerList}>
                     {(quotesQuery.data?.quotes ?? []).length > 0 ? quotesQuery.data?.quotes.map((offer) => {
                       const total = offer.lines.reduce((sum, line) => sum + Number(line.totalPriceCents ?? 0), 0);
                       return (
@@ -244,11 +248,11 @@ export default function RFQDetailScreen() {
                           <View style={styles.offerHeader}>
                             <View style={styles.offerHeaderText}>
                               <Text style={styles.offerSupplier}>{offer.supplierOrg?.displayName ?? offer.supplierOrgId}</Text>
-                              <Text style={styles.offerMeta}>مراجعة {offer.revision} · {formatNumber(offer.leadTimeDays)} يوم</Text>
+                              <Text style={styles.offerMeta}>ظ…ط±ط§ط¬ط¹ط© {offer.revision} آ· {formatNumber(offer.leadTimeDays)} ظٹظˆظ…</Text>
                             </View>
                             <Text style={styles.offerTotal}>{formatMoney(total, offer.currency)}</Text>
                           </View>
-                          <Text style={styles.offerNotes}>{offer.notes || 'لا توجد ملاحظات مرفقة بالعرض.'}</Text>
+                          <Text style={styles.offerNotes}>{offer.notes || 'ظ„ط§ طھظˆط¬ط¯ ظ…ظ„ط§ط­ط¸ط§طھ ظ…ط±ظپظ‚ط© ط¨ط§ظ„ط¹ط±ط¶.'}</Text>
                           <View style={styles.offerFooter}>
                             <View style={styles.offerBadge}>
                               <Text style={styles.offerBadgeText}>{offer.status}</Text>
@@ -260,23 +264,23 @@ export default function RFQDetailScreen() {
                                 onPress={() => { void awardQuote(offer.id); }}
                                 style={styles.awardButton}
                               >
-                                <Text style={styles.awardButtonText}>{award.isPending ? 'جارٍ الترسية…' : 'ترسية العرض'}</Text>
+                                <Text style={styles.awardButtonText}>{award.isPending ? 'ط¬ط§ط±ظچ ط§ظ„طھط±ط³ظٹط©â€¦' : 'طھط±ط³ظٹط© ط§ظ„ط¹ط±ط¶'}</Text>
                               </MotionPressable>
                             ) : null}
                           </View>
                         </View>
                       );
                     }) : (
-                      <Text style={styles.emptyDetail}>لا توجد عروض مقدمة على هذا الطلب حتى الآن.</Text>
+                      <Text style={styles.emptyDetail}>ظ„ط§ طھظˆط¬ط¯ ط¹ط±ظˆط¶ ظ…ظ‚ط¯ظ…ط© ط¹ظ„ظ‰ ظ‡ط°ط§ ط§ظ„ط·ظ„ط¨ ط­طھظ‰ ط§ظ„ط¢ظ†.</Text>
                     )}
                   </View>
                 </View>
 
                 <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>دعوة الموردين</Text>
+                  <Text style={styles.sectionTitle}>ط¯ط¹ظˆط© ط§ظ„ظ…ظˆط±ط¯ظٹظ†</Text>
                   {rfq.status === 'PUBLISHED' && hasPermission('rfq.invite') ? (
                     <>
-                      <Text style={styles.cardHint}>اختر الموردين المعتمدين الذين سيتلقون هذا الطلب.</Text>
+                      <Text style={styles.cardHint}>ط§ط®طھط± ط§ظ„ظ…ظˆط±ط¯ظٹظ† ط§ظ„ظ…ط¹طھظ…ط¯ظٹظ† ط§ظ„ط°ظٹظ† ط³ظٹطھظ„ظ‚ظˆظ† ظ‡ط°ط§ ط§ظ„ط·ظ„ط¨.</Text>
                       <View style={styles.supplierOptions}>
                         {suppliers.map((supplier) => {
                           const invited = invitations.some((item) => item.supplierOrgId === supplier.id);
@@ -294,12 +298,12 @@ export default function RFQDetailScreen() {
                                 {supplier.displayName}
                               </Text>
                               <Text style={styles.supplierOptionMeta}>
-                                {invited ? 'مدعو بالفعل' : selected ? 'محدد للإرسال' : supplier.countryCode}
+                                {invited ? 'ظ…ط¯ط¹ظˆ ط¨ط§ظ„ظپط¹ظ„' : selected ? 'ظ…ط­ط¯ط¯ ظ„ظ„ط¥ط±ط³ط§ظ„' : supplier.countryCode}
                               </Text>
                             </MotionPressable>
                           );
                         })}
-                        {suppliers.length === 0 ? <Text style={styles.emptyDetail}>لا يوجد موردون متاحون للدعوة.</Text> : null}
+                        {suppliers.length === 0 ? <Text style={styles.emptyDetail}>ظ„ط§ ظٹظˆط¬ط¯ ظ…ظˆط±ط¯ظˆظ† ظ…طھط§ط­ظˆظ† ظ„ظ„ط¯ط¹ظˆط©.</Text> : null}
                       </View>
                       <MotionPressable
                         accessibilityRole="button"
@@ -307,22 +311,22 @@ export default function RFQDetailScreen() {
                         onPress={() => { void sendInvitations(); }}
                         style={[styles.inviteButton, invite.isPending && styles.inviteButtonDisabled]}
                       >
-                        <Text style={styles.inviteButtonText}>{invite.isPending ? 'جارٍ الإرسال…' : 'إرسال الدعوات المحددة'}</Text>
+                        <Text style={styles.inviteButtonText}>{invite.isPending ? 'ط¬ط§ط±ظچ ط§ظ„ط¥ط±ط³ط§ظ„â€¦' : 'ط¥ط±ط³ط§ظ„ ط§ظ„ط¯ط¹ظˆط§طھ ط§ظ„ظ…ط­ط¯ط¯ط©'}</Text>
                       </MotionPressable>
                       {inviteMessage ? <FeedbackBanner text={inviteMessage} tone="success" /> : null}
                     </>
                   ) : (
-                    <Text style={styles.cardHint}>تظهر أدوات الدعوة بعد نشر الطلب وللمستخدمين الذين يملكون صلاحية الدعوة.</Text>
+                    <Text style={styles.cardHint}>طھط¸ظ‡ط± ط£ط¯ظˆط§طھ ط§ظ„ط¯ط¹ظˆط© ط¨ط¹ط¯ ظ†ط´ط± ط§ظ„ط·ظ„ط¨ ظˆظ„ظ„ظ…ط³طھط®ط¯ظ…ظٹظ† ط§ظ„ط°ظٹظ† ظٹظ…ظ„ظƒظˆظ† طµظ„ط§ط­ظٹط© ط§ظ„ط¯ط¹ظˆط©.</Text>
                   )}
 
-                  <Text style={styles.invitationsTitle}>الدعوات المسجلة</Text>
+                  <Text style={styles.invitationsTitle}>ط§ظ„ط¯ط¹ظˆط§طھ ط§ظ„ظ…ط³ط¬ظ„ط©</Text>
                   {invitations.length > 0 ? invitations.map((invitation) => (
                     <View key={invitation.id} style={styles.invitationRow}>
                       <View style={styles.invitationCopy}>
                         <Text style={styles.invitationName}>
                           {invitation.supplierOrg?.displayName ?? invitation.supplierOrgId}
                         </Text>
-                        <Text style={styles.invitationDate}>أُرسلت في {formatDate(invitation.sentAt)}</Text>
+                        <Text style={styles.invitationDate}>ط£ظڈط±ط³ظ„طھ ظپظٹ {formatDate(invitation.sentAt)}</Text>
                       </View>
                       <View style={styles.invitationStatus}>
                         <Text style={styles.invitationStatusText}>
@@ -330,22 +334,22 @@ export default function RFQDetailScreen() {
                         </Text>
                       </View>
                     </View>
-                  )) : <Text style={styles.emptyDetail}>لم تُرسل أي دعوات على هذا الطلب بعد.</Text>}
+                  )) : <Text style={styles.emptyDetail}>ظ„ظ… طھظڈط±ط³ظ„ ط£ظٹ ط¯ط¹ظˆط§طھ ط¹ظ„ظ‰ ظ‡ط°ط§ ط§ظ„ط·ظ„ط¨ ط¨ط¹ط¯.</Text>}
                 </View>
 
                 <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>مسار التوريد</Text>
+                  <Text style={styles.sectionTitle}>ظ…ط³ط§ط± ط§ظ„طھظˆط±ظٹط¯</Text>
                   <View style={styles.timeline}>
-                    <TimelineStep title="تم إنشاء الطلب" note={`أنشئ في ${formatDate(rfq.createdAt)}`} done />
+                    <TimelineStep title="طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ط·ظ„ط¨" note={`ط£ظ†ط´ط¦ ظپظٹ ${formatDate(rfq.createdAt)}`} done />
                     <TimelineStep
-                      title="نشر الطلب واستقبال العروض"
-                      note={rfq.publishedAt ? `نُشر في ${formatDate(rfq.publishedAt)}` : 'لم يُنشر بعد'}
+                      title="ظ†ط´ط± ط§ظ„ط·ظ„ط¨ ظˆط§ط³طھظ‚ط¨ط§ظ„ ط§ظ„ط¹ط±ظˆط¶"
+                      note={rfq.publishedAt ? `ظ†ظڈط´ط± ظپظٹ ${formatDate(rfq.publishedAt)}` : 'ظ„ظ… ظٹظڈظ†ط´ط± ط¨ط¹ط¯'}
                       done={rfq.status !== 'DRAFT'}
                       active={rfq.status === 'PUBLISHED'}
                     />
                     <TimelineStep
-                      title="ترسية العرض والتنفيذ"
-                      note={awardedPoId || rfq.status === 'CLOSED' ? 'تمت الترسية وإنشاء أمر التوريد' : 'بانتظار اختيار أحد العروض'}
+                      title="طھط±ط³ظٹط© ط§ظ„ط¹ط±ط¶ ظˆط§ظ„طھظ†ظپظٹط°"
+                      note={awardedPoId || rfq.status === 'CLOSED' ? 'طھظ…طھ ط§ظ„طھط±ط³ظٹط© ظˆط¥ظ†ط´ط§ط، ط£ظ…ط± ط§ظ„طھظˆط±ظٹط¯' : 'ط¨ط§ظ†طھط¸ط§ط± ط§ط®طھظٹط§ط± ط£ط­ط¯ ط§ظ„ط¹ط±ظˆط¶'}
                       done={rfq.status === 'CLOSED'}
                     />
                   </View>

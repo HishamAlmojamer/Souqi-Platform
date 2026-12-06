@@ -76,6 +76,8 @@ export type ApiProduct = {
   priceCents: string | null;
   currency: string;
   minOrderQuantity: number;
+  unit?: string | null;
+  wholesaleEnabled?: boolean;
   leadTimeDays: number | null;
   certifications: string[];
   customizationNotes: string | null;

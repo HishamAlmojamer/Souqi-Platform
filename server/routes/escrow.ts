@@ -1,5 +1,8 @@
 import { Router } from "express";
 
+import { config } from "../config.js";
+import { createCheckoutSession, verifyStripeSignature } from "../services/payments.js";
+import { requirePurchaseOrderAccess } from "../access";
 import { authenticate, requireAccount, requireOrgAccess } from "../auth";
 import { prisma } from "../db";
 import { writeAudit, writeOutbox } from "../domain/events";
@@ -14,12 +17,83 @@ import { createEscrowSchema, escrowConditionSchema, escrowReleaseSchema } from "
 
 export const escrowRouter = Router();
 
+escrowRouter.post(
+  "/escrow/webhook/stripe",
+  asyncRoute(async (req, res) => {
+    if (escrowMode() !== "STRIPE_SANDBOX") {
+      throw new ApiError(409, "Stripe webhook is disabled", "ESCROW_MODE_UNSUPPORTED");
+    }
+    const raw = (req as typeof req & { rawBody?: Buffer }).rawBody;
+    if (!raw) {
+      throw new ApiError(400, "Missing raw webhook body", "INVALID_WEBHOOK_BODY");
+    }
+    verifyStripeSignature(raw, req.header("stripe-signature"));
+    const event = parseEvent(raw) as { type?: string; data?: { object?: any } } | null;
+    if (event?.type !== "checkout.session.completed") {
+      res.json({ received: true, ignored: true });
+      return;
+    }
+    const session = event.data?.object ?? {};
+    const holdId = metadataString(session.metadata?.escrowHoldId);
+    if (!holdId) {
+      res.json({ received: true, ignored: true });
+      return;
+    }
+    const hold = await prisma.escrowHold.findUnique({ where: { id: holdId } });
+    if (!hold) throw new ApiError(404, "Escrow hold not found", "NOT_FOUND");
+    if (hold.status === "FUNDS_HELD_IN_ESCROW") {
+      res.json({ received: true, duplicate: true });
+      return;
+    }
+    assertTransition(ESCROW_HOLD_TRANSITIONS, hold.status, "FUNDS_HELD_IN_ESCROW", "الضمان");
+    await prisma.$transaction(async (tx) => {
+      await tx.escrowHold.update({
+        where: { id: hold.id },
+        data: { status: "FUNDS_HELD_IN_ESCROW", fundedAt: new Date(), paymentRef: session.id ?? hold.paymentRef },
+      });
+      await tx.escrowLedgerEntry.create({
+        data: {
+          escrowHoldId: hold.id,
+          type: "HOLD_CREATED",
+          amountCents: hold.amountCents,
+          balanceAfterCents: hold.amountCents,
+          currency: hold.currency,
+          idempotencyKey: `stripe:${session.id ?? hold.id}`,
+          actorAccountId: hold.createdByAccountId,
+          metadata: { provider: "stripe", sessionId: session.id ?? null },
+        },
+      });
+    });
+    await writeOutbox({ aggregateType: "EscrowHold", aggregateId: hold.id, eventType: "ESCROW_FUNDED", payload: { status: "FUNDS_HELD_IN_ESCROW", provider: "stripe" } });
+    await writeAudit({ actorAccountId: hold.createdByAccountId, organizationId: hold.buyerOrgId, action: "ESCROW_FUNDED_STRIPE", resourceType: "EscrowHold", resourceId: hold.id, metadata: { sessionId: session.id ?? null } });
+    res.json({ received: true });
+  }),
+);
+
 escrowRouter.use(authenticate);
 
-function assertDemoMode(): void {
-  if ((process.env.ESCROW_MODE ?? "DEMO").toUpperCase() !== "DEMO") {
-    throw new ApiError(409, "الوضع المالي غير تجريبي؛ الدفع الحقيقي غير مفعّل", "ESCROW_MODE_UNSUPPORTED");
+type EscrowMode = "DEMO" | "STRIPE_SANDBOX";
+
+function escrowMode(): EscrowMode {
+  return (process.env.ESCROW_MODE ?? "DEMO").toUpperCase() === "STRIPE_SANDBOX"
+    ? "STRIPE_SANDBOX"
+    : "DEMO";
+}
+
+function assertSupportedMode(): EscrowMode {
+  const mode = escrowMode();
+  if (mode === "STRIPE_SANDBOX" && !config.stripe.secretKey) {
+    throw new ApiError(503, "STRIPE_SECRET_KEY is required for STRIPE_SANDBOX", "ESCROW_NOT_CONFIGURED");
   }
+  return mode;
+}
+
+function parseEvent(raw: Buffer): unknown {
+  try { return JSON.parse(raw.toString("utf8")); } catch { return null; }
+}
+
+function metadataString(value: unknown): string | null {
+  return typeof value === "string" && value ? value : null;
 }
 
 async function escrowAccess(req: Parameters<typeof requireAccount>[0], holdId: string) {
@@ -34,6 +108,7 @@ async function escrowAccess(req: Parameters<typeof requireAccount>[0], holdId: s
       status: true,
       amountCents: true,
       currency: true,
+      paymentRef: true,
     },
   });
   if (!hold) {
@@ -60,26 +135,21 @@ async function escrowAccess(req: Parameters<typeof requireAccount>[0], holdId: s
 escrowRouter.get(
   "/purchase-orders/:id/escrow",
   asyncRoute(async (req, res) => {
-    requireAccount(req);
+    const purchaseOrderId = routeParam(req.params.id);
+    await requirePurchaseOrderAccess(req, purchaseOrderId);
     const holds = await prisma.escrowHold.findMany({
-      where: { purchaseOrderId: routeParam(req.params.id) },
+      where: { purchaseOrderId },
       include: { conditions: true, ledger: { orderBy: { createdAt: "asc" } } },
       orderBy: { createdAt: "desc" },
     });
-    if (holds.length === 0) {
-      res.json({ hold: null, holds: [] });
-      return;
-    }
-    const { hold } = await escrowAccess(req, holds[0].id);
-    void hold;
-    res.json({ hold: holds[0], holds });
+    res.json({ hold: holds[0] ?? null, holds });
   }),
 );
 
 escrowRouter.post(
   "/purchase-orders/:id/escrow",
   asyncRoute(async (req, res) => {
-    assertDemoMode();
+    assertSupportedMode();
     const input = createEscrowSchema.parse(req.body);
     const account = requireAccount(req);
     const po = await prisma.purchaseOrder.findUnique({
@@ -137,9 +207,41 @@ escrowRouter.post(
 escrowRouter.post(
   "/escrow/:id/fund",
   asyncRoute(async (req, res) => {
-    assertDemoMode();
-    const { account, hold } = await escrowAccess(req, routeParam(req.params.id));
+    const mode = assertSupportedMode();
+    const { account, hold, isBuyer } = await escrowAccess(req, routeParam(req.params.id));
+    if (!isBuyer && !account.isPlatformAdmin) {
+      throw new ApiError(403, "فقط المشتري يمكنه تمويل الضمان", "FORBIDDEN");
+    }
     assertTransition(ESCROW_HOLD_TRANSITIONS, hold.status, "FUNDS_HELD_IN_ESCROW", "الضمان");
+
+    if (mode === "STRIPE_SANDBOX") {
+      if (hold.paymentRef) {
+        res.json({ hold, checkoutUrl: null, duplicate: true, mode });
+        return;
+      }
+      const session = await createCheckoutSession({
+        escrowHoldId: hold.id,
+        purchaseOrderId: hold.purchaseOrderId,
+        organizationId: hold.buyerOrgId,
+        amountCents: Number(hold.amountCents),
+        currency: hold.currency,
+      });
+      const updated = await prisma.escrowHold.update({
+        where: { id: hold.id },
+        data: { paymentRef: session.id },
+      });
+      await writeAudit({
+        actorAccountId: account.id,
+        organizationId: hold.buyerOrgId,
+        action: "ESCROW_CHECKOUT_CREATED",
+        resourceType: "EscrowHold",
+        resourceId: hold.id,
+        metadata: { paymentRef: session.id },
+      });
+      res.json({ hold: updated, checkoutUrl: session.url, mode });
+      return;
+    }
+
     const updated = await prisma.escrowHold.update({
       where: { id: hold.id },
       data: { status: "FUNDS_HELD_IN_ESCROW", fundedAt: new Date() },
@@ -161,16 +263,32 @@ escrowRouter.post(
       eventType: "ESCROW_FUNDED",
       payload: { status: "FUNDS_HELD_IN_ESCROW" },
     });
-    res.json({ hold: updated });
+    res.json({ hold: updated, mode });
   }),
 );
 
 escrowRouter.post(
   "/escrow/:id/conditions/:conditionId/met",
   asyncRoute(async (req, res) => {
-    assertDemoMode();
+    assertSupportedMode();
     const input = escrowConditionSchema.parse(req.body);
-    const { account, hold } = await escrowAccess(req, routeParam(req.params.id));
+    const { account, hold, isBuyer } = await escrowAccess(
+      req,
+      routeParam(req.params.id),
+    );
+    if (!isBuyer && !account.isPlatformAdmin) {
+      throw new ApiError(
+        403,
+        "تحديث شرط الضمان من قبل المشتري أو مدير المنصة فقط",
+        "FORBIDDEN",
+      );
+    }
+    const buyerContext = await requireOrgAccess(
+      req,
+      hold.buyerOrgId,
+      ROLE_SETS.manageEscrow,
+    );
+    assertPermission(buyerContext, "escrow.manage");
     const condition = await prisma.escrowCondition.findFirst({
       where: { id: routeParam(req.params.conditionId), escrowHoldId: hold.id },
     });
@@ -201,7 +319,7 @@ escrowRouter.post(
 escrowRouter.post(
   "/escrow/:id/release",
   asyncRoute(async (req, res) => {
-    assertDemoMode();
+    assertSupportedMode();
     const input = escrowReleaseSchema.parse(req.body);
     const { account, hold } = await escrowAccess(req, routeParam(req.params.id));
     assertTransition(ESCROW_HOLD_TRANSITIONS, hold.status, input.status, "الضمان");

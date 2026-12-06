@@ -39,9 +39,9 @@ npm run web
 - أمر البناء: `npm run build:vercel` (يمسح كاش Metro قبل `expo export -p web` لضمان حزمة JavaScript جديدة)
 - مجلد الإخراج: `dist`
 - إعادة كتابة كل مسارات الواجهة إلى `index.html` حتى تعمل روابط Expo Router المباشرة مثل `/dashboard` و`/admin`.
-- تُضمَّن مجلدات `api/` و`server/` في النشر حتى تُفعّل دوال Vercel (مثل `/api/health` والمصادقة وطلبات التوريد)؛ يبقى التخزين في الذاكرة مؤقتاً إلى أن يُوصل خادم Express بقاعدة بيانات دائمة.
+- تُضمَّن دالة Vercel `api/index.ts` الخادم المترجم من `server-dist/` وتتصل بـ PostgreSQL عبر `DATABASE_URL`؛ لا يوجد تخزين في الذاكرة في مسار النشر.
 
-يضبط `.env.production` المتغير `EXPO_PUBLIC_API_URL=https://souqi-platform.vercel.app`، لذا لا حاجة إلى `localhost` أو إعداد CORS إضافي للواجهة المنشورة.
+يضبط `.env.production` المتغير `EXPO_PUBLIC_API_URL=https://souqi-platform-8imq.vercel.app`، لذا لا حاجة إلى `localhost` أو إعداد CORS إضافي للواجهة المنشورة.
 
 عند ربط المشروع بـ Vercel:
 
@@ -51,7 +51,7 @@ npm run web
 4. تستبعد إعادة الكتابة مسارات `api/` و`_expo/` و`assets/` حتى تصل طلبات الواجهة والدوال إلى وجهتها الصحيحة.
 5. للتحقق، افتح `/api/health`؛ يجب أن يعيد JSON، وتأكد أن hash حزمة JavaScript في `index.html` تغيّر عن النسخة القديمة `entry-a5281059f316960a847686dc72aa0593.js`.
 
-دوال `api/` تستخدم مخزنًا في الذاكرة عبر `server/memory-api.ts` وهي جاهزة للنشر عند توفر بنية دوال Vercel. أثناء عدم توفرها، يستخدم تسجيل الدخول والتسجيل على الويب تخزينًا محليًا تجريبيًا في AsyncStorage؛ البيانات تبقى في المتصفح فقط. للإنتاج الدائم، انشر خادم Express في `server/index.ts` مع PostgreSQL، ثم وجّه `EXPO_PUBLIC_API_URL` إلى عنوانه وأضف نطاق Vercel إلى `ALLOWED_ORIGINS`.
+دالة `api/index.ts` تستورد الخادم المترجم من `server-dist/server/index.js` وتشغّل Express داخل Vercel. يجب ضبط `DATABASE_URL` و`JWT_SECRET` و`ALLOWED_ORIGINS` في إعدادات المشروع على Vercel قبل النشر، وتطبيق الهجرات على قاعدة البيانات الإنتاجية بأمر `npm run db:migrate`. لا يوجد تخزين في الذاكرة ولا بيانات وهمية في الإنتاج: التحويل إلى `src/state/localWorkspace.ts` لا يعمل إلا عند ضبط `EXPO_PUBLIC_DEMO_MODE=true` في بيئة التطوير.
 
 إذا ظهر `404 NOT_FOUND` مع معرّف مثل `bom1::...` فهذا يعني أن Vercel لم يجد ملف `index.html` الناتج، غالبًا بسبب ضبط مجلد إخراج خاطئ أو غياب إعادة كتابة SPA؛ تحقق من خطوات البناء في لوحة Vercel ثم أعد النشر.
 
@@ -61,13 +61,21 @@ npm run web
 
 1. ثبّت Docker Desktop وابدأه، أو جهّز PostgreSQL 16. صورة Compose الحالية متوافقة.
 2. انسخ `.env.example` إلى `.env` وغيّر `JWT_SECRET` إلى قيمة خاصة عشوائية لا تقل عن 32 حرفًا. كلمة مرور Compose المضمنة للتطوير المحلي فقط.
-3. شغّل `npm run db:up` وانتظر جاهزية الحاوية. منفذ PostgreSQL داخل الحاوية هو `5432`، وهو معروض على المضيف بالمنفذ `5433` لتجنب التعارض مع أي PostgreSQL محلي، لذلك يجب أن يكون `DATABASE_URL` في `.env` على `127.0.0.1:5433`؛ استخدم `127.0.0.1` بدل `localhost` على Windows لتجنب محاولة IPv6.
+3. شغّل `npm run db:up` وانتظر جاهزية الحاوية. منفذ PostgreSQL داخل الحاوية هو `5432`، وهو معروض على المضيف بالمنفذ `15433` لتجنب التعارض مع أي PostgreSQL محلي، لذلك يجب أن يكون `DATABASE_URL` في `.env` على `127.0.0.1:15433`؛ استخدم `127.0.0.1` بدل `localhost` على Windows لتجنب محاولة IPv6.
 4. شغّل `npm run db:generate` ثم `npm run db:migrate` لتطبيق الهجرات من دون إعادة ضبط أو حذف بيانات.
 5. شغّل الخادم عبر `npm run api:dev` وتحقق من `http://localhost:4100/api/health`؛ المنفذ `4100` مستخدم في `API_PORT` و`EXPO_PUBLIC_API_URL` لأن `4000` قد يكون محجوزًا على Windows.
 6. لإنشاء أول مدير منصة، أضف `ADMIN_EMAIL` و`ADMIN_PASSWORD` (12 حرفًا على الأقل) إلى `.env` ثم شغّل `npm run seed:admin`. لا تُبقِ كلمة مرور المدير في الإنتاج؛ غيّرها بعد أول دخول.
 7. شغّل واجهة Expo Web باستخدام `npm run web`.
 
 نقاط المصادقة: `POST /api/auth/register`، و`POST /api/auth/login`، و`POST /api/auth/refresh`، و`POST /api/auth/logout`، و`GET /api/auth/me` مع `Authorization: Bearer <token>`. يعرض `/api/auth/me` الدور والصلاحيات وعضويات المؤسسة. نقطة `GET /api/permissions` تعرض دليل الصلاحيات، ونقاط `/api/admin/*` مخصصة لمدير المنصة وتشمل الحسابات والمؤسسات والأعضاء والاعتماد والقطاعات وسجل التدقيق. افحص صحة اتصال DB من نقطة `/api/health`. التسجيل والدخول لا يبدآن قبل تطبيق الهجرات.
+
+## الاختبارات
+
+- `npm run typecheck`: فحص أنواع TypeScript لكل المشروع.
+- `npm test`: اختبارات المجال والتحقق والصلاحيات والانتقالات (لا تحتاج قاعدة بيانات).
+- `npm run test:api`: اختبارات تكامل حقيقية عبر HTTP تغطي المصادقة وتدوير رموز التحديد وعزل المؤسسات (IDOR) ودورة طلب العرض والعرض والترسية. تتطلب قاعدة بيانات اختبار منفصلة في `API_TEST_DATABASE_URL`، ويجب أن يحتوي اسم قاعدة البيانات على `test` وإلا يرفض الاختبار العمل. طبّق الهجرات عليها أولًا بأمر `DATABASE_URL=... npx prisma migrate deploy`.
+
+يشغّل GitHub Actions في `.github/workflows/ci.yml` فحص الأنواع والاختبارات والهجرات على قاعدة PostgreSQL مؤقتة، ثم `expo lint`.
 
 للتشغيل على هاتف فعلي، وجّه `EXPO_PUBLIC_API_URL` إلى عنوان LAN للحاسوب بدل `localhost`، وأضف أصل Expo إلى `ALLOWED_ORIGINS` ثم أعد تشغيل Expo. لا تستخدم القيم الافتراضية أو إعدادات التطوير في الإنتاج؛ يلزم تخزين أسرار، HTTPS، ومراجعة مدة الجلسات وصلاحيات المديرين قبل النشر العام.
 

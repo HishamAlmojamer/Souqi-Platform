@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { lifecycleStyles as s } from '@/components/b2b/lifecycleStyles';
 import { ScreenEntrance } from '@/components/b2b/motion';
+import { ReviewsPanel } from '@/components/b2b/ReviewsPanel';
 import {
   formatDate,
   formatMoney,
@@ -51,6 +52,7 @@ export default function ProductDetailScreen() {
           />
 
           {product ? (
+            <>
             <View style={[s.grid, s.gridWide]}>
               <View style={s.mainColumn}>
                 <View style={s.panel}>
@@ -129,6 +131,8 @@ export default function ProductDetailScreen() {
                 </View>
               </View>
             </View>
+            <ReviewsPanel targetType="PRODUCT" targetId={product.id} />
+            </>
           ) : null}
         </ScreenEntrance>
       </ScrollView>

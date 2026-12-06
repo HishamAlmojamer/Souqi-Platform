@@ -16,9 +16,9 @@ import {
   type AppRole,
   type PermissionKey,
 } from './permissions';
-import { handleLocalWorkspaceRequest, workspaceOrganizationFor } from './localWorkspace';
 
 const SESSION_KEY = 'souqi.auth.session.v2';
+const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
 
 type AccountType = 'buyer' | 'supplier';
 
@@ -108,11 +108,27 @@ type MeResult = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function apiBaseUrl() {
-  const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? '').trim();
-  if (!baseUrl && Platform.OS !== 'web') {
-    throw new Error('إعداد عنوان الخادم غير موجود. أضف EXPO_PUBLIC_API_URL إلى ملف البيئة وأعد تشغيل التطبيق.');
+  const configured = (process.env.EXPO_PUBLIC_API_URL ?? '').trim();
+  if (configured) {
+    return configured.replace(/\/$/, '');
   }
-  return baseUrl.replace(/\/$/, '');
+  const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
+  if (Platform.OS === 'web' && origin) {
+    return origin;
+  }
+  throw new Error('إعداد عنوان الخادم غير موجود. أضف EXPO_PUBLIC_API_URL إلى ملف البيئة وأعد تشغيل التطبيق.');
+}
+
+function fallbackOrganizationFor(account: AuthAccount): OrganizationSummary {
+  const hex = account.id.replace(/[^a-f0-9]/gi, '').slice(0, 12).padEnd(12, '0');
+  return {
+    id: `10000000-0000-4000-8000-${hex}`,
+    type: account.accountType === 'supplier' ? 'SUPPLIER' : 'BUYER',
+    legalName: account.companyName,
+    displayName: account.companyName,
+    countryCode: 'SA',
+    status: 'ACTIVE',
+  };
 }
 
 function ensureJson(response: Response) {
@@ -217,9 +233,62 @@ function staticFallbackForPath(path: string): Record<string, unknown> {
   if (clean === '/api/purchase-orders') return { purchaseOrders: [] };
   if (clean.startsWith('/api/purchase-orders/')) return { purchaseOrder: null };
   if (clean === '/api/suppliers') return { suppliers: [] };
+  if (clean === '/api/factories') return { factories: [] };
+  if (clean === '/api/factories/mine') return { factories: [] };
+  if (clean.startsWith('/api/factories/')) return { factory: null, canManage: false };
+  if (clean === '/api/certificates') return { certificates: [] };
+  if (clean === '/api/admin/factories/verifications') return { verifications: [] };
+  if (clean.startsWith('/api/reviews/')) return { reviews: [], summary: { average: 0, count: 0, distribution: {} } };
+  if (clean === '/api/entrepreneur/resources') return { resources: [] };
+  if (clean === '/api/entrepreneur/plans') return { plans: [] };
+  if (clean === '/api/market-observatory') return { entries: [] };
+  if (clean === '/api/wholesale/products') return { products: [] };
+  if (clean === '/api/wholesale/account') return { account: null };
+  if (clean === '/api/admin/wholesale/accounts') return { accounts: [] };
+  if (clean.startsWith('/api/wholesale/rfqs/')) return { rfq: null, quotes: [], lowestTotalCents: null };
+  if (clean === '/api/manufacturing/projects') return { projects: [] };
+  if (clean.startsWith('/api/manufacturing/projects/')) return { project: null };
+  if (clean === '/api/quality-inspections' || clean === '/api/admin/quality-inspections') return { inspections: [] };
+  if (clean === '/api/business-orders') return { orders: [] };
+  if (clean.startsWith('/api/business-orders/')) return { order: null };
+  if (clean === '/api/payments') return { transactions: [] };
+  if (clean === '/api/logistics/providers') return { providers: [] };
+  if (clean === '/api/financial-services') return { services: [] };
+  if (clean === '/api/financial-services/requests' || clean === '/api/admin/financial-services/requests') return { requests: [] };
+  if (clean === '/api/loyalty') return { loyalty: null };
+  if (clean === '/api/ai/status') return { provider: 'platform-fallback', model: 'context-extractive-v1', configured: false };
+  if (clean === '/api/ai/conversations') return { conversations: [] };
+  if (clean.startsWith('/api/ai/conversations/')) return { conversation: null };
+  if (clean === '/api/ai/recommendations/factories') return { recommendations: [] };
+  if (clean === '/api/ai/search') return { query: '', products: [], factories: [], suppliers: [], total: 0 };
   if (clean === '/api/industries' || clean === '/api/admin/industries') return { industries: [] };
   if (clean.startsWith('/api/industries/')) return { versions: [] };
   if (clean === '/api/permissions') return { permissions: [] };
+  if (clean === '/api/admin/analytics') {
+    return {
+      days: 30,
+      since: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+      overview: {
+        accounts: 0,
+        organizations: 0,
+        rfqs: 0,
+        quotes: 0,
+        purchaseOrders: 0,
+        businessOrders: 0,
+        payments: 0,
+        capturedPayments: 0,
+        capturedCents: '0',
+        manufacturingProjects: 0,
+        qualityInspections: 0,
+        financialRequests: 0,
+        pendingWholesale: 0,
+        aiLogs: 0,
+      },
+      trends: { accounts: [], rfqs: [], orders: [], aiLogs: [] },
+      breakdowns: {},
+    };
+  }
+  if (clean === '/api/admin/ai-usage') return { usages: [], total: 0 };
   if (clean === '/api/notifications') return { notifications: [], unreadCount: 0 };
   if (clean === '/api/supplier-invitations') return { invitations: [] };
   if (clean === '/api/admin/overview') {
@@ -249,7 +318,10 @@ async function fetchMe(token: string, account?: AuthAccount): Promise<MeResult> 
       headers: { Authorization: `Bearer ${token}` },
     });
     ensureJson(response);
-  } catch {
+  } catch (error) {
+    if (!DEMO_MODE) {
+      throw error;
+    }
     const role: AppRole = account?.isPlatformAdmin ? 'PLATFORM_ADMIN' : 'MEMBER';
     return {
       account: account as AuthAccount,
@@ -369,9 +441,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify(body),
       });
       ensureJson(response);
-    } catch {
-      if (Platform.OS !== 'web') {
-        throw new Error('تعذر الاتصال بالخادم. تأكد من تشغيل API وإمكانية الوصول إلى عنوانه.');
+    } catch (error) {
+      if (!DEMO_MODE) {
+        throw error;
       }
       const payload = body as RegisterInput & { email: string; password: string };
       const authResult = path.includes('register')
@@ -455,7 +527,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const method = (init?.method ?? 'GET').toUpperCase();
-    const canFallback = Platform.OS === 'web';
     try {
       let response = await send(session.token);
       if (response.status === 401 && session.refreshToken) {
@@ -472,8 +543,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return payload as T;
     } catch (error) {
-      if (canFallback) {
+      if (DEMO_MODE) {
         try {
+          const { handleLocalWorkspaceRequest } = await import('./localWorkspace');
           const local = await handleLocalWorkspaceRequest(session.account, path, init);
           if (local) return local as T;
         } catch {
@@ -495,7 +567,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     memberships: session?.memberships ?? [],
     permissions: session?.permissions ?? [],
     activeOrganization: session?.memberships[0]?.organization
-      ?? (session?.account ? workspaceOrganizationFor(session.account) : null),
+      ?? (DEMO_MODE && session?.account ? fallbackOrganizationFor(session.account) : null),
     ready,
     hasPermission,
     hasAnyPermission,

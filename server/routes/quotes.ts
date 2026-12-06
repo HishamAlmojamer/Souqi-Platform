@@ -106,12 +106,12 @@ quotesRouter.post(
       },
       select: { id: true, status: true },
     });
-    if (!invitation || invitation.status !== "PENDING") {
+    if (!invitation || (invitation.status !== "PENDING" && invitation.status !== "ACCEPTED")) {
       throw new ApiError(403, "لم تتلقَّ دعوة صالحة لهذا الطلب", "NOT_INVITED");
     }
 
     const quote = await prisma.$transaction(async (tx) => {
-      const previous = await tx.quote.findUnique({
+      const duplicate = await tx.quote.findUnique({
         where: {
           rfqId_supplierOrgId_revision: {
             rfqId: input.rfqId,
@@ -121,20 +121,51 @@ quotesRouter.post(
         },
         select: { id: true },
       });
-      if (previous) {
+      if (duplicate) {
         throw new ApiError(409, "رقم المراجعة مستخدم بالفعل", "REVISION_EXISTS");
       }
-      if (input.revision > 1) {
-        await tx.quote.updateMany({
+
+      if (input.revision === 1) {
+        const existing = await tx.quote.findFirst({
+          where: { rfqId: input.rfqId, supplierOrgId: input.supplierOrgId },
+          select: { id: true },
+        });
+        if (existing) {
+          throw new ApiError(
+            409,
+            "يجب تقديم المراجعة التالية بدلًا من إعادة إرسال المراجعة الأولى",
+            "REVISION_REQUIRED",
+          );
+        }
+      } else {
+        const previous = await tx.quote.findUnique({
           where: {
-            rfqId: input.rfqId,
-            supplierOrgId: input.supplierOrgId,
-            revision: input.revision - 1,
-            status: "SUBMITTED",
+            rfqId_supplierOrgId_revision: {
+              rfqId: input.rfqId,
+              supplierOrgId: input.supplierOrgId,
+              revision: input.revision - 1,
+            },
           },
+          select: { id: true, status: true },
+        });
+        if (!previous || previous.status !== "SUBMITTED") {
+          throw new ApiError(
+            409,
+            "لا توجد مراجعة سابقة قابلة للاستبدال",
+            "PREVIOUS_REVISION_NOT_AVAILABLE",
+          );
+        }
+        await tx.quote.update({
+          where: { id: previous.id },
           data: { status: "SUPERSEDED" },
         });
       }
+
+      await tx.rfqInvitation.update({
+        where: { id: invitation.id },
+        data: { status: "ACCEPTED", respondedAt: new Date() },
+      });
+
       return tx.quote.create({
         data: {
           rfqId: input.rfqId,
@@ -155,10 +186,6 @@ quotesRouter.post(
         },
         include: { lines: true },
       });
-    });
-    await prisma.rfqInvitation.update({
-      where: { id: invitation.id },
-      data: { status: "ACCEPTED", respondedAt: new Date() },
     });
     await writeAudit({
       actorAccountId: account.id,
@@ -216,12 +243,28 @@ quotesRouter.post(
   asyncRoute(async (req, res) => {
     const input = quoteStatusSchema.parse(req.body);
     const account = requireAccount(req);
+    if (input.status !== "WITHDRAWN") {
+      throw new ApiError(400, "يمكن للمورد سحب عرضه فقط", "INVALID_STATUS_CHANGE");
+    }
     const quote = await prisma.quote.findUnique({
       where: { id: routeParam(req.params.id) },
-      select: { id: true, supplierOrgId: true, status: true },
+      select: {
+        id: true,
+        supplierOrgId: true,
+        status: true,
+        rfq: { select: { status: true } },
+        purchaseOrders: { select: { id: true }, take: 1 },
+      },
     });
     if (!quote) {
       throw new ApiError(404, "العرض غير موجود", "NOT_FOUND");
+    }
+    if (quote.rfq.status === "CLOSED" || quote.purchaseOrders.length > 0) {
+      throw new ApiError(
+        409,
+        "لا يمكن سحب عرض تمت ترسيته أو إغلاق طلبه",
+        "QUOTE_LOCKED",
+      );
     }
     assertTransition(QUOTE_TRANSITIONS, quote.status, input.status, "العرض");
     const context = await requireOrgAccess(req, quote.supplierOrgId, ROLE_SETS.submitQuote);
@@ -306,7 +349,7 @@ quotesRouter.post(
       });
       await tx.quote.update({
         where: { id: quote.id },
-        data: { status: "SUBMITTED" },
+        data: { status: "AWARDED" },
       });
       await tx.quote.updateMany({
         where: {

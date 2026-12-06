@@ -31,13 +31,16 @@ inspectionsRouter.get(
 inspectionsRouter.get(
   "/inspection-reports/:id",
   asyncRoute(async (req, res) => {
-    requireAccount(req);
+    const account = requireAccount(req);
     const report = await prisma.inspectionReport.findUnique({
       where: { id: routeParam(req.params.id) },
       include: { organization: { select: { id: true, displayName: true } } },
     });
     if (!report) {
       throw new ApiError(404, "التقرير غير موجود", "NOT_FOUND");
+    }
+    if (report.status !== "APPROVED" && !account.isPlatformAdmin) {
+      await requireOrgAccess(req, report.organizationId);
     }
     res.json({ report });
   }),

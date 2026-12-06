@@ -16,6 +16,34 @@ const accountTypeInput = z
   ])
   .transform((value) => value.toUpperCase() as "BUYER" | "SUPPLIER" | "CUSTOMER" | "MERCHANT");
 const membershipRole = z.enum(["OWNER", "ADMIN", "MEMBER", "QUALITY"]);
+export const businessRoleSchema = z.enum([
+  "SUPER_ADMIN",
+  "ADMINISTRATOR",
+  "CUSTOMER",
+  "TRADER",
+  "WHOLESALER",
+  "FACTORY_OWNER",
+  "FACTORY_MANAGER",
+  "SUPPLIER",
+  "MANUFACTURER",
+  "IMPORTER",
+  "EXPORTER",
+  "LOGISTICS_PROVIDER",
+  "QUALITY_INSPECTOR",
+  "SUPPORT_AGENT",
+]);
+
+export const selfAssignableBusinessRoleSchema = z.enum([
+  "CUSTOMER",
+  "TRADER",
+  "WHOLESALER",
+  "FACTORY_OWNER",
+  "SUPPLIER",
+  "MANUFACTURER",
+  "IMPORTER",
+  "EXPORTER",
+  "LOGISTICS_PROVIDER",
+]);
 
 function normalizeAccountType(
   value: z.infer<typeof accountTypeInput> | undefined,
@@ -34,30 +62,38 @@ export const registerSchema = z
     password: z.string().min(8).max(128),
     accountType: accountTypeInput.optional(),
     role: accountTypeInput.optional(),
+    businessRole: selfAssignableBusinessRoleSchema.optional(),
+    preferredLocale: z.enum(["ar", "en"]).default("ar"),
   })
   .superRefine((value, ctx) => {
     if (!value.fullName && !value.name) {
       ctx.addIssue({
         code: "custom",
         path: ["fullName"],
-        message: "الاسم مطلوب",
+        message: "ط§ظ„ط§ط³ظ… ط§ظ„ظƒط§ظ…ظ„ ظ…ط·ظ„ظˆط¨",
       });
     }
     if (!normalizeAccountType(value.accountType ?? value.role)) {
       ctx.addIssue({
         code: "custom",
         path: ["accountType"],
-        message: "نوع الحساب مطلوب",
+        message: "ظ†ظˆط¹ ط§ظ„ط­ط³ط§ط¨ ظ…ط·ظ„ظˆط¨",
       });
     }
   })
-  .transform((value) => ({
-    fullName: (value.fullName ?? value.name ?? "").trim(),
-    companyName: value.companyName.trim(),
-    email: value.email.trim().toLowerCase(),
-    password: value.password,
-    accountType: normalizeAccountType(value.accountType ?? value.role)!,
-  }));
+  .transform((value) => {
+    const accountType = normalizeAccountType(value.accountType ?? value.role)!;
+    const defaultRole = accountType === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER";
+    return {
+      fullName: (value.fullName ?? value.name ?? "").trim(),
+      companyName: value.companyName.trim(),
+      email: value.email.trim().toLowerCase(),
+      password: value.password,
+      accountType,
+      businessRole: value.businessRole ?? defaultRole,
+      preferredLocale: value.preferredLocale,
+    };
+  });
 
 export const adminCreateAccountSchema = z
   .object({
@@ -203,7 +239,7 @@ export const createQuoteSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["validUntil"],
-        message: "تاريخ صلاحية العرض يجب أن يكون في المستقبل",
+        message: "طھط§ط±ظٹط® طµظ„ط§ط­ظٹط© ط§ظ„ط¹ط±ط¶ ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ظپظٹ ط§ظ„ظ…ط³طھظ‚ط¨ظ„",
       });
     }
   });
@@ -312,6 +348,61 @@ const artifactFields = {
   sizeBytes: z.number().int().positive(),
 };
 
+const uploadPurposeMimeTypes: Record<string, readonly string[]> = {
+  "rfq-attachments": [
+    "application/pdf",
+    "application/zip",
+    "text/csv",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ],
+  evidence: ["application/pdf", "image/jpeg", "image/png", "image/webp", "video/mp4"],
+  "product-media": ["image/jpeg", "image/png", "image/webp", "video/mp4"],
+  "inspection-reports": ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+  "factory-documents": ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+};
+
+const blockedUploadExtensions = /\.(?:exe|bat|cmd|com|scr|msi|dll|js|mjs|cjs|ts|tsx|jsx|html?|svg|php|sh|ps1|jar)$/i;
+
+export const uploadRequestSchema = z
+  .object({
+    organizationId: uuid,
+    purpose: z.enum([
+      "rfq-attachments",
+      "evidence",
+      "product-media",
+      "inspection-reports",
+      "factory-documents",
+    ]),
+    fileName: z.string().trim().min(1).max(180),
+    mimeType: z.string().trim().min(1).max(120),
+    sizeBytes: z.number().int().positive().max(25 * 1024 * 1024),
+  })
+  .superRefine((value, ctx) => {
+    const mimeType = value.mimeType.toLowerCase();
+    const allowedMimeTypes = uploadPurposeMimeTypes[value.purpose] ?? [];
+
+    if (!allowedMimeTypes.includes(mimeType)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["mimeType"],
+        message: "ظ†ظˆط¹ ط§ظ„ظ…ظ„ظپ ط؛ظٹط± ظ…ط³ظ…ظˆط­ ظ„ظ‡ط°ط§ ط§ظ„ط؛ط±ط¶",
+      });
+    }
+
+    if (blockedUploadExtensions.test(value.fileName)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fileName"],
+        message: "ط§ظ…طھط¯ط§ط¯ ط§ظ„ظ…ظ„ظپ ط؛ظٹط± ظ…ط³ظ…ظˆط­",
+      });
+    }
+  });
+
 export const productQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   category: z.string().trim().max(80).optional(),
@@ -352,13 +443,12 @@ export const productStatusSchema = z.object({
   status: z.enum(["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]),
 });
 
-export const createRfqAttachmentSchema = z
-  .object({
-    label: z.string().trim().min(1).max(180),
-    ...artifactFields,
-    classification: z.enum(["DESIGN", "CAD", "PDF_SPEC", "IMAGE", "BRAND_GUIDE", "TECHNICAL_SHEET", "OTHER"]),
-    confidentiality: z.enum(["INTERNAL", "INVITED_SUPPLIERS", "PUBLIC"]).default("INVITED_SUPPLIERS"),
-  });
+export const createRfqAttachmentSchema = z.object({
+  label: z.string().trim().min(1).max(180),
+  ...artifactFields,
+  classification: z.enum(["DESIGN", "CAD", "PDF_SPEC", "IMAGE", "BRAND_GUIDE", "TECHNICAL_SHEET", "OTHER"]),
+  confidentiality: z.enum(["INTERNAL", "INVITED_SUPPLIERS", "PUBLIC"]).default("INVITED_SUPPLIERS"),
+});
 
 export const supplierQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -369,20 +459,19 @@ export const supplierQuerySchema = z.object({
   verifiedOnly: queryBoolean.optional(),
 });
 
-export const createInspectionReportSchema = z
-  .object({
-    organizationId: uuid,
-    kind: z.enum(["FACTORY_AUDIT", "PRE_SHIPMENT", "SAMPLE", "LABORATORY", "DOCUMENT"]),
-    issuer: z.string().trim().min(2).max(180),
-    reportNumber: z.string().trim().max(80).optional().nullable(),
-    ...artifactFields,
-    scope: z.string().trim().max(500).optional().nullable(),
-    summary: json.optional().nullable(),
-    score: z.number().int().min(0).max(100).optional().nullable(),
-    issuedAt: isoDate.optional().nullable(),
-    expiresAt: isoDate.optional().nullable(),
-    notes: z.string().trim().max(1000).optional().nullable(),
-  });
+export const createInspectionReportSchema = z.object({
+  organizationId: uuid,
+  kind: z.enum(["FACTORY_AUDIT", "PRE_SHIPMENT", "SAMPLE", "LABORATORY", "DOCUMENT"]),
+  issuer: z.string().trim().min(2).max(180),
+  reportNumber: z.string().trim().max(80).optional().nullable(),
+  ...artifactFields,
+  scope: z.string().trim().max(500).optional().nullable(),
+  summary: json.optional().nullable(),
+  score: z.number().int().min(0).max(100).optional().nullable(),
+  issuedAt: isoDate.optional().nullable(),
+  expiresAt: isoDate.optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
 
 export const inspectionStatusSchema = z.object({
   status: z.enum(["DRAFT", "SUBMITTED", "IN_REVIEW", "APPROVED", "REJECTED", "EXPIRED"]),
@@ -479,4 +568,484 @@ export const shipmentEventSchema = z.object({
 
 export const notificationQuerySchema = z.object({
   unreadOnly: queryBoolean.optional(),
+});
+
+const factoryDocumentKinds = [
+  "COMMERCIAL_REGISTER",
+  "INDUSTRIAL_LICENSE",
+  "TAX_CERTIFICATE",
+  "ISO_CERTIFICATE",
+  "SAFETY_PERMIT",
+  "FACILITY_PHOTO",
+  "OTHER",
+] as const;
+
+const documentVerificationStatuses = ["PENDING", "VERIFIED", "REJECTED", "EXPIRED"] as const;
+
+export const factoryQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  industry: z.string().trim().max(80).optional(),
+  countryCode: z
+    .string()
+    .trim()
+    .length(2)
+    .regex(/^[A-Za-z]{2}$/)
+    .transform((value) => value.toUpperCase())
+    .optional(),
+  verifiedOnly: queryBoolean.optional(),
+  oem: queryBoolean.optional(),
+  odm: queryBoolean.optional(),
+  privateLabel: queryBoolean.optional(),
+  minOrderQuantity: z.coerce.number().int().positive().optional(),
+  maxLeadTimeDays: z.coerce.number().int().positive().optional(),
+});
+
+export const createFactorySchema = z.object({
+  organizationId: uuid,
+  name: z.string().trim().min(2).max(160),
+  nameEn: z.string().trim().max(160).optional().nullable(),
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(80)
+    .optional(),
+  description: z.string().trim().max(4000).optional().nullable(),
+  countryCode: z
+    .string()
+    .trim()
+    .length(2)
+    .regex(/^[A-Za-z]{2}$/)
+    .transform((value) => value.toUpperCase()),
+  city: z.string().trim().max(120).optional().nullable(),
+  address: z.string().trim().max(500).optional().nullable(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
+  licenseNumber: z.string().trim().max(120).optional().nullable(),
+  floorAreaSqm: z.number().int().positive().optional().nullable(),
+  productionLines: z.number().int().nonnegative().optional().nullable(),
+  rdStaffCount: z.number().int().nonnegative().optional().nullable(),
+  workerCount: z.number().int().nonnegative().optional().nullable(),
+  annualCapacity: z.string().trim().max(120).optional().nullable(),
+  oemAvailable: z.boolean().optional(),
+  odmAvailable: z.boolean().optional(),
+  privateLabelSupported: z.boolean().optional(),
+  minOrderQuantity: z.number().int().positive().optional().nullable(),
+  leadTimeDays: z.number().int().positive().optional().nullable(),
+  capabilities: json.optional().nullable(),
+  industries: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+});
+
+export const updateFactorySchema = createFactorySchema.omit({ organizationId: true }).partial();
+
+export const createFactoryDocumentSchema = z.object({
+  kind: z.enum(factoryDocumentKinds),
+  title: z.string().trim().min(2).max(180),
+  ...artifactFields,
+  expiresAt: isoDate.optional().nullable(),
+});
+
+export const factoryVerificationSubmitSchema = z.object({
+  checklist: json.optional().nullable(),
+  note: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const factoryVerificationQuerySchema = z.object({
+  status: z.enum(["SUBMITTED", "IN_REVIEW", "PENDING_AUDIT", "APPROVED", "REJECTED"]).optional(),
+});
+
+export const factoryVerificationDecisionSchema = z.object({
+  status: z.enum(["IN_REVIEW", "PENDING_AUDIT", "APPROVED", "REJECTED"]),
+  score: z.number().int().min(0).max(100).optional().nullable(),
+  decisionNotes: z.string().trim().max(2000).optional().nullable(),
+  expiresAt: isoDate.optional().nullable(),
+});
+
+export const certificateQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(documentVerificationStatuses).optional(),
+  organizationId: uuid.optional(),
+  factoryId: uuid.optional(),
+  productId: uuid.optional(),
+});
+
+export const createCertificateSchema = z.object({
+  organizationId: uuid,
+  factoryId: uuid.optional().nullable(),
+  productId: uuid.optional().nullable(),
+  name: z.string().trim().min(2).max(180),
+  standardCode: z.string().trim().min(1).max(60),
+  issuer: z.string().trim().min(2).max(180),
+  certificateNumber: z.string().trim().max(120).optional().nullable(),
+  objectKey: z.string().trim().max(500).optional().nullable(),
+  issuedAt: isoDate.optional().nullable(),
+  expiresAt: isoDate.optional().nullable(),
+});
+
+export const certificateStatusSchema = z.object({
+  status: z.enum(documentVerificationStatuses),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+const reviewTargetTypes = ["FACTORY", "PRODUCT", "ORGANIZATION", "LOGISTICS_PROVIDER"] as const;
+
+export const reviewTargetParamsSchema = z.object({
+  targetType: z.enum(reviewTargetTypes),
+  targetId: uuid,
+});
+
+export const createReviewSchema = z.object({
+  targetType: z.enum(reviewTargetTypes),
+  targetId: uuid,
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().max(160).optional().nullable(),
+  comment: z.string().trim().max(2000).optional().nullable(),
+  purchaseOrderId: uuid.optional().nullable(),
+  businessOrderId: uuid.optional().nullable(),
+});
+
+export const entrepreneurResourceQuerySchema = z.object({
+  category: z.string().trim().max(80).optional(),
+});
+
+export const createEntrepreneurResourceSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(80),
+  category: z.string().trim().min(2).max(80),
+  titleAr: z.string().trim().min(2).max(180),
+  titleEn: z.string().trim().min(2).max(180),
+  summaryAr: z.string().trim().min(2).max(600),
+  summaryEn: z.string().trim().min(2).max(600),
+  body: json.optional(),
+  published: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+});
+
+export const entrepreneurPlanSchema = z.object({
+  title: z.string().trim().min(2).max(180),
+  industryCode: z.string().trim().max(80).optional().nullable(),
+  targetLaunchDate: isoDate.optional().nullable(),
+  estimatedBudgetCents: z.number().int().nonnegative().optional().nullable(),
+  checklist: json.optional(),
+});
+
+export const updateEntrepreneurPlanSchema = entrepreneurPlanSchema.partial();
+
+export const marketObservatoryQuerySchema = z.object({
+  industryCode: z.string().trim().max(80).optional(),
+  region: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+});
+
+export const createMarketObservatorySchema = z.object({
+  industryCode: z.string().trim().min(2).max(80),
+  region: z.string().trim().min(2).max(120),
+  periodLabel: z.string().trim().min(2).max(80),
+  avgLeadTimeDays: z.number().int().positive().optional().nullable(),
+  avgMoq: z.number().int().positive().optional().nullable(),
+  priceIndex: z.number().nonnegative().optional().nullable(),
+  demandChangePct: z.number().optional().nullable(),
+  summaryAr: z.string().trim().min(2).max(2000),
+  summaryEn: z.string().trim().min(2).max(2000),
+  sourceNote: z.string().trim().max(300).optional().nullable(),
+});
+
+const wholesaleBusinessTypes = ["TRADER", "WHOLESALER", "IMPORTER", "EXPORTER", "RETAILER"] as const;
+const wholesaleTiers = ["STANDARD", "SILVER", "GOLD", "PLATINUM"] as const;
+const wholesaleStatuses = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"] as const;
+
+export const wholesaleProductQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  industryId: uuid.optional(),
+  supplierOrgId: uuid.optional(),
+  minQuantity: z.coerce.number().int().positive().optional(),
+});
+
+export const wholesaleAccountApplicationSchema = z.object({
+  organizationId: uuid,
+  businessType: z.enum(wholesaleBusinessTypes),
+  taxId: z.string().trim().max(60).optional().nullable(),
+  commercialRegNumber: z.string().trim().max(60).optional().nullable(),
+  currency,
+  paymentTerms: z.string().trim().max(120).optional().nullable(),
+  requestedCreditLimitCents: z.number().int().nonnegative().optional().nullable(),
+});
+
+export const wholesaleAccountDecisionSchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]),
+  tier: z.enum(wholesaleTiers).optional(),
+  creditLimitCents: z.number().int().nonnegative().optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const wholesaleAccountQuerySchema = z.object({
+  status: z.enum(wholesaleStatuses).optional(),
+  organizationId: uuid.optional(),
+});
+
+const wholesaleTierInputSchema = z
+  .object({
+    minQuantity: z.number().int().positive(),
+    maxQuantity: z.number().int().positive().optional().nullable(),
+    unitPriceCents: z.number().int().positive(),
+    currency,
+  })
+  .refine((value) => value.maxQuantity === null || value.maxQuantity === undefined || value.maxQuantity >= value.minQuantity, {
+    message: "maxQuantity must be greater than or equal to minQuantity",
+    path: ["maxQuantity"],
+  });
+
+export const replaceWholesaleTiersSchema = z
+  .object({
+    tiers: z.array(wholesaleTierInputSchema).max(20),
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set<number>();
+    for (const tier of value.tiers) {
+      if (seen.has(tier.minQuantity)) {
+        ctx.addIssue({ code: "custom", path: ["tiers"], message: "duplicate minQuantity" });
+        return;
+      }
+      seen.add(tier.minQuantity);
+    }
+  });
+
+const manufacturingProjectTypes = ["CUSTOM_MANUFACTURING", "PRIVATE_LABEL", "OEM", "ODM"] as const;
+const manufacturingProjectStatuses = [
+  "DRAFT",
+  "SCOPING",
+  "SAMPLING",
+  "IN_PRODUCTION",
+  "QUALITY_CHECK",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
+const qualityInspectionKinds = ["FACTORY_AUDIT", "PRE_SHIPMENT", "SAMPLE", "LABORATORY", "DOCUMENT"] as const;
+
+export const manufacturingProjectQuerySchema = z.object({
+  status: z.enum(manufacturingProjectStatuses).optional(),
+  projectType: z.enum(manufacturingProjectTypes).optional(),
+  scope: z.enum(["buyer", "supplier", "all"]).optional(),
+});
+
+export const createManufacturingProjectSchema = z.object({
+  buyerOrgId: uuid,
+  factoryId: uuid.optional().nullable(),
+  supplierOrgId: uuid.optional().nullable(),
+  rfqId: uuid.optional().nullable(),
+  projectType: z.enum(manufacturingProjectTypes),
+  title: z.string().trim().min(3).max(180),
+  description: z.string().trim().max(4000).optional().nullable(),
+  productCategory: z.string().trim().max(80).optional().nullable(),
+  targetQuantity: z.number().int().positive(),
+  unit: z.string().trim().min(1).max(30),
+  currency,
+  targetBudgetCents: z.number().int().nonnegative().optional().nullable(),
+  brandingSpecs: json.optional().nullable(),
+  packagingSpecs: json.optional().nullable(),
+  formulationSpecs: json.optional().nullable(),
+});
+
+export const updateManufacturingProjectSchema = z.object({
+  factoryId: uuid.optional().nullable(),
+  supplierOrgId: uuid.optional().nullable(),
+  title: z.string().trim().min(3).max(180).optional(),
+  description: z.string().trim().max(4000).optional().nullable(),
+  productCategory: z.string().trim().max(80).optional().nullable(),
+  targetQuantity: z.number().int().positive().optional(),
+  unit: z.string().trim().min(1).max(30).optional(),
+  currency: currency.optional(),
+  targetBudgetCents: z.number().int().nonnegative().optional().nullable(),
+  brandingSpecs: json.optional().nullable(),
+  packagingSpecs: json.optional().nullable(),
+  formulationSpecs: json.optional().nullable(),
+});
+
+export const manufacturingStatusSchema = z.object({
+  status: z.enum(manufacturingProjectStatuses),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const createQualityInspectionSchema = z.object({
+  kind: z.enum(qualityInspectionKinds),
+  factoryId: uuid.optional().nullable(),
+  purchaseOrderId: uuid.optional().nullable(),
+  scheduledAt: isoDate.optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const qualityInspectionDecisionSchema = z.object({
+  status: z.enum(["ASSIGNED", "IN_PROGRESS", "PASSED", "FAILED", "CONDITIONAL_PASS"]),
+  inspectorAccountId: uuid.optional().nullable(),
+  checklistResults: json.optional().nullable(),
+  defectRate: z.number().min(0).max(100).optional().nullable(),
+  score: z.number().int().min(0).max(100).optional().nullable(),
+  reportObjectKey: z.string().trim().max(500).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const qualityInspectionQuerySchema = z.object({
+  status: z.enum(["REQUESTED", "ASSIGNED", "IN_PROGRESS", "PASSED", "FAILED", "CONDITIONAL_PASS"]).optional(),
+  mine: z.enum(["true", "false"]).optional(),
+});
+
+const businessOrderTypes = ["B2C_RETAIL", "B2B_WHOLESALE", "MANUFACTURING", "PRIVATE_LABEL"] as const;
+const businessOrderStatuses = [
+  "PENDING_PAYMENT",
+  "CONFIRMED",
+  "IN_FULFILLMENT",
+  "SHIPPED",
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
+  "DISPUTED",
+] as const;
+const paymentProviders = ["DEMO", "STRIPE_SANDBOX", "BANK_TRANSFER"] as const;
+
+export const businessOrderItemSchema = z.object({
+  productId: uuid.optional().nullable(),
+  title: z.string().trim().min(1).max(200),
+  sku: z.string().trim().max(80).optional().nullable(),
+  quantity: z.number().int().positive(),
+  unitPriceCents: z.number().int().nonnegative(),
+  specifications: json.optional().nullable(),
+});
+
+export const createBusinessOrderSchema = z.object({
+  orderType: z.enum(businessOrderTypes),
+  sellerOrgId: uuid,
+  buyerOrgId: uuid.optional().nullable(),
+  factoryId: uuid.optional().nullable(),
+  purchaseOrderId: uuid.optional().nullable(),
+  currency,
+  shippingCents: z.number().int().nonnegative().optional(),
+  taxCents: z.number().int().nonnegative().optional(),
+  discountCents: z.number().int().nonnegative().optional(),
+  shippingAddress: json.optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  items: z.array(businessOrderItemSchema).min(1).max(100),
+});
+
+export const businessOrderQuerySchema = z.object({
+  status: z.enum(businessOrderStatuses).optional(),
+  orderType: z.enum(businessOrderTypes).optional(),
+  scope: z.enum(["buyer", "seller", "all"]).optional(),
+});
+
+export const businessOrderStatusSchema = z.object({
+  status: z.enum(businessOrderStatuses),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const createPaymentIntentSchema = z.object({
+  provider: z.enum(paymentProviders).default("DEMO"),
+  amountCents: z.number().int().positive().optional(),
+  metadata: json.optional().nullable(),
+});
+
+export const paymentDecisionSchema = z.object({
+  status: z.enum(["CAPTURED", "FAILED", "CANCELLED", "REFUNDED"]),
+  providerRef: z.string().trim().max(200).optional().nullable(),
+});
+
+export const paymentQuerySchema = z.object({
+  status: z.enum(["PENDING", "REQUIRES_ACTION", "AUTHORIZED", "CAPTURED", "FAILED", "REFUNDED", "CANCELLED"]).optional(),
+});
+
+export const logisticsProviderSchema = z.object({
+  organizationId: uuid.optional().nullable(),
+  name: z.string().trim().min(2).max(160),
+  nameEn: z.string().trim().max(160).optional().nullable(),
+  modes: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  regions: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+  customsClearance: z.boolean().optional(),
+  trackingWebhookSupported: z.boolean().optional(),
+  contactEmail: z.email().optional().nullable(),
+});
+
+export const logisticsProviderQuerySchema = z.object({
+  mode: z.string().trim().max(40).optional(),
+  region: z.string().trim().max(80).optional(),
+});
+
+const financialServiceTypes = [
+  "INVOICE_FINANCING",
+  "WORKING_CAPITAL",
+  "TRADE_FINANCE",
+  "EQUIPMENT_FINANCE",
+  "INSURANCE",
+  "BNPL",
+] as const;
+
+export const createFinancialServiceSchema = z.object({
+  providerName: z.string().trim().min(2).max(160),
+  providerNameEn: z.string().trim().max(160).optional().nullable(),
+  serviceType: z.enum(financialServiceTypes),
+  titleAr: z.string().trim().min(3).max(180),
+  titleEn: z.string().trim().min(3).max(180),
+  descriptionAr: z.string().trim().min(10).max(2000),
+  descriptionEn: z.string().trim().min(10).max(2000),
+  minAmountCents: z.number().int().nonnegative().optional().nullable(),
+  maxAmountCents: z.number().int().nonnegative().optional().nullable(),
+  currency,
+  termsSummary: z.string().trim().max(1000).optional().nullable(),
+  active: z.boolean().optional(),
+  isSandbox: z.boolean().optional(),
+});
+
+export const financialServiceQuerySchema = z.object({
+  serviceType: z.enum(financialServiceTypes).optional(),
+  active: z.enum(["true", "false"]).optional(),
+});
+
+export const financialServiceRequestSchema = z.object({
+  serviceId: uuid,
+  organizationId: uuid,
+  requestedAmountCents: z.number().int().positive(),
+  purpose: z.string().trim().min(5).max(1000),
+});
+
+export const financialServiceDecisionSchema = z.object({
+  status: z.enum(["IN_REVIEW", "APPROVED", "DECLINED"]),
+  reviewerNotes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const financialServiceRequestQuerySchema = z.object({
+  status: z.enum(["SUBMITTED", "IN_REVIEW", "APPROVED", "DECLINED"]).optional(),
+  organizationId: uuid.optional(),
+});
+
+export const loyaltyRedeemSchema = z.object({
+  points: z.number().int().positive(),
+  reason: z.string().trim().min(3).max(200),
+});
+
+export const aiConversationSchema = z.object({
+  title: z.string().trim().max(160).optional().nullable(),
+  locale: z.enum(["ar", "en"]).optional(),
+  organizationId: uuid.optional().nullable(),
+  contextType: z.string().trim().max(60).optional().nullable(),
+  contextId: uuid.optional().nullable(),
+});
+
+export const aiMessageSchema = z.object({
+  content: z.string().trim().min(1).max(4000),
+  locale: z.enum(["ar", "en"]).optional(),
+});
+
+export const aiSearchSchema = z.object({
+  query: z.string().trim().min(2).max(200),
+  locale: z.enum(["ar", "en"]).optional(),
+  limit: z.coerce.number().int().min(1).max(20).optional(),
+});
+
+export const factoryRecommendationQuerySchema = z.object({
+  industryId: z.string().trim().max(80).optional(),
+  countryCode: z.string().trim().length(2).transform((value) => value.toUpperCase()).optional(),
+  capability: z.string().trim().max(80).optional(),
+  privateLabel: z.enum(["true", "false"]).optional(),
+  limit: z.coerce.number().int().min(1).max(20).optional(),
 });

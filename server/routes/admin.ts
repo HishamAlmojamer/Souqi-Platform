@@ -3,6 +3,7 @@ import { Router } from "express";
 import { authenticate, requirePlatformAdmin } from "../auth";
 import { prisma } from "../db";
 import { writeAudit } from "../domain/events";
+import { assertLastActiveOwner } from "../domain/memberships";
 import {
   highestRole,
   PERMISSION_CATALOG,
@@ -41,18 +42,31 @@ adminRouter.get(
   "/admin/overview",
   asyncRoute(async (req, res) => {
     requirePlatformAdmin(req);
-    const [accounts, organizations, rfqGroups, quotes, purchaseOrders, pendingSuppliers, pendingEvents] =
-      await Promise.all([
-        prisma.platformAccount.count(),
-        prisma.organization.count(),
-        prisma.rfq.groupBy({ by: ["status"], _count: { _all: true } }),
-        prisma.quote.count(),
-        prisma.purchaseOrder.count(),
-        prisma.supplierProfile.count({
-          where: { verificationStatus: { in: ["SUBMITTED", "IN_REVIEW"] } },
-        }),
-        prisma.outboxEvent.count({ where: { publishedAt: null } }),
-      ]);
+    const [
+      accounts,
+      organizations,
+      rfqGroups,
+      quotes,
+      purchaseOrders,
+      pendingSuppliers,
+      pendingEvents,
+      pendingFactories,
+      pendingCertificates,
+    ] = await Promise.all([
+      prisma.platformAccount.count(),
+      prisma.organization.count(),
+      prisma.rfq.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.quote.count(),
+      prisma.purchaseOrder.count(),
+      prisma.supplierProfile.count({
+        where: { verificationStatus: { in: ["SUBMITTED", "IN_REVIEW"] } },
+      }),
+      prisma.outboxEvent.count({ where: { publishedAt: null } }),
+      prisma.factoryVerification.count({
+        where: { status: { in: ["SUBMITTED", "IN_REVIEW"] } },
+      }),
+      prisma.certificate.count({ where: { status: "PENDING" } }),
+    ]);
     res.json({
       overview: {
         accounts,
@@ -60,12 +74,335 @@ adminRouter.get(
         quotes,
         purchaseOrders,
         pendingSupplierVerifications: pendingSuppliers,
+        pendingFactoryVerifications: pendingFactories,
+        pendingCertificates,
         pendingEvents,
         rfqsByStatus: Object.fromEntries(
           rfqGroups.map((group) => [group.status, group._count._all]),
         ),
       },
     });
+  }),
+);
+
+adminRouter.get(
+  "/admin/analytics",
+  asyncRoute(async (req, res) => {
+    requirePlatformAdmin(req);
+    const daysRaw = String(req.query.days ?? "30");
+    const days = Math.min(90, Math.max(1, Number(daysRaw) || 30));
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+    const [
+      accounts,
+      organizations,
+      rfqs,
+      quotes,
+      purchaseOrders,
+      businessOrders,
+      payments,
+      manufacturingProjects,
+      qualityInspections,
+      financialRequests,
+      pendingWholesale,
+      aiLogs,
+      accountTrend,
+      rfqTrend,
+      orderTrend,
+      aiTrend,
+      rfqStatusGroups,
+      quoteStatusGroups,
+      purchaseOrderStatusGroups,
+      businessOrderStatusGroups,
+      paymentStatusGroups,
+      manufacturingStatusGroups,
+      inspectionStatusGroups,
+      financialRequestStatusGroups,
+      wholesaleStatusGroups,
+      aiProviderGroups,
+    ] = await Promise.all([
+      prisma.platformAccount.count(),
+      prisma.organization.count(),
+      prisma.rfq.count(),
+      prisma.quote.count(),
+      prisma.purchaseOrder.count(),
+      prisma.businessOrder.count(),
+      prisma.paymentTransaction.count(),
+      prisma.manufacturingProject.count(),
+      prisma.qualityInspection.count(),
+      prisma.financialServiceRequest.count(),
+      prisma.wholesaleAccount.count({ where: { status: "PENDING" } }),
+      prisma.aiUsageLog.count(),
+      prisma.platformAccount.findMany({
+        where: { createdAt: { gte: since } },
+        select: { id: true, createdAt: true },
+      }),
+      prisma.rfq.findMany({
+        where: { createdAt: { gte: since } },
+        select: { id: true, createdAt: true },
+      }),
+      prisma.businessOrder.findMany({
+        where: { createdAt: { gte: since } },
+        select: { id: true, createdAt: true },
+      }),
+      prisma.aiUsageLog.findMany({
+        where: { createdAt: { gte: since } },
+        select: { id: true, provider: true, success: true, totalTokens: true, createdAt: true },
+      }),
+      prisma.rfq.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.quote.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.purchaseOrder.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.businessOrder.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.paymentTransaction.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.manufacturingProject.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.qualityInspection.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.financialServiceRequest.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.wholesaleAccount.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.aiUsageLog.groupBy({ by: ["provider"], _count: { _all: true } }),
+    ]);
+
+    let capturedCents = 0n;
+    for (const payment of await prisma.paymentTransaction.findMany({
+      where: { status: "CAPTURED" },
+      select: { amountCents: true },
+    })) {
+      capturedCents += BigInt(payment.amountCents);
+    }
+
+    const groupByDay = (records: { createdAt: Date }[]) => {
+      const map = new Map<string, number>();
+      for (let i = days - 1; i >= 0; i -= 1) {
+        map.set(new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), 0);
+      }
+      for (const record of records) {
+        const day = record.createdAt.toISOString().slice(0, 10);
+        map.set(day, (map.get(day) ?? 0) + 1);
+      }
+      return Array.from(map.entries()).map(([date, count]) => ({ date, count }));
+    };
+
+    const statusMap = (groups: { status: string; _count: { _all: number } }[]) =>
+      Object.fromEntries(groups.map((group) => [group.status, group._count._all]));
+
+    res.json({
+      days,
+      since,
+      overview: {
+        accounts,
+        organizations,
+        rfqs,
+        quotes,
+        purchaseOrders,
+        businessOrders,
+        payments,
+        capturedCents: capturedCents.toString(),
+        manufacturingProjects,
+        qualityInspections,
+        financialRequests,
+        pendingWholesale,
+        aiLogs,
+      },
+      trends: {
+        accounts: groupByDay(accountTrend),
+        rfqs: groupByDay(rfqTrend),
+        orders: groupByDay(orderTrend),
+        aiLogs: groupByDay(aiTrend),
+      },
+      breakdowns: {
+        rfqsByStatus: statusMap(rfqStatusGroups),
+        quotesByStatus: statusMap(quoteStatusGroups),
+        purchaseOrdersByStatus: statusMap(purchaseOrderStatusGroups),
+        businessOrdersByStatus: statusMap(businessOrderStatusGroups),
+        paymentsByStatus: statusMap(paymentStatusGroups),
+        manufacturingProjectsByStatus: statusMap(manufacturingStatusGroups),
+        qualityInspectionsByStatus: statusMap(inspectionStatusGroups),
+        financialRequestsByStatus: statusMap(financialRequestStatusGroups),
+        wholesaleAccountsByStatus: statusMap(wholesaleStatusGroups),
+        aiLogsByProvider: Object.fromEntries(aiProviderGroups.map((group) => [group.provider, group._count._all])),
+      },
+    });
+  }),
+);
+
+adminRouter.get(
+  "/admin/ai-usage",
+  asyncRoute(async (req, res) => {
+    requirePlatformAdmin(req);
+    const { skip, take } = getPagination(req);
+    const [usages, total] = await Promise.all([
+      prisma.aiUsageLog.findMany({
+        select: {
+          id: true,
+          accountId: true,
+          organizationId: true,
+          conversationId: true,
+          provider: true,
+          model: true,
+          action: true,
+          promptTokens: true,
+          outputTokens: true,
+          totalTokens: true,
+          latencyMs: true,
+          success: true,
+          errorCode: true,
+          createdAt: true,
+          account: { select: { fullName: true, email: true, accountType: true } },
+          organization: { select: { displayName: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take,
+      }),
+      prisma.aiUsageLog.count(),
+    ]);
+    res.json({ usages, total, skip, take });
+  }),
+);
+
+adminRouter.get(
+  "/admin/analytics/export",
+  asyncRoute(async (req, res) => {
+    requirePlatformAdmin(req);
+    const dataset = String(req.query.dataset ?? "summary");
+    const days = Math.min(90, Math.max(1, Number(req.query.days ?? "30") || 30));
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const filename = `souqi-analytics-${dataset}-${days}d.csv`;
+    let rows: Record<string, unknown>[] = [];
+
+    if (dataset === "summary") {
+      const [
+        accounts,
+        organizations,
+        rfqs,
+        quotes,
+        purchaseOrders,
+        businessOrders,
+        payments,
+        capturedPayments,
+        manufacturingProjects,
+        qualityInspections,
+        financialRequests,
+        pendingWholesale,
+        aiLogs,
+      ] = await Promise.all([
+        prisma.platformAccount.count(),
+        prisma.organization.count(),
+        prisma.rfq.count(),
+        prisma.quote.count(),
+        prisma.purchaseOrder.count(),
+        prisma.businessOrder.count(),
+        prisma.paymentTransaction.count(),
+        prisma.paymentTransaction.count({ where: { status: "CAPTURED" } }),
+        prisma.manufacturingProject.count(),
+        prisma.qualityInspection.count(),
+        prisma.financialServiceRequest.count(),
+        prisma.wholesaleAccount.count({ where: { status: "PENDING" } }),
+        prisma.aiUsageLog.count(),
+      ]);
+      let capturedCents = 0n;
+      for (const payment of await prisma.paymentTransaction.findMany({
+        where: { status: "CAPTURED" },
+        select: { amountCents: true },
+      })) {
+        capturedCents += BigInt(payment.amountCents);
+      }
+      rows = [
+        { metric: "platform_accounts", value: accounts },
+        { metric: "organizations", value: organizations },
+        { metric: "rfqs", value: rfqs },
+        { metric: "quotes", value: quotes },
+        { metric: "purchase_orders", value: purchaseOrders },
+        { metric: "business_orders", value: businessOrders },
+        { metric: "payments", value: payments },
+        { metric: "captured_payments", value: capturedPayments },
+        { metric: "captured_cents", value: capturedCents.toString() },
+        { metric: "manufacturing_projects", value: manufacturingProjects },
+        { metric: "quality_inspections", value: qualityInspections },
+        { metric: "financial_requests", value: financialRequests },
+        { metric: "pending_wholesale_accounts", value: pendingWholesale },
+        { metric: "ai_usage_logs", value: aiLogs },
+        { metric: "period_days", value: days },
+      ];
+    } else if (dataset === "rfqs") {
+      const items = await prisma.rfq.findMany({
+        where: { createdAt: { gte: since } },
+        select: { id: true, title: true, status: true, buyerOrgId: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 1000,
+      });
+      rows = items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        status: item.status,
+        buyerOrgId: item.buyerOrgId,
+        createdAt: item.createdAt.toISOString(),
+      }));
+    } else if (dataset === "orders") {
+      const items = await prisma.businessOrder.findMany({
+        where: { createdAt: { gte: since } },
+        select: { id: true, orderNumber: true, status: true, buyerOrgId: true, totalCents: true, currency: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 1000,
+      });
+      rows = items.map((item) => ({
+        id: item.id,
+        orderNumber: item.orderNumber,
+        status: item.status,
+        buyerOrgId: item.buyerOrgId,
+        totalCents: item.totalCents.toString(),
+        currency: item.currency,
+        createdAt: item.createdAt.toISOString(),
+      }));
+    } else if (dataset === "ai-usage") {
+      const items = await prisma.aiUsageLog.findMany({
+        where: { createdAt: { gte: since } },
+        select: {
+          id: true,
+          accountId: true,
+          organizationId: true,
+          provider: true,
+          model: true,
+          action: true,
+          totalTokens: true,
+          success: true,
+          createdAt: true,
+          account: { select: { fullName: true, email: true } },
+          organization: { select: { displayName: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 1000,
+      });
+      rows = items.map((item) => ({
+        id: item.id,
+        accountId: item.accountId,
+        accountName: item.account?.fullName ?? "",
+        accountEmail: item.account?.email ?? "",
+        organizationId: item.organizationId ?? "",
+        organizationName: item.organization?.displayName ?? "",
+        provider: item.provider,
+        model: item.model,
+        action: item.action,
+        totalTokens: item.totalTokens,
+        success: item.success,
+        createdAt: item.createdAt.toISOString(),
+      }));
+    }
+
+    const csv = [
+      rows.length ? Object.keys(rows[0]).join(",") : "metric,value",
+      ...rows.map((row) =>
+        Object.values(row)
+          .map((value) => {
+            const text = String(value ?? "");
+            return /[,"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+          })
+          .join(","),
+      ),
+    ].join("\n");
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(csv);
   }),
 );
 
@@ -225,9 +562,19 @@ adminRouter.patch(
     const actor = requirePlatformAdmin(req);
     const input = membershipRoleSchema.parse(req.body);
     const membershipId = routeParam(req.params.id);
-    const membership = await prisma.membership.update({
-      where: { id: membershipId },
-      data: { role: input.role },
+    const membership = await prisma.$transaction(async (tx) => {
+      const current = await tx.membership.findUnique({
+        where: { id: membershipId },
+        select: { id: true, role: true, status: true, organizationId: true },
+      });
+      if (!current) {
+        throw new ApiError(404, "العضوية غير موجودة", "NOT_FOUND");
+      }
+      await assertLastActiveOwner(tx, current, { role: input.role });
+      return tx.membership.update({
+        where: { id: membershipId },
+        data: { role: input.role },
+      });
     });
     await writeAudit({
       actorAccountId: actor.id,
@@ -247,9 +594,19 @@ adminRouter.patch(
     const actor = requirePlatformAdmin(req);
     const input = membershipStatusSchema.parse(req.body);
     const membershipId = routeParam(req.params.id);
-    const membership = await prisma.membership.update({
-      where: { id: membershipId },
-      data: { status: input.status },
+    const membership = await prisma.$transaction(async (tx) => {
+      const current = await tx.membership.findUnique({
+        where: { id: membershipId },
+        select: { id: true, role: true, status: true, organizationId: true },
+      });
+      if (!current) {
+        throw new ApiError(404, "العضوية غير موجودة", "NOT_FOUND");
+      }
+      await assertLastActiveOwner(tx, current, { status: input.status });
+      return tx.membership.update({
+        where: { id: membershipId },
+        data: { status: input.status },
+      });
     });
     await writeAudit({
       actorAccountId: actor.id,
@@ -268,22 +625,18 @@ adminRouter.delete(
   asyncRoute(async (req, res) => {
     const actor = requirePlatformAdmin(req);
     const membershipId = routeParam(req.params.id);
-    const membership = await prisma.membership.findUnique({
-      where: { id: membershipId },
-      select: { id: true, role: true, status: true, organizationId: true, accountId: true },
-    });
-    if (!membership) {
-      throw new ApiError(404, "العضوية غير موجودة", "NOT_FOUND");
-    }
-    if (membership.role === "OWNER" && membership.status === "ACTIVE") {
-      const owners = await prisma.membership.count({
-        where: { organizationId: membership.organizationId, role: "OWNER", status: "ACTIVE" },
+    const membership = await prisma.$transaction(async (tx) => {
+      const current = await tx.membership.findUnique({
+        where: { id: membershipId },
+        select: { id: true, role: true, status: true, organizationId: true, accountId: true },
       });
-      if (owners <= 1) {
-        throw new ApiError(409, "يجب أن تبقى هناك عضوية مالك نشطة واحدة على الأقل", "LAST_OWNER");
+      if (!current) {
+        throw new ApiError(404, "العضوية غير موجودة", "NOT_FOUND");
       }
-    }
-    await prisma.membership.delete({ where: { id: membershipId } });
+      await assertLastActiveOwner(tx, current, { removed: true });
+      await tx.membership.delete({ where: { id: membershipId } });
+      return current;
+    });
     await writeAudit({
       actorAccountId: actor.id,
       organizationId: membership.organizationId,

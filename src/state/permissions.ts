@@ -36,11 +36,74 @@ export const PERMISSION_KEYS = [
   'shipment.manage',
   'notification.view',
   'platform.admin',
+  'factory.view',
+  'factory.manage',
+  'factory.verify',
+  'certificate.manage',
+  'certificate.verify',
+  'wholesale.view',
+  'wholesale.manage',
+  'wholesale.approve',
+  'manufacturing.view',
+  'manufacturing.manage',
+  'businessOrder.view',
+  'businessOrder.manage',
+  'payment.view',
+  'payment.manage',
+  'logistics.manage',
+  'qualityInspection.manage',
+  'qualityInspection.inspect',
+  'financialService.view',
+  'financialService.request',
+  'financialService.review',
+  'entrepreneur.manage',
+  'observatory.view',
+  'observatory.manage',
+  'loyalty.view',
+  'loyalty.manage',
+  'review.create',
+  'support.view',
+  'support.manage',
+  'ai.use',
+  'analytics.view',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
-export type AppRole = 'PLATFORM_ADMIN' | 'OWNER' | 'ADMIN' | 'MEMBER' | 'QUALITY';
+export type BusinessRole =
+  | 'SUPER_ADMIN'
+  | 'ADMINISTRATOR'
+  | 'CUSTOMER'
+  | 'TRADER'
+  | 'WHOLESALER'
+  | 'FACTORY_OWNER'
+  | 'FACTORY_MANAGER'
+  | 'SUPPLIER'
+  | 'MANUFACTURER'
+  | 'IMPORTER'
+  | 'EXPORTER'
+  | 'LOGISTICS_PROVIDER'
+  | 'QUALITY_INSPECTOR'
+  | 'SUPPORT_AGENT';
+
+export type AppRole = 'PLATFORM_ADMIN' | 'OWNER' | 'ADMIN' | 'MEMBER' | 'QUALITY' | BusinessRole;
+
+export const BUSINESS_ROLE_OPTIONS: readonly BusinessRole[] = [
+  'CUSTOMER',
+  'TRADER',
+  'WHOLESALER',
+  'FACTORY_OWNER',
+  'FACTORY_MANAGER',
+  'SUPPLIER',
+  'MANUFACTURER',
+  'IMPORTER',
+  'EXPORTER',
+  'LOGISTICS_PROVIDER',
+  'QUALITY_INSPECTOR',
+  'SUPPORT_AGENT',
+  'ADMINISTRATOR',
+  'SUPER_ADMIN',
+];
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'dashboard.view': 'عرض لوحة التحكم',
@@ -80,14 +143,80 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'shipment.manage': 'إدارة الشحن',
   'notification.view': 'عرض التنبيهات',
   'platform.admin': 'إدارة المنصة',
+  'factory.view': 'عرض المصانع',
+  'factory.manage': 'إدارة المصنع',
+  'factory.verify': 'توثيق المصانع',
+  'certificate.manage': 'إدارة الشهادات',
+  'certificate.verify': 'اعتماد الشهادات',
+  'wholesale.view': 'عرض الجملة',
+  'wholesale.manage': 'إدارة الجملة',
+  'wholesale.approve': 'اعتماد حسابات الجملة',
+  'manufacturing.view': 'عرض مشاريع التصنيع',
+  'manufacturing.manage': 'إدارة مشاريع التصنيع',
+  'businessOrder.view': 'عرض الطلبات التجارية',
+  'businessOrder.manage': 'إدارة الطلبات التجارية',
+  'payment.view': 'عرض المدفوعات',
+  'payment.manage': 'إدارة المدفوعات',
+  'logistics.manage': 'إدارة الخدمات اللوجستية',
+  'qualityInspection.manage': 'إدارة طلبات الفحص',
+  'qualityInspection.inspect': 'تنفيذ فحص الجودة',
+  'financialService.view': 'عرض الخدمات التمويلية',
+  'financialService.request': 'طلب خدمة تمويلية',
+  'financialService.review': 'مراجعة طلبات التمويل',
+  'entrepreneur.manage': 'إدارة خطط رواد الأعمال',
+  'observatory.view': 'عرض مرصد السوق',
+  'observatory.manage': 'إدارة مرصد السوق',
+  'loyalty.view': 'عرض المكافآت',
+  'loyalty.manage': 'إدارة المكافآت',
+  'review.create': 'إضافة تقييم',
+  'support.view': 'عرض تذاكر الدعم',
+  'support.manage': 'إدارة تذاكر الدعم',
+  'ai.use': 'استخدام المساعد الذكي',
+  'analytics.view': 'عرض التحليلات والتقارير',
 };
 
 export const ROLE_LABELS: Record<AppRole, string> = {
   PLATFORM_ADMIN: 'مدير المنصة',
+  SUPER_ADMIN: 'المشرف الأعلى',
+  ADMINISTRATOR: 'مدير النظام',
   OWNER: 'المالك',
   ADMIN: 'مدير المؤسسة',
   MEMBER: 'عضو',
   QUALITY: 'مسؤول الجودة',
+  CUSTOMER: 'عميل',
+  TRADER: 'تاجر',
+  WHOLESALER: 'تاجر جملة',
+  FACTORY_OWNER: 'مالك مصنع',
+  FACTORY_MANAGER: 'مدير مصنع',
+  SUPPLIER: 'مورّد',
+  MANUFACTURER: 'مصنّع',
+  IMPORTER: 'مستورد',
+  EXPORTER: 'مصدّر',
+  LOGISTICS_PROVIDER: 'مزود خدمات لوجستية',
+  QUALITY_INSPECTOR: 'مفتش جودة',
+  SUPPORT_AGENT: 'وكيل دعم',
+};
+
+export const ROLE_LABELS_EN: Record<AppRole, string> = {
+  PLATFORM_ADMIN: 'Platform Admin',
+  SUPER_ADMIN: 'Super Admin',
+  ADMINISTRATOR: 'Administrator',
+  OWNER: 'Owner',
+  ADMIN: 'Organization Admin',
+  MEMBER: 'Member',
+  QUALITY: 'Quality Officer',
+  CUSTOMER: 'Customer',
+  TRADER: 'Trader',
+  WHOLESALER: 'Wholesaler',
+  FACTORY_OWNER: 'Factory Owner',
+  FACTORY_MANAGER: 'Factory Manager',
+  SUPPLIER: 'Supplier',
+  MANUFACTURER: 'Manufacturer',
+  IMPORTER: 'Importer',
+  EXPORTER: 'Exporter',
+  LOGISTICS_PROVIDER: 'Logistics Provider',
+  QUALITY_INSPECTOR: 'Quality Inspector',
+  SUPPORT_AGENT: 'Support Agent',
 };
 
 const ORGANIZATION_OWNER_PERMISSIONS: PermissionKey[] = [
@@ -123,10 +252,115 @@ const ORGANIZATION_OWNER_PERMISSIONS: PermissionKey[] = [
   'shipment.view',
   'shipment.manage',
   'notification.view',
+  'factory.view',
+  'factory.manage',
+  'certificate.manage',
+  'wholesale.view',
+  'wholesale.manage',
+  'manufacturing.view',
+  'manufacturing.manage',
+  'businessOrder.view',
+  'businessOrder.manage',
+  'payment.view',
+  'payment.manage',
+  'qualityInspection.manage',
+  'financialService.view',
+  'financialService.request',
+  'entrepreneur.manage',
+  'observatory.view',
+  'loyalty.view',
+  'review.create',
+  'support.view',
+  'ai.use',
+];
+
+const BUYER_STANDARD_PERMISSIONS: PermissionKey[] = [
+  'dashboard.view',
+  'organization.view',
+  'rfq.view',
+  'rfq.create',
+  'rfq.manage',
+  'rfq.publish',
+  'rfq.invite',
+  'rfq.award',
+  'quote.view',
+  'purchaseOrder.view',
+  'purchaseOrder.manage',
+  'sample.manage',
+  'evidence.upload',
+  'product.view',
+  'inspection.view',
+  'message.view',
+  'message.send',
+  'escrow.view',
+  'escrow.manage',
+  'escrow.release',
+  'shipment.view',
+  'notification.view',
+  'factory.view',
+  'wholesale.view',
+  'wholesale.manage',
+  'manufacturing.view',
+  'manufacturing.manage',
+  'businessOrder.view',
+  'businessOrder.manage',
+  'payment.view',
+  'payment.manage',
+  'qualityInspection.manage',
+  'financialService.view',
+  'financialService.request',
+  'entrepreneur.manage',
+  'observatory.view',
+  'loyalty.view',
+  'review.create',
+  'support.view',
+  'ai.use',
+];
+
+const FACTORY_STAFF_PERMISSIONS: PermissionKey[] = [
+  'dashboard.view',
+  'organization.view',
+  'supplierProfile.manage',
+  'rfq.view',
+  'quote.view',
+  'quote.create',
+  'quote.manage',
+  'purchaseOrder.view',
+  'purchaseOrder.manage',
+  'sample.manage',
+  'milestone.manage',
+  'evidence.upload',
+  'product.view',
+  'product.manage',
+  'inspection.view',
+  'inspection.manage',
+  'message.view',
+  'message.send',
+  'escrow.view',
+  'shipment.view',
+  'shipment.manage',
+  'notification.view',
+  'factory.view',
+  'factory.manage',
+  'certificate.manage',
+  'wholesale.view',
+  'manufacturing.view',
+  'manufacturing.manage',
+  'businessOrder.view',
+  'businessOrder.manage',
+  'payment.view',
+  'qualityInspection.manage',
+  'financialService.view',
+  'observatory.view',
+  'loyalty.view',
+  'support.view',
+  'ai.use',
 ];
 
 export const ROLE_PERMISSION_KEYS: Record<AppRole, PermissionKey[]> = {
   PLATFORM_ADMIN: [...PERMISSION_KEYS],
+  SUPER_ADMIN: [...PERMISSION_KEYS],
+  ADMINISTRATOR: [...PERMISSION_KEYS],
   OWNER: ORGANIZATION_OWNER_PERMISSIONS,
   ADMIN: ORGANIZATION_OWNER_PERMISSIONS,
   MEMBER: [
@@ -152,6 +386,19 @@ export const ROLE_PERMISSION_KEYS: Record<AppRole, PermissionKey[]> = {
     'shipment.view',
     'shipment.manage',
     'notification.view',
+    'factory.view',
+    'wholesale.view',
+    'manufacturing.view',
+    'businessOrder.view',
+    'businessOrder.manage',
+    'payment.view',
+    'financialService.view',
+    'entrepreneur.manage',
+    'observatory.view',
+    'loyalty.view',
+    'review.create',
+    'support.view',
+    'ai.use',
   ],
   QUALITY: [
     'dashboard.view',
@@ -171,15 +418,116 @@ export const ROLE_PERMISSION_KEYS: Record<AppRole, PermissionKey[]> = {
     'escrow.view',
     'shipment.view',
     'notification.view',
+    'factory.view',
+    'certificate.manage',
+    'manufacturing.view',
+    'qualityInspection.manage',
+    'qualityInspection.inspect',
+    'observatory.view',
+    'support.view',
+    'ai.use',
+  ],
+  CUSTOMER: [
+    'dashboard.view',
+    'product.view',
+    'factory.view',
+    'businessOrder.view',
+    'businessOrder.manage',
+    'payment.view',
+    'payment.manage',
+    'shipment.view',
+    'notification.view',
+    'entrepreneur.manage',
+    'observatory.view',
+    'loyalty.view',
+    'review.create',
+    'support.view',
+    'ai.use',
+  ],
+  TRADER: BUYER_STANDARD_PERMISSIONS,
+  WHOLESALER: [...BUYER_STANDARD_PERMISSIONS, 'product.manage', 'quote.create', 'quote.manage'],
+  FACTORY_OWNER: ORGANIZATION_OWNER_PERMISSIONS,
+  FACTORY_MANAGER: FACTORY_STAFF_PERMISSIONS,
+  SUPPLIER: FACTORY_STAFF_PERMISSIONS,
+  MANUFACTURER: FACTORY_STAFF_PERMISSIONS,
+  IMPORTER: BUYER_STANDARD_PERMISSIONS,
+  EXPORTER: [...FACTORY_STAFF_PERMISSIONS, 'rfq.create', 'rfq.manage', 'rfq.publish', 'rfq.invite'],
+  LOGISTICS_PROVIDER: [
+    'dashboard.view',
+    'organization.view',
+    'organization.manage',
+    'purchaseOrder.view',
+    'businessOrder.view',
+    'shipment.view',
+    'shipment.manage',
+    'logistics.manage',
+    'message.view',
+    'message.send',
+    'notification.view',
+    'observatory.view',
+    'support.view',
+    'ai.use',
+  ],
+  QUALITY_INSPECTOR: [
+    'dashboard.view',
+    'organization.view',
+    'factory.view',
+    'purchaseOrder.view',
+    'businessOrder.view',
+    'inspection.view',
+    'inspection.manage',
+    'inspection.review',
+    'qualityInspection.manage',
+    'qualityInspection.inspect',
+    'certificate.verify',
+    'evidence.upload',
+    'message.view',
+    'message.send',
+    'notification.view',
+    'support.view',
+    'ai.use',
+  ],
+  SUPPORT_AGENT: [
+    'dashboard.view',
+    'organization.view',
+    'rfq.view',
+    'quote.view',
+    'purchaseOrder.view',
+    'businessOrder.view',
+    'inspection.view',
+    'message.view',
+    'message.send',
+    'escrow.view',
+    'shipment.view',
+    'notification.view',
+    'factory.view',
+    'support.view',
+    'support.manage',
+    'analytics.view',
+    'ai.use',
   ],
 };
 
 const ROLE_RANK: Record<AppRole, number> = {
-  QUALITY: 1,
+  CUSTOMER: 1,
+  QUALITY: 2,
   MEMBER: 2,
-  ADMIN: 3,
-  OWNER: 4,
-  PLATFORM_ADMIN: 5,
+  TRADER: 3,
+  WHOLESALER: 3,
+  IMPORTER: 3,
+  EXPORTER: 3,
+  SUPPLIER: 3,
+  MANUFACTURER: 3,
+  LOGISTICS_PROVIDER: 3,
+  QUALITY_INSPECTOR: 4,
+  FACTORY_MANAGER: 4,
+  SUPPORT_AGENT: 4,
+  ADMIN: 5,
+  FACTORY_OWNER: 6,
+  OWNER: 6,
+  ADMINISTRATOR: 7,
+  PLATFORM_ADMIN: 8,
+  SUPER_ADMIN: 9,
 };
 
 export function highestRole(roles: readonly AppRole[]): AppRole | null {
@@ -189,39 +537,93 @@ export function highestRole(roles: readonly AppRole[]): AppRole | null {
   }, null);
 }
 
-export function permissionLabel(permission: string) {
+export function permissionLabel(permission: string, locale: 'ar' | 'en' = 'ar') {
+  if (locale === 'en') {
+    return permission;
+  }
   return PERMISSION_LABELS[permission as PermissionKey] ?? permission;
 }
 
-export function roleLabel(role: string | null | undefined) {
-  return role ? ROLE_LABELS[role as AppRole] ?? role : 'غير محدد';
+export function roleLabel(role: string | null | undefined, locale: 'ar' | 'en' = 'ar') {
+  if (!role) return locale === 'en' ? 'Unspecified' : 'غير محدد';
+  if (locale === 'en') {
+    return ROLE_LABELS_EN[role as AppRole] ?? role;
+  }
+  return ROLE_LABELS[role as AppRole] ?? role;
 }
 
-export function dashboardCopy(role: AppRole | null, accountType: 'buyer' | 'supplier' | undefined) {
-  if (role === 'PLATFORM_ADMIN') {
+export function dashboardCopy(
+  role: AppRole | null,
+  accountType: 'buyer' | 'supplier' | undefined,
+  locale: 'ar' | 'en' = 'ar',
+) {
+  if (locale === 'en') {
+    if (role === 'PLATFORM_ADMIN' || role === 'SUPER_ADMIN' || role === 'ADMINISTRATOR') {
+      return {
+        kicker: 'Platform Administration',
+        title: 'Souqi Executive Control',
+        description: 'Monitor accounts, organizations, factory verifications, wholesale approvals, AI usage, and audits.',
+      };
+    }
+    if (role === 'QUALITY' || role === 'QUALITY_INSPECTOR') {
+      return {
+        kicker: 'Quality & Inspection Console',
+        title: 'Quality & Compliance Control',
+        description: 'Manage inspections, factory audits, certificates, samples, and production evidence.',
+      };
+    }
+    if (role === 'LOGISTICS_PROVIDER') {
+      return {
+        kicker: 'Logistics Operations',
+        title: 'Shipments & Fulfillment Hub',
+        description: 'Track B2B and wholesale shipments, customs milestones, and delivery confirmations.',
+      };
+    }
+    if (accountType === 'supplier') {
+      return {
+        kicker: 'Factory & Supplier Portal',
+        title: 'Manufacturing & Supply Workspace',
+        description: 'Manage factory profiles, RFQs, quotes, private label projects, wholesale tiers, and production.',
+      };
+    }
+    return {
+      kicker: 'Buyer & Commerce Workspace',
+      title: 'Sourcing, Wholesale & Procurement',
+      description: 'Discover verified factories, manage RFQs, wholesale orders, private label projects, and AI matching.',
+    };
+  }
+
+  if (role === 'PLATFORM_ADMIN' || role === 'SUPER_ADMIN' || role === 'ADMINISTRATOR') {
     return {
       kicker: 'لوحة مدير المنصة',
       title: 'نظرة شاملة على سوقي',
-      description: 'تابع الحسابات والمؤسسات واعتماد الموردين ومؤشرات التشغيل من مكان واحد.',
+      description: 'تابع الحسابات والمؤسسات واعتماد المصانع والجملة ومؤشرات التشغيل من مكان واحد.',
     };
   }
-  if (role === 'QUALITY') {
+  if (role === 'QUALITY' || role === 'QUALITY_INSPECTOR') {
     return {
-      kicker: 'لوحة الجودة',
+      kicker: 'لوحة الجودة والفحص',
       title: 'الجودة والامتثال تحت السيطرة',
-      description: 'تابع العينات ومراحل الإنتاج وملفات الإثبات المرتبطة بأوامر الشراء.',
+      description: 'تابع فحوصات الجودة والشهادات والعينات ومراحل الإنتاج وملفات الإثبات.',
+    };
+  }
+  if (role === 'LOGISTICS_PROVIDER') {
+    return {
+      kicker: 'بوابة الخدمات اللوجستية',
+      title: 'إدارة الشحن والتتبع',
+      description: 'حدّث مسارات الشحن والتوصيل لأوامر التوريد والتجارة والجملة.',
     };
   }
   if (accountType === 'supplier') {
     return {
-      kicker: 'لوحة المورد',
-      title: 'مساحة عمل المصنع',
-      description: 'تابع الدعوات والعروض وأوامر الشراء ومراحل التنفيذ لعملائك.',
+      kicker: 'لوحة المصنع والمورد',
+      title: 'مساحة عمل التصنيع والتوريد',
+      description: 'تابع المصنع والدعوات والعروض ومشاريع التصنيع وأوامر الجملة لعملائك.',
     };
   }
   return {
-    kicker: 'لوحة المشتري',
-    title: 'مساحة عمل فريق التوريد',
-    description: 'تابع طلبات العرض والعروض الواردة ومراحل التصنيع لطلباتك.',
+    kicker: 'لوحة المشتري والتجارة',
+    title: 'مساحة عمل التوريد والجملة',
+    description: 'اكتشف المصانع الموثقة، وأدر طلبات العرض والجملة والعلامة الخاصة ومساعد الذكاء الاصطناعي.',
   };
 }

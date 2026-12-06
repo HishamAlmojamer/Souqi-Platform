@@ -15,6 +15,38 @@ import type {
   ApiSchemaVersion,
   ApiSupplier,
 } from '@/data/api';
+import type { ApiCertificate, ApiFactory } from '@/data/factories';
+import type {
+  ApiEntrepreneurPlan,
+  ApiEntrepreneurResource,
+  ApiMarketObservatoryEntry,
+  ApiReview,
+  ReviewTargetType,
+} from '@/data/marketplace';
+import type {
+  ApiWholesaleAccount,
+  ApiWholesaleProduct,
+  ApiWholesaleComparison,
+} from '@/data/wholesale';
+import type {
+  ApiManufacturingProject,
+  ApiQualityInspection,
+  ManufacturingProjectStatus,
+  QualityInspectionStatus,
+} from '@/data/manufacturing';
+import type {
+  ApiBusinessOrder,
+  ApiBusinessOrderItem,
+  ApiFinancialService,
+  ApiFinancialServiceRequest,
+  ApiLogisticsProvider,
+  ApiLoyaltyAccount,
+  ApiPaymentTransaction,
+  BusinessOrderStatus,
+  BusinessOrderType,
+  FinancialServiceRequestStatus,
+} from '@/data/business';
+import type { AiCitation, ApiAiConversation, ApiAiMessage } from '@/data/ai';
 
 export type WorkspaceAccount = {
   id: string;
@@ -34,6 +66,23 @@ type Workspace = {
   invitations: ApiRfqInvitation[];
   purchaseOrders: ApiPurchaseOrder[];
   notifications: ApiNotification[];
+  factories: ApiFactory[];
+  certificates: ApiCertificate[];
+  reviews: ApiReview[];
+  entrepreneurResources: ApiEntrepreneurResource[];
+  entrepreneurPlans: ApiEntrepreneurPlan[];
+  observatory: ApiMarketObservatoryEntry[];
+  wholesaleProducts: ApiWholesaleProduct[];
+  wholesaleAccounts: ApiWholesaleAccount[];
+  manufacturingProjects: ApiManufacturingProject[];
+  qualityInspections: ApiQualityInspection[];
+  businessOrders: ApiBusinessOrder[];
+  payments: ApiPaymentTransaction[];
+  logisticsProviders: ApiLogisticsProvider[];
+  financialServices: ApiFinancialService[];
+  financialRequests: ApiFinancialServiceRequest[];
+  loyalty: ApiLoyaltyAccount;
+  aiConversations: ApiAiConversation[];
 };
 
 type Body = Record<string, unknown>;
@@ -396,6 +445,368 @@ function createSeedWorkspace(account: WorkspaceAccount): Workspace {
     },
   ];
 
+  const factories: ApiFactory[] = suppliers.map((supplier, index) => {
+    const capability = recordValue(supplier.supplierProfile?.capabilities);
+    const specialties = Array.isArray(capability.specialties)
+      ? capability.specialties.map(String)
+      : [];
+    return {
+      id: stableUuid(600 + index),
+      organizationId: supplier.id,
+      name: supplier.displayName,
+      nameEn: null,
+      slug: `factory-${index + 1}`,
+      description: `مصنع ${supplier.displayName} متخصص في ${specialties.join('، ') || 'التصنيع'} مع خطوط إنتاج مرنة.`,
+      countryCode: supplier.countryCode,
+      city: null,
+      address: null,
+      latitude: null,
+      longitude: null,
+      licenseNumber: null,
+      floorAreaSqm: null,
+      productionLines: 2 + index,
+      rdStaffCount: null,
+      workerCount: 40 + index * 15,
+      annualCapacity: null,
+      oemAvailable: true,
+      odmAvailable: index % 2 === 0,
+      privateLabelSupported: index % 3 === 0,
+      minOrderQuantity: supplier.supplierProfile?.minOrderQuantity ?? null,
+      leadTimeDays: supplier.supplierProfile?.leadTimeDays ?? null,
+      verificationStatus: supplier.supplierProfile?.verificationStatus ?? 'DRAFT',
+      ratingAvg: 3.8 + (index % 4) * 0.3,
+      reviewCount: index * 3,
+      capabilities: supplier.supplierProfile?.capabilities ?? {},
+      industries: specialties,
+      createdAt: now,
+      updatedAt: now,
+      organization: {
+        id: supplier.id,
+        displayName: supplier.displayName,
+        legalName: supplier.legalName,
+        countryCode: supplier.countryCode,
+      },
+      _count: { documents: index, certificates: 0, products: 0 },
+    };
+  });
+  const certificates: ApiCertificate[] = factories.slice(0, 2).map((factory, index) => ({
+    id: stableUuid(700 + index),
+    organizationId: factory.organizationId,
+    factoryId: factory.id,
+    productId: null,
+    name: index === 0 ? 'ISO 9001' : 'شهادة مطابقة SASO',
+    standardCode: index === 0 ? 'ISO 9001:2015' : 'SASO',
+    issuer: index === 0 ? 'SGS' : 'هيئة التقييس السعودية',
+    certificateNumber: null,
+    objectKey: null,
+    status: 'VERIFIED',
+    issuedAt: now,
+    expiresAt: null,
+    createdAt: now,
+    organization: factory.organization
+      ? { id: factory.organization.id, displayName: factory.organization.displayName, legalName: factory.organization.legalName }
+      : null,
+    factory: { id: factory.id, name: factory.name, slug: factory.slug, countryCode: factory.countryCode },
+  }));
+  const factoriesWithCounts = factories.map((factory) => ({
+    ...factory,
+    _count: {
+      ...factory._count,
+      certificates: certificates.filter((certificate) => certificate.factoryId === factory.id).length,
+    },
+  }));
+
+  const entrepreneurResources: ApiEntrepreneurResource[] = [
+    {
+      id: stableUuid(900),
+      slug: 'factory-launch-checklist',
+      category: 'تأسيس',
+      titleAr: 'قائمة تحقق لتأسيس مصنع',
+      titleEn: 'Factory launch checklist',
+      summaryAr: 'خطوات أساسية من دراسة الجدوى حتى أول دفعة إنتاج.',
+      summaryEn: 'Essential steps from feasibility study to first production batch.',
+      bodyJson: { items: ['دراسة الجدوى', 'تراخيص صناعية', 'اختيار الموقع', 'تجهيز خط الإنتاج'] },
+      published: true,
+      sortOrder: 1,
+      createdAt: now,
+    },
+    {
+      id: stableUuid(901),
+      slug: 'private-label-basics',
+      category: 'علامة خاصة',
+      titleAr: 'أساسيات العلامة الخاصة',
+      titleEn: 'Private label basics',
+      summaryAr: 'كيف تختار مصنعًا وتحدد الحد الأدنى وتصميم العبوة.',
+      summaryEn: 'How to pick a factory, set MOQ, and design packaging.',
+      bodyJson: { items: ['اختيار المصنع', 'تحديد الحد الأدنى', 'تصميم العبوة', 'اعتماد العينة'] },
+      published: true,
+      sortOrder: 2,
+      createdAt: now,
+    },
+    {
+      id: stableUuid(902),
+      slug: 'costing-basics',
+      category: 'مالية',
+      titleAr: 'تقدير تكلفة التصنيع',
+      titleEn: 'Manufacturing cost estimation',
+      summaryAr: 'عناصر التكلفة الرئيسية وكيفية بناء ميزانية أولية.',
+      summaryEn: 'Main cost drivers and how to build a starting budget.',
+      bodyJson: { items: ['المواد الخام', 'العمالة', 'الشحن', 'التراخيص'] },
+      published: true,
+      sortOrder: 3,
+      createdAt: now,
+    },
+  ];
+  const observatory: ApiMarketObservatoryEntry[] = [
+    {
+      id: stableUuid(950),
+      industryCode: 'home',
+      region: 'السعودية',
+      periodLabel: '2026-Q1',
+      avgLeadTimeDays: 24,
+      avgMoq: 500,
+      priceIndex: 102.4,
+      demandChangePct: 3.2,
+      summaryAr: 'نمو ثابت في الطلب على الأثاث المنزلي القابل للتخصيص.',
+      summaryEn: 'Steady growth in demand for customizable home furniture.',
+      sourceNote: 'بيانات منصة سوقي التجميعية',
+      publishedAt: now,
+    },
+    {
+      id: stableUuid(951),
+      industryCode: 'packaging',
+      region: 'الإمارات',
+      periodLabel: '2026-Q1',
+      avgLeadTimeDays: 18,
+      avgMoq: 2000,
+      priceIndex: 98.7,
+      demandChangePct: -1.4,
+      summaryAr: 'استقرار الأسعار مع ضغط على حدود الطلب الأدنى.',
+      summaryEn: 'Stable pricing with pressure on minimum order quantities.',
+      sourceNote: 'بيانات منصة سوقي التجميعية',
+      publishedAt: now,
+    },
+    {
+      id: stableUuid(952),
+      industryCode: 'textiles',
+      region: 'الأردن',
+      periodLabel: '2026-Q1',
+      avgLeadTimeDays: 30,
+      avgMoq: 1000,
+      priceIndex: 105.1,
+      demandChangePct: 6.8,
+      summaryAr: 'ارتفاع الطلب على الملابس الجاهزة ذات العلامة الخاصة.',
+      summaryEn: 'Higher demand for private-label apparel.',
+      sourceNote: 'بيانات منصة سوقي التجميعية',
+      publishedAt: now,
+    },
+  ];
+  const wholesaleProducts: ApiWholesaleProduct[] = suppliers.slice(0, 2).map((supplier, index) => {
+    const productId = stableUuid(970 + index);
+    const basePrice = 12000 + index * 4500;
+    return {
+      id: productId,
+      supplierOrgId: supplier.id,
+      industryId: industries[index % industries.length].id,
+      sku: `WS-${100 + index}`,
+      title: index === 0 ? 'قميص قطني بكمية جملة' : 'علب تغليف مخصصة',
+      description: 'منتج متاح لطلبات الجملة بأسعار متدرجة حسب الكمية.',
+      category: index === 0 ? 'ملابس' : 'تغليف',
+      status: 'ACTIVE',
+      source: 'CATALOG',
+      priceCents: String(basePrice),
+      currency: 'SAR',
+      minOrderQuantity: 100,
+      unit: index === 0 ? 'قطعة' : 'علبة',
+      wholesaleEnabled: true,
+      leadTimeDays: 14 + index * 5,
+      certifications: [],
+      customizationNotes: null,
+      createdAt: now,
+      updatedAt: now,
+      supplierOrg: {
+        id: supplier.id,
+        displayName: supplier.displayName,
+        legalName: supplier.legalName,
+        countryCode: supplier.countryCode,
+        supplierProfile: null,
+      },
+      industry: { id: industries[index % industries.length].id, code: industries[index % industries.length].code, nameAr: industries[index % industries.length].nameAr },
+      media: [],
+      wholesalePriceTiers: [
+        { id: stableUuid(980 + index * 2), productId, minQuantity: 100, maxQuantity: 499, unitPriceCents: String(basePrice), currency: 'SAR' },
+        { id: stableUuid(981 + index * 2), productId, minQuantity: 500, maxQuantity: null, unitPriceCents: String(Math.round(basePrice * 0.85)), currency: 'SAR' },
+      ],
+    };
+  });
+
+  const manufacturingProjectId = stableUuid(990);
+  const qualityInspections: ApiQualityInspection[] = [
+    {
+      id: stableUuid(995),
+      organizationId: suppliers[0].id,
+      factoryId: factoriesWithCounts[0]?.id ?? null,
+      purchaseOrderId: poId,
+      manufacturingProjectId,
+      businessOrderId: null,
+      inspectorAccountId: null,
+      kind: 'PRE_SHIPMENT',
+      status: 'REQUESTED',
+      checklistResults: null,
+      defectRate: null,
+      score: null,
+      reportObjectKey: null,
+      notes: 'فحص العينة قبل بدء الإنتاج الكمي.',
+      scheduledAt: now,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      organization: { id: suppliers[0].id, displayName: suppliers[0].displayName, countryCode: suppliers[0].countryCode },
+      factory: factoriesWithCounts[0]
+        ? { id: factoriesWithCounts[0].id, name: factoriesWithCounts[0].name, slug: factoriesWithCounts[0].slug }
+        : null,
+      manufacturingProject: { id: manufacturingProjectId, title: 'إنتاج سيروم العلامة الخاصة', status: 'SAMPLING' },
+      purchaseOrder: { id: poId, status: 'IN_PROGRESS' },
+      inspector: null,
+    },
+  ];
+  const manufacturingProjects: ApiManufacturingProject[] = [
+    {
+      id: manufacturingProjectId,
+      buyerOrgId: organization.id,
+      supplierOrgId: suppliers[0].id,
+      factoryId: factoriesWithCounts[0]?.id ?? null,
+      rfqId: closedRfqId,
+      purchaseOrderId: poId,
+      projectType: 'PRIVATE_LABEL',
+      title: 'إنتاج سيروم العلامة الخاصة',
+      description: 'تصنيع سيروم عناية بالبشرة بتركيبة مخصصة وتغليف يحمل العلامة التجارية.',
+      productCategory: 'العناية بالبشرة',
+      targetQuantity: 5000,
+      unit: 'عبوة',
+      currency: 'SAR',
+      targetBudgetCents: '7500000',
+      brandingSpecs: { notes: 'شعار العلامة بالألوان الأساسية على العبوة.' },
+      packagingSpecs: { notes: 'عبوة زجاجية 50 مل مع علبة كرتونية.' },
+      formulationSpecs: null,
+      status: 'SAMPLING',
+      createdByAccountId: account.id,
+      createdAt: now,
+      updatedAt: now,
+      buyerOrg: { id: organization.id, displayName: organization.displayName, legalName: organization.legalName, countryCode: organization.countryCode },
+      supplierOrg: { id: suppliers[0].id, displayName: suppliers[0].displayName, legalName: suppliers[0].legalName, countryCode: suppliers[0].countryCode },
+      factory: factoriesWithCounts[0]
+        ? {
+            id: factoriesWithCounts[0].id,
+            name: factoriesWithCounts[0].name,
+            slug: factoriesWithCounts[0].slug,
+            verificationStatus: factoriesWithCounts[0].verificationStatus,
+            countryCode: factoriesWithCounts[0].countryCode,
+          }
+        : null,
+      rfq: { id: closedRfqId, title: rfqs[1].title, status: 'CLOSED' },
+      purchaseOrder: { id: poId, status: 'IN_PROGRESS' },
+      qualityInspections,
+    },
+  ];
+
+  const businessOrderItem: ApiBusinessOrderItem = {
+    id: stableUuid(800),
+    title: wholesaleProducts[0]?.title ?? 'منتج تجريبي',
+    sku: wholesaleProducts[0]?.sku ?? null,
+    quantity: 100,
+    unitPriceCents: '12500',
+    totalPriceCents: '1250000',
+  };
+  const businessOrders: ApiBusinessOrder[] = [
+    {
+      id: stableUuid(801),
+      orderNumber: 'SOQ-DEMO-1001',
+      orderType: 'B2B_WHOLESALE',
+      status: 'PENDING_PAYMENT',
+      buyerOrgId: organization.id,
+      sellerOrgId: suppliers[0].id,
+      factoryId: factoriesWithCounts[0]?.id ?? null,
+      purchaseOrderId: null,
+      subtotalCents: '1250000',
+      shippingCents: '25000',
+      taxCents: '0',
+      discountCents: '0',
+      totalCents: '1275000',
+      currency: 'SAR',
+      notes: 'طلب تجريبي لواجهة أوامر الأعمال.',
+      createdAt: now,
+      updatedAt: now,
+      buyerOrg: { id: organization.id, displayName: organization.displayName, countryCode: organization.countryCode },
+      sellerOrg: { id: suppliers[0].id, displayName: suppliers[0].displayName, countryCode: suppliers[0].countryCode },
+      factory: factoriesWithCounts[0]
+        ? { id: factoriesWithCounts[0].id, name: factoriesWithCounts[0].name, slug: factoriesWithCounts[0].slug }
+        : null,
+      items: [businessOrderItem],
+      paymentTransactions: [],
+      shipments: [],
+    },
+  ];
+  const payments: ApiPaymentTransaction[] = [];
+  const logisticsProviders: ApiLogisticsProvider[] = [
+    {
+      id: stableUuid(810),
+      name: 'نجم الخليج للشحن',
+      nameEn: 'Gulf Star Logistics',
+      modes: ['SEA', 'AIR'],
+      regions: ['SA', 'AE', 'EG'],
+      customsClearance: true,
+      trackingWebhookSupported: true,
+      contactEmail: 'ops@gulfstar.example',
+      organization: null,
+    },
+  ];
+  const financialServiceId = stableUuid(820);
+  const financialServices: ApiFinancialService[] = [
+    {
+      id: financialServiceId,
+      providerName: 'تمويل المنشآت',
+      providerNameEn: 'Enterprise Finance',
+      serviceType: 'INVOICE_FINANCING',
+      titleAr: 'تمويل فواتير المشتريات',
+      titleEn: 'Purchase invoice financing',
+      descriptionAr: 'تمويل فواتير الموردين المعتمدين بحدود مرنة ودورة مراجعة سريعة.',
+      descriptionEn: 'Finance approved supplier invoices with flexible limits.',
+      minAmountCents: '1000000',
+      maxAmountCents: '50000000',
+      currency: 'SAR',
+      termsSummary: 'سداد خلال 60 يوماً مع رسوم إدارة.',
+      active: true,
+      isSandbox: true,
+    },
+  ];
+  const financialRequests: ApiFinancialServiceRequest[] = [
+    {
+      id: stableUuid(821),
+      serviceId: financialServiceId,
+      organizationId: organization.id,
+      requestedAmountCents: '2500000',
+      currency: 'SAR',
+      purpose: 'تمويل دفعة مورد للمواد الخام.',
+      status: 'SUBMITTED',
+      reviewerNotes: null,
+      createdAt: now,
+      service: financialServices[0],
+      organization: { id: organization.id, displayName: organization.displayName },
+      requester: { id: account.id, fullName: account.fullName },
+    },
+  ];
+  const loyalty: ApiLoyaltyAccount = {
+    id: stableUuid(830),
+    pointsBalance: 1200,
+    lifetimePoints: 3200,
+    tier: 'SILVER',
+    transactions: [
+      { id: stableUuid(831), type: 'EARNED', points: 500, reason: 'إتمام أمر عمل', createdAt: now },
+      { id: stableUuid(832), type: 'REDEEMED', points: -200, reason: 'استبدال نقاط', createdAt: now },
+    ],
+  };
+
   return {
     version: 1,
     industries,
@@ -406,6 +817,23 @@ function createSeedWorkspace(account: WorkspaceAccount): Workspace {
     invitations,
     purchaseOrders,
     notifications,
+    factories: factoriesWithCounts,
+    certificates,
+    reviews: [],
+    entrepreneurResources,
+    entrepreneurPlans: [],
+    observatory,
+    wholesaleProducts,
+    wholesaleAccounts: [],
+    manufacturingProjects,
+    qualityInspections,
+    businessOrders,
+    payments,
+    logisticsProviders,
+    financialServices,
+    financialRequests,
+    loyalty,
+    aiConversations: [],
   };
 }
 
@@ -415,6 +843,35 @@ async function readWorkspace(account: WorkspaceAccount): Promise<Workspace> {
     try {
       const value = JSON.parse(raw) as Workspace;
       if (value.version === 1 && Array.isArray(value.rfqs) && Array.isArray(value.notifications)) {
+        if (!Array.isArray(value.factories) || !Array.isArray(value.certificates)
+          || !Array.isArray(value.reviews) || !Array.isArray(value.entrepreneurResources)
+          || !Array.isArray(value.entrepreneurPlans) || !Array.isArray(value.observatory)
+          || !Array.isArray(value.wholesaleProducts) || !Array.isArray(value.wholesaleAccounts)
+          || !Array.isArray(value.manufacturingProjects) || !Array.isArray(value.qualityInspections)
+          || !Array.isArray(value.businessOrders) || !Array.isArray(value.payments)
+          || !Array.isArray(value.logisticsProviders) || !Array.isArray(value.financialServices)
+          || !Array.isArray(value.financialRequests) || !value.loyalty
+          || !Array.isArray(value.aiConversations)) {
+          const seeded = createSeedWorkspace(account);
+          value.factories = Array.isArray(value.factories) ? value.factories : seeded.factories;
+          value.certificates = Array.isArray(value.certificates) ? value.certificates : seeded.certificates;
+          value.reviews = Array.isArray(value.reviews) ? value.reviews : [];
+          value.entrepreneurResources = Array.isArray(value.entrepreneurResources) ? value.entrepreneurResources : seeded.entrepreneurResources;
+          value.entrepreneurPlans = Array.isArray(value.entrepreneurPlans) ? value.entrepreneurPlans : [];
+          value.observatory = Array.isArray(value.observatory) ? value.observatory : seeded.observatory;
+          value.wholesaleProducts = Array.isArray(value.wholesaleProducts) ? value.wholesaleProducts : seeded.wholesaleProducts;
+          value.wholesaleAccounts = Array.isArray(value.wholesaleAccounts) ? value.wholesaleAccounts : [];
+          value.manufacturingProjects = Array.isArray(value.manufacturingProjects) ? value.manufacturingProjects : seeded.manufacturingProjects;
+          value.qualityInspections = Array.isArray(value.qualityInspections) ? value.qualityInspections : seeded.qualityInspections;
+          value.businessOrders = Array.isArray(value.businessOrders) ? value.businessOrders : seeded.businessOrders;
+          value.payments = Array.isArray(value.payments) ? value.payments : [];
+          value.logisticsProviders = Array.isArray(value.logisticsProviders) ? value.logisticsProviders : seeded.logisticsProviders;
+          value.financialServices = Array.isArray(value.financialServices) ? value.financialServices : seeded.financialServices;
+          value.financialRequests = Array.isArray(value.financialRequests) ? value.financialRequests : seeded.financialRequests;
+          value.loyalty = value.loyalty ? value.loyalty : seeded.loyalty;
+          value.aiConversations = Array.isArray(value.aiConversations) ? value.aiConversations : [];
+          await AsyncStorage.setItem(storageKey(account), JSON.stringify(value));
+        }
         return value;
       }
     } catch {
@@ -494,6 +951,20 @@ function routeMatch(path: string, pattern: RegExp) {
   return match?.[1] ?? null;
 }
 
+function summarizeReviews(reviews: ApiReview[]) {
+  const count = reviews.length;
+  const total = reviews.reduce((sum, review) => sum + review.rating, 0);
+  const distribution = [1, 2, 3, 4, 5].reduce<Record<string, number>>((acc, rating) => {
+    acc[String(rating)] = reviews.filter((review) => review.rating === rating).length;
+    return acc;
+  }, {});
+  return {
+    average: count === 0 ? 0 : Math.round((total / count) * 100) / 100,
+    count,
+    distribution,
+  };
+}
+
 async function handleGet(account: WorkspaceAccount, path: string, organization: ApiOrganization) {
   const workspace = await readWorkspace(account);
   if (path === '/api/industries') return { industries: workspace.industries };
@@ -518,6 +989,50 @@ async function handleGet(account: WorkspaceAccount, path: string, organization: 
           ...invitation,
           rfq: workspace.rfqs.find((rfq) => rfq.id === invitation.rfqId) ?? null,
         })),
+    };
+  }
+  if (path === '/api/factories') {
+    return { factories: workspace.factories };
+  }
+  if (path === '/api/factories/mine') {
+    return {
+      factories: workspace.factories.filter((factory) => factory.organizationId === organization.id),
+    };
+  }
+  if (path === '/api/certificates') {
+    return { certificates: workspace.certificates };
+  }
+  if (path === '/api/admin/factories/verifications') {
+    return { verifications: [] };
+  }
+  if (path === '/api/entrepreneur/resources') {
+    return { resources: workspace.entrepreneurResources };
+  }
+  if (path === '/api/entrepreneur/plans') {
+    return { plans: workspace.entrepreneurPlans };
+  }
+  if (path === '/api/market-observatory') {
+    return { entries: workspace.observatory };
+  }
+  const reviewMatch = path.match(/^\/api\/reviews\/(FACTORY|PRODUCT|ORGANIZATION|LOGISTICS_PROVIDER)\/([^/]+)$/);
+  if (reviewMatch) {
+    const targetType = reviewMatch[1] as ReviewTargetType;
+    const targetId = reviewMatch[2];
+    const reviews = workspace.reviews.filter((review) => review.targetType === targetType && review.targetId === targetId);
+    return { reviews, summary: summarizeReviews(reviews) };
+  }
+  const factoryId = routeMatch(path, /^\/api\/factories\/([^/]+)$/);
+  if (factoryId) {
+    const factory = workspace.factories.find((item) => item.id === factoryId);
+    if (!factory) return { factory: null, canManage: false };
+    return {
+      factory: {
+        ...factory,
+        documents: factory.documents ?? [],
+        verifications: factory.verifications ?? [],
+        certificates: workspace.certificates.filter((certificate) => certificate.factoryId === factory.id),
+      },
+      canManage: factory.organizationId === organization.id,
     };
   }
   const schemaId = routeMatch(path, /^\/api\/schema-versions\/([^/]+)$/);
@@ -545,6 +1060,111 @@ async function handleGet(account: WorkspaceAccount, path: string, organization: 
   if (orderId) {
     const order = workspace.purchaseOrders.find((item) => item.id === orderId);
     return { purchaseOrder: order ? decorateOrder(workspace, order) : null };
+  }
+  if (path === '/api/wholesale/products') {
+    return { products: workspace.wholesaleProducts };
+  }
+  if (path === '/api/wholesale/account') {
+    return { account: workspace.wholesaleAccounts.find((item) => item.organizationId === organization.id) ?? null };
+  }
+  if (path === '/api/admin/wholesale/accounts') {
+    return { accounts: workspace.wholesaleAccounts };
+  }
+  if (path === '/api/manufacturing/projects') {
+    return { projects: workspace.manufacturingProjects };
+  }
+  const manufacturingProjectId = routeMatch(path, /^\/api\/manufacturing\/projects\/([^/]+)$/);
+  if (manufacturingProjectId) {
+    const project = workspace.manufacturingProjects.find((item) => item.id === manufacturingProjectId);
+    return { project: project ?? null };
+  }
+  if (path === '/api/quality-inspections' || path === '/api/admin/quality-inspections') {
+    return { inspections: workspace.qualityInspections };
+  }
+  if (path === '/api/business-orders') {
+    return { orders: workspace.businessOrders };
+  }
+  const businessOrderId = routeMatch(path, /^\/api\/business-orders\/([^/]+)$/);
+  if (businessOrderId) {
+    return { order: workspace.businessOrders.find((item) => item.id === businessOrderId) ?? null };
+  }
+  if (path === '/api/payments') {
+    return { transactions: workspace.payments };
+  }
+  if (path === '/api/logistics/providers') {
+    return { providers: workspace.logisticsProviders };
+  }
+  if (path === '/api/financial-services') {
+    return { services: workspace.financialServices.filter((service) => service.active) };
+  }
+  if (path === '/api/financial-services/requests' || path === '/api/admin/financial-services/requests') {
+    return { requests: workspace.financialRequests };
+  }
+  if (path === '/api/loyalty') {
+    return { loyalty: workspace.loyalty };
+  }
+  if (path === '/api/ai/status') {
+    return { provider: 'platform-fallback', model: 'context-extractive-v1', configured: false };
+  }
+  if (path === '/api/ai/conversations') {
+    return {
+      conversations: workspace.aiConversations.map((conversation) => ({
+        ...conversation,
+        _count: { messages: conversation.messages?.length ?? 0 },
+      })),
+    };
+  }
+  const aiConversationId = routeMatch(path, /^\/api\/ai\/conversations\/([^/]+)$/);
+  if (aiConversationId) {
+    return { conversation: workspace.aiConversations.find((item) => item.id === aiConversationId) ?? null };
+  }
+  if (path === '/api/ai/recommendations/factories') {
+    const recommendations = workspace.factories
+      .filter((factory) => factory.verificationStatus !== 'REJECTED')
+      .map((factory) => {
+        const approved = factory.verificationStatus === 'APPROVED' || factory.verificationStatus === 'AUDITED_SUPPLIER';
+        const rating = Number(factory.ratingAvg ?? 0);
+        return {
+          factory: {
+            ...factory,
+            capabilities: factory.capabilities ?? [],
+            industries: factory.industries ?? [],
+            oemAvailable: factory.oemAvailable ?? false,
+            odmAvailable: factory.odmAvailable ?? false,
+          },
+          score: Math.round(30 + (approved ? 30 : 10) + Math.min(10, rating * 2)),
+          reasons: approved ? ['مصنع موثّق', 'تقييم مرتفع'] : ['بيانات المنصة'],
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+    return { recommendations };
+  }
+  const comparisonRfqId = routeMatch(path, /^\/api\/wholesale\/rfqs\/([^/]+)\/comparison$/);
+  if (comparisonRfqId) {
+    const rfq = workspace.rfqs.find((item) => item.id === comparisonRfqId);
+    if (!rfq) return { rfq: null, quotes: [], lowestTotalCents: null };
+    const quotes = workspace.quotes
+      .filter((quote) => quote.rfqId === comparisonRfqId)
+      .map((quote) => ({
+        ...quote,
+        totalCents: quote.lines.reduce((sum, line) => sum + Number(line.totalPriceCents ?? 0), 0),
+      }))
+      .sort((a, b) => a.totalCents - b.totalCents);
+    const comparison: ApiWholesaleComparison = {
+      rfq: {
+        id: rfq.id,
+        title: rfq.title,
+        quantity: rfq.quantity,
+        unit: rfq.unit,
+        currency: rfq.currency,
+        status: rfq.status,
+        buyerOrganization: { id: organization.id, displayName: organization.displayName },
+      },
+      quotes,
+      lowestTotalCents: quotes[0]?.totalCents ?? null,
+    };
+    return comparison;
   }
   return null;
 }
@@ -764,6 +1384,7 @@ async function handleMutation(account: WorkspaceAccount, path: string, method: s
     workspace.purchaseOrders.unshift(purchaseOrder);
     rfq.status = 'CLOSED';
     rfq.updatedAt = now;
+    quote.status = 'AWARDED';
     for (const item of workspace.quotes) {
       if (item.rfqId === rfq.id && item.id !== quote.id) item.status = 'LOST';
     }
@@ -858,6 +1479,21 @@ async function handleMutation(account: WorkspaceAccount, path: string, method: s
     return { milestone: null };
   }
 
+  if (path === '/api/uploads/presign' && method === 'POST') {
+    const purpose = stringValue(body, 'purpose', 'evidence');
+    const fileName = stringValue(body, 'fileName', 'evidence.bin').replaceAll(/[^\w.\-]+/g, '-');
+    return {
+      upload: {
+        objectKey: `${organization.id}/${purpose}/${makeId()}-${fileName}`,
+        uploadUrl: '',
+        method: 'PUT',
+        headers: {},
+        expiresAt: nowIso(),
+      },
+      storage: 'local',
+    };
+  }
+
   if (path === '/api/evidence' && method === 'POST') {
     const orderId = stringValue(body, 'purchaseOrderId') || null;
     const order = workspace.purchaseOrders.find((item) => item.id === orderId);
@@ -883,6 +1519,684 @@ async function handleMutation(account: WorkspaceAccount, path: string, method: s
     });
     await writeWorkspace(workspace, account);
     return { evidence };
+  }
+
+  if (path === '/api/factories' && method === 'POST') {
+    const now = nowIso();
+    const name = stringValue(body, 'name', 'مصنع جديد');
+    const factory: ApiFactory = {
+      id: makeId(),
+      organizationId: stringValue(body, 'organizationId', organization.id),
+      name,
+      nameEn: stringValue(body, 'nameEn') || null,
+      slug: `factory-${Date.now()}`,
+      description: stringValue(body, 'description') || null,
+      countryCode: stringValue(body, 'countryCode', 'SA').toUpperCase(),
+      city: stringValue(body, 'city') || null,
+      address: stringValue(body, 'address') || null,
+      latitude: null,
+      longitude: null,
+      licenseNumber: stringValue(body, 'licenseNumber') || null,
+      floorAreaSqm: null,
+      productionLines: numberValue(body, 'productionLines', 0) || null,
+      rdStaffCount: null,
+      workerCount: numberValue(body, 'workerCount', 0) || null,
+      annualCapacity: stringValue(body, 'annualCapacity') || null,
+      oemAvailable: body.oemAvailable !== false,
+      odmAvailable: body.odmAvailable === true,
+      privateLabelSupported: body.privateLabelSupported === true,
+      minOrderQuantity: numberValue(body, 'minOrderQuantity', 0) || null,
+      leadTimeDays: numberValue(body, 'leadTimeDays', 0) || null,
+      verificationStatus: 'DRAFT',
+      ratingAvg: 0,
+      reviewCount: 0,
+      capabilities: recordValue(body.capabilities),
+      industries: arrayValue(body, 'industries').map(String),
+      createdAt: now,
+      updatedAt: now,
+      organization: {
+        id: organization.id,
+        displayName: organization.displayName,
+        legalName: organization.legalName,
+        countryCode: organization.countryCode,
+      },
+      documents: [],
+      verifications: [],
+      _count: { documents: 0, certificates: 0, products: 0 },
+    };
+    workspace.factories.unshift(factory);
+    await writeWorkspace(workspace, account);
+    return { factory };
+  }
+
+  const factoryId = routeMatch(path, /^\/api\/factories\/([^/]+)$/);
+  if (factoryId && method === 'PATCH') {
+    const factory = workspace.factories.find((item) => item.id === factoryId);
+    if (!factory) return null;
+    if (typeof body.name === 'string' && body.name.trim()) factory.name = body.name.trim();
+    if (typeof body.city === 'string') factory.city = body.city || null;
+    if (typeof body.description === 'string') factory.description = body.description || null;
+    if (typeof body.leadTimeDays === 'number') factory.leadTimeDays = body.leadTimeDays;
+    if (typeof body.minOrderQuantity === 'number') factory.minOrderQuantity = body.minOrderQuantity;
+    if (typeof body.oemAvailable === 'boolean') factory.oemAvailable = body.oemAvailable;
+    if (typeof body.odmAvailable === 'boolean') factory.odmAvailable = body.odmAvailable;
+    if (typeof body.privateLabelSupported === 'boolean') factory.privateLabelSupported = body.privateLabelSupported;
+    if (Array.isArray(body.industries)) factory.industries = body.industries.map(String);
+    factory.updatedAt = nowIso();
+    await writeWorkspace(workspace, account);
+    return { factory };
+  }
+
+  const factoryDocId = routeMatch(path, /^\/api\/factories\/([^/]+)\/documents$/);
+  if (factoryDocId && method === 'POST') {
+    const factory = workspace.factories.find((item) => item.id === factoryDocId);
+    if (!factory) return null;
+    const document = {
+      id: makeId(),
+      kind: stringValue(body, 'kind', 'OTHER'),
+      title: stringValue(body, 'title', 'وثيقة'),
+      objectKey: stringValue(body, 'objectKey'),
+      mimeType: stringValue(body, 'mimeType'),
+      sizeBytes: numberValue(body, 'sizeBytes', 0),
+      status: 'PENDING',
+      expiresAt: null,
+      createdAt: nowIso(),
+    };
+    factory.documents = [document, ...(factory.documents ?? [])];
+    factory._count = {
+      ...factory._count,
+      documents: factory.documents.length,
+    };
+    await writeWorkspace(workspace, account);
+    return { document };
+  }
+
+  const factoryVerifyId = routeMatch(path, /^\/api\/factories\/([^/]+)\/verification$/);
+  if (factoryVerifyId && method === 'POST') {
+    const factory = workspace.factories.find((item) => item.id === factoryVerifyId);
+    if (!factory) return null;
+    if ((factory.documents?.length ?? 0) === 0) {
+      throw new Error('أضف وثيقة واحدة على الأقل قبل طلب التوثيق.');
+    }
+    const verification = {
+      id: makeId(),
+      status: 'SUBMITTED',
+      score: null,
+      decisionNotes: null,
+      submittedAt: nowIso(),
+      reviewedAt: null,
+      expiresAt: null,
+    };
+    factory.verifications = [verification, ...(factory.verifications ?? [])];
+    factory.verificationStatus = 'SUBMITTED';
+    await writeWorkspace(workspace, account);
+    return { verification };
+  }
+
+  if (path === '/api/certificates' && method === 'POST') {
+    const now = nowIso();
+    const organizationId = stringValue(body, 'organizationId', organization.id);
+    const factoryIdValue = stringValue(body, 'factoryId') || null;
+    const certificate: ApiCertificate = {
+      id: makeId(),
+      organizationId,
+      factoryId: factoryIdValue,
+      productId: stringValue(body, 'productId') || null,
+      name: stringValue(body, 'name', 'شهادة'),
+      standardCode: stringValue(body, 'standardCode', 'ISO'),
+      issuer: stringValue(body, 'issuer', 'جهة غير محددة'),
+      certificateNumber: null,
+      objectKey: stringValue(body, 'objectKey') || null,
+      status: 'PENDING',
+      issuedAt: null,
+      expiresAt: null,
+      createdAt: now,
+      organization: {
+        id: organization.id,
+        displayName: organization.displayName,
+        legalName: organization.legalName,
+      },
+      factory: factoryIdValue
+        ? (() => {
+            const factory = workspace.factories.find((item) => item.id === factoryIdValue);
+            return factory
+              ? { id: factory.id, name: factory.name, slug: factory.slug, countryCode: factory.countryCode }
+              : null;
+          })()
+        : null,
+    };
+    workspace.certificates.unshift(certificate);
+    await writeWorkspace(workspace, account);
+    return { certificate };
+  }
+
+  if (path === '/api/reviews' && method === 'POST') {
+    const targetType = stringValue(body, 'targetType') as ReviewTargetType;
+    const targetId = stringValue(body, 'targetId');
+    const rating = numberValue(body, 'rating', 5);
+    if (workspace.reviews.some((review) => review.reviewer.id === account.id && review.targetType === targetType && review.targetId === targetId)) {
+      throw new Error('لقد قيّمت هذا العنصر مسبقًا.');
+    }
+    const review: ApiReview = {
+      id: makeId(),
+      targetType,
+      targetId,
+      rating,
+      title: stringValue(body, 'title') || null,
+      comment: stringValue(body, 'comment') || null,
+      verifiedPurchase: false,
+      published: true,
+      createdAt: nowIso(),
+      reviewer: { id: account.id, fullName: account.fullName, companyName: account.companyName },
+      reviewerOrg: { id: organization.id, displayName: organization.displayName },
+    };
+    workspace.reviews.unshift(review);
+    const siblingReviews = workspace.reviews.filter((item) => item.targetType === targetType && item.targetId === targetId);
+    const summary = summarizeReviews(siblingReviews);
+    if (targetType === 'FACTORY') {
+      const factory = workspace.factories.find((item) => item.id === targetId);
+      if (factory) {
+        factory.ratingAvg = summary.average;
+        factory.reviewCount = summary.count;
+      }
+    }
+    await writeWorkspace(workspace, account);
+    return { review, summary };
+  }
+
+  const reviewId = routeMatch(path, /^\/api\/reviews\/([^/]+)$/);
+  if (reviewId && method === 'DELETE') {
+    const review = workspace.reviews.find((item) => item.id === reviewId);
+    if (review) {
+      workspace.reviews = workspace.reviews.filter((item) => item.id !== reviewId);
+      if (review.targetType === 'FACTORY') {
+        const factory = workspace.factories.find((item) => item.id === review.targetId);
+        if (factory) {
+          const siblings = workspace.reviews.filter((item) => item.targetType === 'FACTORY' && item.targetId === review.targetId);
+          const summary = summarizeReviews(siblings);
+          factory.ratingAvg = summary.average;
+          factory.reviewCount = summary.count;
+        }
+      }
+      await writeWorkspace(workspace, account);
+    }
+    return { deleted: true };
+  }
+
+  if (path === '/api/entrepreneur/plans' && method === 'POST') {
+    const now = nowIso();
+    const plan: ApiEntrepreneurPlan = {
+      id: makeId(),
+      title: stringValue(body, 'title', 'خطة جديدة'),
+      industryCode: stringValue(body, 'industryCode') || null,
+      targetLaunchDate: stringValue(body, 'targetLaunchDate') || null,
+      estimatedBudgetCents: numberValue(body, 'estimatedBudgetCents', 0) || null,
+      checklist: recordValue(body.checklist),
+      createdAt: now,
+      updatedAt: now,
+    };
+    workspace.entrepreneurPlans.unshift(plan);
+    await writeWorkspace(workspace, account);
+    return { plan };
+  }
+
+  const planId = routeMatch(path, /^\/api\/entrepreneur\/plans\/([^/]+)$/);
+  if (planId && method === 'PATCH') {
+    const plan = workspace.entrepreneurPlans.find((item) => item.id === planId);
+    if (!plan) return null;
+    plan.title = stringValue(body, 'title', plan.title);
+    plan.industryCode = typeof body.industryCode === 'string' ? body.industryCode || null : plan.industryCode;
+    plan.estimatedBudgetCents = body.estimatedBudgetCents === undefined ? plan.estimatedBudgetCents : numberValue(body, 'estimatedBudgetCents', 0) || null;
+    plan.checklist = body.checklist ? recordValue(body.checklist) : plan.checklist;
+    plan.updatedAt = nowIso();
+    await writeWorkspace(workspace, account);
+    return { plan };
+  }
+
+  if (planId && method === 'DELETE') {
+    workspace.entrepreneurPlans = workspace.entrepreneurPlans.filter((item) => item.id !== planId);
+    await writeWorkspace(workspace, account);
+    return { deleted: true };
+  }
+
+  if (path === '/api/wholesale/accounts' && method === 'POST') {
+    if (workspace.wholesaleAccounts.some((item) => item.organizationId === organization.id)) {
+      throw new Error('يوجد طلب حساب جملة لهذه المؤسسة بالفعل.');
+    }
+    const requestedLimit = body.requestedCreditLimitCents;
+    const wholesaleAccount: ApiWholesaleAccount = {
+      id: makeId(),
+      organizationId: organization.id,
+      accountId: account.id,
+      businessType: stringValue(body, 'businessType', 'WHOLESALER') as ApiWholesaleAccount['businessType'],
+      taxId: stringValue(body, 'taxId') || null,
+      commercialRegNumber: stringValue(body, 'commercialRegNumber') || null,
+      creditLimitCents: requestedLimit === null || requestedLimit === undefined ? null : String(numberValue(body, 'requestedCreditLimitCents', 0)),
+      currency: stringValue(body, 'currency', 'SAR').toUpperCase(),
+      paymentTerms: stringValue(body, 'paymentTerms', 'PREPAID'),
+      tier: 'STANDARD',
+      status: 'PENDING',
+      approvedByAccountId: null,
+      approvedAt: null,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      organization: { id: organization.id, displayName: organization.displayName, countryCode: organization.countryCode },
+    };
+    workspace.wholesaleAccounts.unshift(wholesaleAccount);
+    notify(workspace, {
+      title: 'تم استلام طلب حساب الجملة',
+      body: 'سيتم مراجعة الطلب واعتماد فئة الأسعار المناسبة.',
+      href: '/wholesale',
+      kind: 'wholesale',
+    });
+    await writeWorkspace(workspace, account);
+    return { account: wholesaleAccount };
+  }
+
+  const wholesaleDecisionId = routeMatch(path, /^\/api\/admin\/wholesale\/accounts\/([^/]+)$/);
+  if (wholesaleDecisionId && method === 'PATCH') {
+    const wholesaleAccount = workspace.wholesaleAccounts.find((item) => item.id === wholesaleDecisionId);
+    if (!wholesaleAccount) return null;
+    wholesaleAccount.status = stringValue(body, 'status', wholesaleAccount.status) as ApiWholesaleAccount['status'];
+    if (typeof body.tier === 'string') wholesaleAccount.tier = body.tier as ApiWholesaleAccount['tier'];
+    if (body.creditLimitCents !== undefined) {
+      wholesaleAccount.creditLimitCents = body.creditLimitCents === null ? null : String(numberValue(body, 'creditLimitCents', 0));
+    }
+    if (wholesaleAccount.status === 'APPROVED') {
+      wholesaleAccount.approvedByAccountId = account.id;
+      wholesaleAccount.approvedAt = nowIso();
+    }
+    wholesaleAccount.updatedAt = nowIso();
+    await writeWorkspace(workspace, account);
+    return { account: wholesaleAccount };
+  }
+
+  const wholesaleTierProductId = routeMatch(path, /^\/api\/products\/([^/]+)\/wholesale-tiers$/);
+  if (wholesaleTierProductId && method === 'PUT') {
+    const product = workspace.wholesaleProducts.find((item) => item.id === wholesaleTierProductId);
+    if (!product) return null;
+    product.wholesalePriceTiers = arrayValue(body, 'tiers').map((entry) => {
+      const tier = recordValue(entry);
+      return {
+        id: makeId(),
+        productId: product.id,
+        minQuantity: numberValue(tier, 'minQuantity', 1),
+        maxQuantity: tier.maxQuantity === null || tier.maxQuantity === undefined ? null : numberValue(tier, 'maxQuantity', 0),
+        unitPriceCents: String(numberValue(tier, 'unitPriceCents', 0)),
+        currency: stringValue(tier, 'currency', product.currency).toUpperCase(),
+      };
+    });
+    await writeWorkspace(workspace, account);
+    return { tiers: product.wholesalePriceTiers };
+  }
+
+  if (path === '/api/business-orders' && method === 'POST') {
+    const now = nowIso();
+    const sellerOrgId = stringValue(body, 'sellerOrgId');
+    const seller = workspace.suppliers.find((item) => item.id === sellerOrgId);
+    if (!seller) return null;
+    const items: ApiBusinessOrderItem[] = arrayValue(body, 'items').map((raw) => {
+      const item = raw as Body;
+      const quantity = Math.max(1, Math.round(numberValue(item, 'quantity', 1)));
+      const unitPriceCents = Math.max(0, Math.round(numberValue(item, 'unitPriceCents', 0)));
+      return {
+        id: makeId(),
+        title: stringValue(item, 'title', 'بند'),
+        sku: stringValue(item, 'sku') || null,
+        quantity,
+        unitPriceCents: String(unitPriceCents),
+        totalPriceCents: String(unitPriceCents * quantity),
+      };
+    });
+    if (!items.length) return null;
+    const subtotal = items.reduce((sum, item) => sum + Number(item.totalPriceCents), 0);
+    const shipping = Math.max(0, Math.round(numberValue(body, 'shippingCents', 0)));
+    const tax = Math.max(0, Math.round(numberValue(body, 'taxCents', 0)));
+    const discount = Math.max(0, Math.round(numberValue(body, 'discountCents', 0)));
+    const total = Math.max(0, subtotal + shipping + tax - discount);
+    const order: ApiBusinessOrder = {
+      id: makeId(),
+      orderNumber: `SOQ-${Date.now().toString(36).toUpperCase()}`,
+      orderType: stringValue(body, 'orderType', 'B2B_WHOLESALE') as BusinessOrderType,
+      status: 'PENDING_PAYMENT',
+      buyerOrgId: organization.id,
+      sellerOrgId: seller.id,
+      factoryId: stringValue(body, 'factoryId') || null,
+      purchaseOrderId: null,
+      subtotalCents: String(subtotal),
+      shippingCents: String(shipping),
+      taxCents: String(tax),
+      discountCents: String(discount),
+      totalCents: String(total),
+      currency: stringValue(body, 'currency', 'SAR'),
+      notes: stringValue(body, 'notes') || null,
+      createdAt: now,
+      updatedAt: now,
+      buyerOrg: { id: organization.id, displayName: organization.displayName, countryCode: organization.countryCode },
+      sellerOrg: { id: seller.id, displayName: seller.displayName, countryCode: seller.countryCode },
+      factory: null,
+      items,
+      paymentTransactions: [],
+      shipments: [],
+    };
+    workspace.businessOrders.unshift(order);
+    notify(workspace, {
+      title: 'تم إنشاء أمر عمل',
+      body: `${order.orderNumber} بانتظار الدفع.`,
+      href: `/business/${order.id}`,
+      kind: 'order',
+    });
+    await writeWorkspace(workspace, account);
+    return { order };
+  }
+
+  const businessOrderStatusId = routeMatch(path, /^\/api\/business-orders\/([^/]+)\/status$/);
+  if (businessOrderStatusId && method === 'POST') {
+    const order = workspace.businessOrders.find((item) => item.id === businessOrderStatusId);
+    if (!order) return null;
+    order.status = stringValue(body, 'status', order.status) as BusinessOrderStatus;
+    if (body.notes !== undefined) order.notes = stringValue(body, 'notes') || null;
+    order.updatedAt = nowIso();
+    await writeWorkspace(workspace, account);
+    return { order };
+  }
+
+  const businessOrderPaymentId = routeMatch(path, /^\/api\/business-orders\/([^/]+)\/payment-intents$/);
+  if (businessOrderPaymentId && method === 'POST') {
+    const order = workspace.businessOrders.find((item) => item.id === businessOrderPaymentId);
+    if (!order || order.status !== 'PENDING_PAYMENT') return null;
+    const now = nowIso();
+    const transaction: ApiPaymentTransaction = {
+      id: makeId(),
+      businessOrderId: order.id,
+      purchaseOrderId: null,
+      provider: stringValue(body, 'provider', 'DEMO') as ApiPaymentTransaction['provider'],
+      providerRef: null,
+      amountCents: order.totalCents,
+      currency: order.currency,
+      status: 'PENDING',
+      createdAt: now,
+      businessOrder: { id: order.id, orderNumber: order.orderNumber, status: order.status },
+      purchaseOrder: null,
+      payerOrg: order.buyerOrg ?? null,
+    };
+    workspace.payments.unshift(transaction);
+    order.paymentTransactions = [transaction, ...(order.paymentTransactions ?? [])];
+    await writeWorkspace(workspace, account);
+    return { transaction };
+  }
+
+  const paymentId = routeMatch(path, /^\/api\/payments\/([^/]+)$/);
+  if (paymentId && method === 'PATCH') {
+    const transaction = workspace.payments.find((item) => item.id === paymentId);
+    if (!transaction) return null;
+    transaction.status = stringValue(body, 'status', transaction.status) as ApiPaymentTransaction['status'];
+    if (body.providerRef !== undefined) transaction.providerRef = stringValue(body, 'providerRef') || null;
+    if (transaction.status === 'CAPTURED' && transaction.businessOrderId) {
+      const order = workspace.businessOrders.find((item) => item.id === transaction.businessOrderId);
+      if (order) {
+        order.status = 'CONFIRMED';
+        order.updatedAt = nowIso();
+        if (order.paymentTransactions) {
+          order.paymentTransactions = order.paymentTransactions.map((item) => (item.id === transaction.id ? transaction : item));
+        }
+      }
+    }
+    await writeWorkspace(workspace, account);
+    return { transaction };
+  }
+
+  if (path === '/api/financial-services/requests' && method === 'POST') {
+    const serviceId = stringValue(body, 'serviceId');
+    const service = workspace.financialServices.find((item) => item.id === serviceId);
+    if (!service) return null;
+    const request: ApiFinancialServiceRequest = {
+      id: makeId(),
+      serviceId: service.id,
+      organizationId: organization.id,
+      requestedAmountCents: String(Math.max(0, Math.round(numberValue(body, 'requestedAmountCents', 0)))),
+      currency: service.currency,
+      purpose: stringValue(body, 'purpose', 'طلب تمويل'),
+      status: 'SUBMITTED',
+      reviewerNotes: null,
+      createdAt: nowIso(),
+      service,
+      organization: { id: organization.id, displayName: organization.displayName },
+      requester: { id: account.id, fullName: account.fullName },
+    };
+    workspace.financialRequests.unshift(request);
+    await writeWorkspace(workspace, account);
+    return { request };
+  }
+
+  const financialRequestId = routeMatch(path, /^\/api\/admin\/financial-services\/requests\/([^/]+)$/);
+  if (financialRequestId && method === 'PATCH') {
+    const request = workspace.financialRequests.find((item) => item.id === financialRequestId);
+    if (!request) return null;
+    request.status = stringValue(body, 'status', request.status) as FinancialServiceRequestStatus;
+    if (body.reviewerNotes !== undefined) request.reviewerNotes = stringValue(body, 'reviewerNotes') || null;
+    await writeWorkspace(workspace, account);
+    return { request };
+  }
+
+  if (path === '/api/loyalty/redeem' && method === 'POST') {
+    const points = Math.round(numberValue(body, 'points', 0));
+    if (points <= 0 || points > workspace.loyalty.pointsBalance) return null;
+    workspace.loyalty.pointsBalance -= points;
+    workspace.loyalty.transactions = [
+      { id: makeId(), type: 'REDEEMED', points: -points, reason: stringValue(body, 'reason', 'استبدال نقاط'), createdAt: nowIso() },
+      ...(workspace.loyalty.transactions ?? []),
+    ];
+    await writeWorkspace(workspace, account);
+    return { loyalty: workspace.loyalty };
+  }
+
+  if (path === '/api/ai/conversations' && method === 'POST') {
+    const now = nowIso();
+    const conversation: ApiAiConversation = {
+      id: makeId(),
+      organizationId: stringValue(body, 'organizationId') || organization.id,
+      locale: stringValue(body, 'locale', 'ar') === 'en' ? 'en' : 'ar',
+      title: stringValue(body, 'title') || null,
+      contextType: stringValue(body, 'contextType') || null,
+      contextId: stringValue(body, 'contextId') || null,
+      createdAt: now,
+      updatedAt: now,
+      messages: [],
+    };
+    workspace.aiConversations.unshift(conversation);
+    await writeWorkspace(workspace, account);
+    return { conversation };
+  }
+
+  const aiMessageConversationId = routeMatch(path, /^\/api\/ai\/conversations\/([^/]+)\/messages$/);
+  if (aiMessageConversationId && method === 'POST') {
+    const conversation = workspace.aiConversations.find((item) => item.id === aiMessageConversationId);
+    if (!conversation) return null;
+    const content = stringValue(body, 'content').trim();
+    if (!content) return null;
+    const terms = content.toLowerCase().split(/\s+/).filter((term) => term.length >= 2);
+    const matches = (value: string | null | undefined) => Boolean(value) && terms.some((term) => (value ?? '').toLowerCase().includes(term));
+    const factories = workspace.factories.filter((factory) => matches(factory.name) || matches(factory.city) || matches(factory.description)).slice(0, 3);
+    const products = workspace.wholesaleProducts.filter((product) => matches(product.title) || matches(product.category)).slice(0, 3);
+    const suppliers = workspace.suppliers.filter((supplier) => matches(supplier.displayName) || matches(supplier.countryCode)).slice(0, 3);
+    const citations: AiCitation[] = [
+      ...products.map((product) => ({ type: 'product' as const, id: product.id, title: product.title, href: `/products/${product.id}` })),
+      ...factories.map((factory) => ({ type: 'factory' as const, id: factory.id, title: factory.name, href: `/factories/${factory.slug}` })),
+      ...suppliers.map((supplier) => ({ type: 'supplier' as const, id: supplier.id, title: supplier.displayName, href: `/suppliers/${supplier.id}` })),
+    ];
+    const now = nowIso();
+    const userMessage: ApiAiMessage = {
+      id: makeId(),
+      conversationId: conversation.id,
+      role: 'user',
+      content,
+      citationsJson: null,
+      model: null,
+      promptTokens: 0,
+      outputTokens: 0,
+      createdAt: now,
+    };
+    const lines = [
+      'إليك ما توفر في بيانات المنصة التجريبية:',
+      ...products.map((product) => `- منتج: ${product.title} (${product.category})`),
+      ...factories.map((factory) => `- مصنع: ${factory.name} — ${factory.city ?? factory.countryCode} — ${factory.verificationStatus}`),
+      ...suppliers.map((supplier) => `- مورد: ${supplier.displayName} — ${supplier.countryCode}`),
+    ];
+    const assistantMessage: ApiAiMessage = {
+      id: makeId(),
+      conversationId: conversation.id,
+      role: 'assistant',
+      content: citations.length ? lines.join('\n') : 'لم أجد بيانات مطابقة. جرّب كلمات مختلفة أو أنشئ طلب عرض سعر.',
+      citationsJson: citations,
+      model: 'context-extractive-v1',
+      promptTokens: Math.ceil(content.length / 4),
+      outputTokens: Math.ceil(lines.join('\n').length / 4),
+      createdAt: nowIso(),
+    };
+    conversation.messages = [...(conversation.messages ?? []), userMessage, assistantMessage];
+    conversation.title = conversation.title ?? content.slice(0, 120);
+    conversation.updatedAt = nowIso();
+    await writeWorkspace(workspace, account);
+    return { message: assistantMessage, citations, provider: 'platform-fallback', model: 'context-extractive-v1' };
+  }
+
+  if (path === '/api/ai/search' && method === 'POST') {
+    const query = stringValue(body, 'query').trim();
+    if (query.length < 2) return null;
+    const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length >= 2);
+    const matches = (value: string | null | undefined) => Boolean(value) && terms.some((term) => (value ?? '').toLowerCase().includes(term));
+    const products = workspace.wholesaleProducts
+      .filter((product) => product.status === 'ACTIVE' && (matches(product.title) || matches(product.category) || matches(product.description)))
+      .slice(0, 8)
+      .map((product) => ({
+        id: product.id,
+        title: product.title,
+        category: product.category,
+        sku: product.sku,
+        priceCents: product.priceCents === null ? null : Number(product.priceCents),
+        currency: product.currency,
+        supplierOrg: product.supplierOrg ?? null,
+      }));
+    const factories = workspace.factories
+      .filter((factory) => factory.verificationStatus !== 'REJECTED' && (matches(factory.name) || matches(factory.city) || matches(factory.description)))
+      .slice(0, 8);
+    const suppliers = workspace.suppliers
+      .filter((supplier) => matches(supplier.displayName) || matches(supplier.legalName) || matches(supplier.countryCode))
+      .slice(0, 8);
+    return { query, products, factories, suppliers, total: products.length + factories.length + suppliers.length };
+  }
+
+  if (path === '/api/manufacturing/projects' && method === 'POST') {
+    const now = nowIso();
+    const factoryId = stringValue(body, 'factoryId') || null;
+    const factory = factoryId ? workspace.factories.find((item) => item.id === factoryId) ?? null : null;
+    const project: ApiManufacturingProject = {
+      id: makeId(),
+      buyerOrgId: organization.id,
+      supplierOrgId: factory?.organizationId ?? null,
+      factoryId,
+      rfqId: null,
+      purchaseOrderId: null,
+      projectType: stringValue(body, 'projectType', 'PRIVATE_LABEL') as ApiManufacturingProject['projectType'],
+      title: stringValue(body, 'title', 'مشروع تصنيع'),
+      description: stringValue(body, 'description') || null,
+      productCategory: stringValue(body, 'productCategory') || null,
+      targetQuantity: numberValue(body, 'targetQuantity', 1),
+      unit: stringValue(body, 'unit', 'قطعة'),
+      currency: stringValue(body, 'currency', 'SAR').toUpperCase(),
+      targetBudgetCents: body.targetBudgetCents === null || body.targetBudgetCents === undefined ? null : String(numberValue(body, 'targetBudgetCents', 0)),
+      brandingSpecs: (recordValue(body.brandingSpecs) as Record<string, unknown>) ?? null,
+      packagingSpecs: (recordValue(body.packagingSpecs) as Record<string, unknown>) ?? null,
+      formulationSpecs: null,
+      status: 'DRAFT',
+      createdByAccountId: account.id,
+      createdAt: now,
+      updatedAt: now,
+      buyerOrg: { id: organization.id, displayName: organization.displayName, legalName: organization.legalName, countryCode: organization.countryCode },
+      supplierOrg: factory ? { id: factory.organizationId, displayName: factory.name, countryCode: factory.countryCode } : null,
+      factory: factory
+        ? { id: factory.id, name: factory.name, slug: factory.slug, verificationStatus: factory.verificationStatus, countryCode: factory.countryCode }
+        : null,
+      rfq: null,
+      purchaseOrder: null,
+      qualityInspections: [],
+    };
+    workspace.manufacturingProjects.unshift(project);
+    notify(workspace, {
+      title: 'تم إنشاء مشروع تصنيع',
+      body: `${project.title} جاهز لتحديد النطاق.`,
+      href: `/private-label/${project.id}`,
+      kind: 'manufacturing',
+    });
+    await writeWorkspace(workspace, account);
+    return { project };
+  }
+
+  const manufacturingStatusId = routeMatch(path, /^\/api\/manufacturing\/projects\/([^/]+)\/status$/);
+  if (manufacturingStatusId && method === 'POST') {
+    const project = workspace.manufacturingProjects.find((item) => item.id === manufacturingStatusId);
+    if (!project) return null;
+    project.status = stringValue(body, 'status', project.status) as ManufacturingProjectStatus;
+    project.updatedAt = nowIso();
+    await writeWorkspace(workspace, account);
+    return { project };
+  }
+
+  const manufacturingInspectionProjectId = routeMatch(path, /^\/api\/manufacturing\/projects\/([^/]+)\/inspections$/);
+  if (manufacturingInspectionProjectId && method === 'POST') {
+    const project = workspace.manufacturingProjects.find((item) => item.id === manufacturingInspectionProjectId);
+    if (!project) return null;
+    const now = nowIso();
+    const inspection: ApiQualityInspection = {
+      id: makeId(),
+      organizationId: project.supplierOrgId ?? project.buyerOrgId,
+      factoryId: stringValue(body, 'factoryId') || project.factoryId,
+      purchaseOrderId: project.purchaseOrderId,
+      manufacturingProjectId: project.id,
+      businessOrderId: null,
+      inspectorAccountId: null,
+      kind: stringValue(body, 'kind', 'PRE_SHIPMENT') as ApiQualityInspection['kind'],
+      status: 'REQUESTED',
+      checklistResults: null,
+      defectRate: null,
+      score: null,
+      reportObjectKey: null,
+      notes: stringValue(body, 'notes') || null,
+      scheduledAt: stringValue(body, 'scheduledAt') || null,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      organization: project.supplierOrg ?? project.buyerOrg ?? null,
+      factory: project.factory ? { id: project.factory.id, name: project.factory.name, slug: project.factory.slug } : null,
+      manufacturingProject: { id: project.id, title: project.title, status: project.status },
+      purchaseOrder: project.purchaseOrder ?? null,
+      inspector: null,
+    };
+    workspace.qualityInspections.unshift(inspection);
+    project.qualityInspections = [inspection, ...(project.qualityInspections ?? [])];
+    await writeWorkspace(workspace, account);
+    return { inspection };
+  }
+
+  const qualityInspectionId = routeMatch(path, /^\/api\/quality-inspections\/([^/]+)$/);
+  if (qualityInspectionId && method === 'PATCH') {
+    const inspection = workspace.qualityInspections.find((item) => item.id === qualityInspectionId);
+    if (!inspection) return null;
+    inspection.status = stringValue(body, 'status', inspection.status) as QualityInspectionStatus;
+    if (body.score !== undefined) inspection.score = body.score === null ? null : numberValue(body, 'score', 0);
+    if (body.defectRate !== undefined) inspection.defectRate = body.defectRate === null ? null : String(numberValue(body, 'defectRate', 0));
+    if (body.notes !== undefined) inspection.notes = stringValue(body, 'notes') || null;
+    inspection.updatedAt = nowIso();
+    if (inspection.status === 'PASSED' || inspection.status === 'FAILED' || inspection.status === 'CONDITIONAL_PASS') {
+      inspection.completedAt = inspection.completedAt ?? nowIso();
+    }
+    const project = workspace.manufacturingProjects.find((item) => item.id === inspection.manufacturingProjectId);
+    if (project?.qualityInspections) {
+      project.qualityInspections = project.qualityInspections.map((item) => (item.id === inspection.id ? inspection : item));
+    }
+    await writeWorkspace(workspace, account);
+    return { inspection };
   }
 
   const notificationId = routeMatch(path, /^\/api\/notifications\/([^/]+)$/);

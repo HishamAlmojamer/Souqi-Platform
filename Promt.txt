@@ -1,0 +1,310 @@
+# SOUQI PLATFORM – REPOSITORY-BASED DEVELOPMENT MASTER PROMPT
+
+## PROJECT REPOSITORY
+
+GitHub:
+https://github.com/HishamAlmojamer/Souqi-Platform.git
+
+Production:
+https://souqi-platform-8imq.vercel.app/
+
+Business Reference:
+https://masnaaconnect.com/
+
+## MAIN MISSION
+
+Upgrade the existing Souqi Platform into a comprehensive AI-powered B2C, B2B, Wholesale, and Industrial Marketplace.
+
+This is an existing-project enhancement task.
+
+You MUST work with the actual source code in the GitHub repository.
+
+Do not generate an unrelated project.
+
+Do not replace the existing architecture before understanding it.
+
+## STEP 1 – CLONE AND INSPECT
+
+1. Clone the GitHub repository.
+2. Inspect all project directories and files.
+3. Read README and documentation.
+4. Inspect package.json and all dependency manifests.
+5. Identify frontend and backend frameworks.
+6. Identify database and ORM/ODM.
+7. Inspect existing API endpoints.
+8. Inspect authentication and authorization.
+9. Inspect all user dashboards.
+10. Inspect existing business workflows.
+11. Inspect Vercel deployment configuration.
+12. Identify all external integrations.
+
+If repository access is denied, stop and request repository access or a ZIP archive. Do not fabricate an audit.
+
+## STEP 2 – CREATE AN EVIDENCE-BASED AUDIT
+
+Create these documents:
+
+- docs/CURRENT_PROJECT_AUDIT.md
+- docs/TECH_STACK.md
+- docs/ARCHITECTURE.md
+- docs/EXISTING_FEATURES.md
+- docs/DATABASE_ANALYSIS.md
+- docs/API_ANALYSIS.md
+- docs/SECURITY_AUDIT.md
+- docs/FEATURE_GAP_ANALYSIS.md
+- docs/DEVELOPMENT_ROADMAP.md
+
+Every technical conclusion must be supported by actual files, configurations, or code references.
+
+Identify which existing features must be preserved.
+
+## STEP 3 – PRESERVE THE EXISTING PLATFORM
+
+Mandatory:
+
+- Preserve Souqi branding.
+- Preserve working pages.
+- Preserve existing authentication.
+- Preserve existing users.
+- Preserve product records.
+- Preserve order records.
+- Preserve database relationships.
+- Preserve existing payment integrations.
+- Preserve existing API compatibility where possible.
+- Preserve Vercel deployment.
+
+Do not perform destructive database migrations.
+
+Use incremental database migrations and backups.
+
+## STEP 4 – DEVELOP THE NEW PLATFORM MODULES
+
+Add the following modules to the existing architecture:
+
+1. Factory Management.
+2. Industrial Marketplace.
+3. B2B Wholesale.
+4. Supplier Management.
+5. Factory Verification.
+6. Product Manufacturing.
+7. Private Label.
+8. Request for Quotation (RFQ).
+9. Quotation Management.
+10. Business Negotiations.
+11. Manufacturing Orders.
+12. Advanced Order Management.
+13. Payment Management.
+14. Escrow Provider Integration.
+15. Logistics Management.
+16. Shipment Tracking.
+17. Quality Inspection.
+18. Certification Management.
+19. Financial Services Directory.
+20. Entrepreneur Center.
+21. Gemini AI Assistant.
+22. Intelligent Product Search.
+23. Factory Recommendation Engine.
+24. Market Observatory.
+25. Rewards and Loyalty.
+26. Real-time Messaging.
+27. Notification Center.
+28. Reviews and Reputation.
+29. Advanced Admin Dashboard.
+30. Analytics and Reporting.
+
+Integrate each module with existing Souqi services instead of duplicating existing functionality.
+
+## STEP 5 – USER ROLES
+
+Implement appropriate role-based access:
+
+- Super Admin
+- Administrator
+- Customer
+- Trader
+- Wholesaler
+- Factory Owner
+- Factory Manager
+- Supplier
+- Manufacturer
+- Importer
+- Exporter
+- Logistics Provider
+- Quality Inspector
+- Support Agent
+
+Use organization-based permissions and secure resource isolation.
+
+## STEP 6 – AI INTEGRATION
+
+Integrate Google Gemini using a secure backend architecture.
+
+Build an Arabic and English AI assistant capable of:
+
+- Finding products.
+- Finding factories.
+- Matching buyers with manufacturers.
+- Comparing quotations.
+- Helping users create RFQs.
+- Summarizing manufacturing requirements.
+- Assisting with product discovery.
+- Answering questions based on authorized platform data.
+
+Implement provider abstraction, rate limiting, conversation history, and token tracking.
+
+Never fabricate business data.
+
+## STEP 7 – DATABASE DEVELOPMENT
+
+Analyze the existing database before creating new models.
+
+Extend existing models where possible.
+
+Create the necessary entities for:
+
+- Factories.
+- Factory documents.
+- Factory verification.
+- Wholesale accounts.
+- RFQs.
+- Quotations.
+- Manufacturing projects.
+- Production milestones.
+- Business orders.
+- Shipments.
+- Inspections.
+- Certificates.
+- Financial service requests.
+- Rewards.
+- AI conversations.
+- Audit logs.
+
+Generate updated ERD documentation and migration scripts.
+
+## STEP 8 – FRONTEND DEVELOPMENT
+
+Maintain the current Souqi visual identity while improving the interface.
+
+Requirements:
+
+- Arabic-first.
+- Full RTL.
+- English and LTR.
+- Responsive design.
+- Professional enterprise UI.
+- Reusable components.
+- Consistent design system.
+- Functional dashboards.
+- Real API integration.
+- Proper loading and error states.
+
+Do not create disconnected static pages.
+
+## STEP 9 – ADMIN DASHBOARD
+
+Extend the existing administration dashboard.
+
+Add management interfaces for all new modules.
+
+All dashboard metrics must come from actual backend queries.
+
+Implement role permissions, approvals, audit logs, and operational reports.
+
+## STEP 10 – BACKEND AND INTEGRATIONS
+
+Use the existing backend technology.
+
+Create modular services and versioned APIs.
+
+Implement validation, authorization, logging, transactions, and secure error handling.
+
+Use real provider integrations when credentials are available.
+
+Use sandbox environments for payment testing.
+
+Do not claim that escrow, financing, or live shipment tracking is operational without verified provider integration.
+
+## STEP 11 – TESTING
+
+Test:
+
+- Existing Souqi functionality.
+- Authentication.
+- Authorization.
+- Factory registration.
+- Product management.
+- Wholesale purchases.
+- RFQ.
+- Quotations.
+- Private Label.
+- Manufacturing orders.
+- Payments.
+- Shipping.
+- AI assistant.
+- Admin operations.
+
+Run frontend, backend, integration, and end-to-end tests where supported.
+
+Fix regressions before proceeding.
+
+## STEP 12 – DEPLOYMENT
+
+Preserve the existing Vercel deployment.
+
+Inspect current hosting requirements.
+
+Do not force background workers, persistent backend services, or unsupported database connections into Vercel.
+
+Create staging configuration before production deployment.
+
+Verify:
+
+- Build.
+- Environment variables.
+- Database connectivity.
+- API connectivity.
+- Authentication.
+- CORS.
+- Storage.
+- Health checks.
+
+Never overwrite production configuration without validation.
+
+## STEP 13 – EXECUTION WORKFLOW
+
+Execute incrementally:
+
+Phase 1: Repository Audit.
+Phase 2: Architecture and Database.
+Phase 3: Existing Platform Improvements.
+Phase 4: Factory and Supplier Management.
+Phase 5: Industrial Marketplace.
+Phase 6: B2B Wholesale and RFQ.
+Phase 7: Private Label and Manufacturing.
+Phase 8: Payments and Logistics.
+Phase 9: AI and Intelligent Search.
+Phase 10: Administration and Analytics.
+Phase 11: Security and Testing.
+Phase 12: Deployment.
+
+At the end of every phase:
+
+- Report modified files.
+- Report created APIs.
+- Report database changes.
+- Run tests.
+- Fix errors.
+- Update documentation.
+- Update feature status.
+
+Create a final implementation report.
+
+## FINAL REQUIREMENT
+
+Deliver a working upgraded version of the existing Souqi Platform.
+
+The final application must retain its original capabilities while supporting advanced industrial commerce, wholesale operations, manufacturing workflows, AI-powered discovery, logistics, and enterprise administration.
+
+Do not stop after planning.
+
+Start by inspecting the actual GitHub repository and continue with implementation in controlled phases.

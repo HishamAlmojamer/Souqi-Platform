@@ -35,6 +35,19 @@ ADD COLUMN     "target_unit_price_cents" BIGINT,
 ADD COLUMN     "incoterm" TEXT,
 ADD COLUMN     "branding_requirements" TEXT;
 
+-- Drop the legacy storefront table only when it still has its old shape
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'products'
+      AND column_name = 'store_id'
+  ) THEN
+    DROP TABLE "products" CASCADE;
+  END IF;
+END $$;
+
 -- CreateTable
 CREATE TABLE "products" (
     "id" UUID NOT NULL,

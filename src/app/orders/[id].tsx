@@ -22,28 +22,35 @@ import {
   type ApiEvidence,
   type ApiPurchaseOrder,
 } from '@/data/api';
+import { pickEvidenceFile, type EvidenceUploadCandidate } from '@/data/uploads';
 import { useAuth } from '@/state/AuthContext';
 
 type OrderPayload = { purchaseOrder: ApiPurchaseOrder };
 
-function seedChecksum() {
-  return `sha256-${Date.now().toString(36)}`;
-}
+type PresignResponse = {
+  upload: {
+    objectKey: string;
+    uploadUrl: string;
+    method: string;
+    headers: Record<string, string>;
+    expiresAt: string;
+  };
+  storage: string;
+};
 
 export default function PurchaseOrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { gutter } = useResponsive();
-  const { activeOrganization, hasPermission } = useAuth();
+  const { activeOrganization, apiFetch, hasPermission } = useAuth();
   const orderQuery = useApiQuery<OrderPayload>(id ? `/api/purchase-orders/${id}` : null);
   const order = orderQuery.data?.purchaseOrder;
   const registerEvidence = useApiMutation<{ evidence: ApiEvidence }>();
 
-  const [objectKey, setObjectKey] = useState('');
+  const [file, setFile] = useState<EvidenceUploadCandidate | null>(null);
   const [classification, setClassification] = useState('أدلة الجودة');
-  const [checksum, setChecksum] = useState(seedChecksum);
-  const [mimeType, setMimeType] = useState('application/pdf');
-  const [sizeBytes, setSizeBytes] = useState('248000');
   const [milestoneId, setMilestoneId] = useState('');
+  const [isPicking, setIsPicking] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
@@ -52,27 +59,53 @@ export default function PurchaseOrderDetailScreen() {
   const evidenceFiles = order?.evidenceFiles ?? [];
   const status = statusInfo(PO_STATUS, order?.status ?? 'ACTIVE');
 
+  const handlePickFile = async () => {
+    setFormError('');
+    setFormSuccess('');
+    setIsPicking(true);
+    try {
+      const candidate = await pickEvidenceFile();
+      if (candidate) {
+        setFile(candidate);
+        setFormSuccess(`تم اختيار ${candidate.name}.`);
+      }
+    } catch (cause) {
+      setFormError(errorMessage(cause));
+    } finally {
+      setIsPicking(false);
+    }
+  };
+
   const handleEvidence = async () => {
     setFormError('');
     setFormSuccess('');
-    const size = Number(sizeBytes);
     if (!activeOrganization) {
       setFormError('لم يتم تحميل المؤسسة الحالية بعد.');
       return;
     }
-    if (!objectKey.trim() || !classification.trim() || !mimeType.trim()) {
-      setFormError('يرجى إدخال مفتاح الملف والتصنيف ونوع الملف.');
+    if (!file) {
+      setFormError('يرجى اختيار ملف الدليل أولاً.');
       return;
     }
-    if (checksum.trim().length < 8) {
-      setFormError('يجب ألا يقل طول بصمة الملف عن ٨ أحرف.');
+    if (!classification.trim()) {
+      setFormError('يرجى إدخال تصنيف الدليل.');
       return;
     }
-    if (!Number.isSafeInteger(size) || size <= 0) {
-      setFormError('أدخل حجم ملف صحيحًا بالبايت.');
-      return;
-    }
+    setIsUploading(true);
     try {
+      const presign = await apiFetch<PresignResponse>('/api/uploads/presign', {
+        method: 'POST',
+        body: JSON.stringify({
+          organizationId: activeOrganization.id,
+          purpose: 'evidence',
+          fileName: file.name,
+          mimeType: file.mimeType,
+          sizeBytes: file.sizeBytes,
+        }),
+      });
+      if (presign.upload.uploadUrl) {
+        await file.upload(presign.upload.uploadUrl, presign.upload.method, presign.upload.headers);
+      }
       const result = await registerEvidence.mutateAsync({
         path: '/api/evidence',
         method: 'POST',
@@ -80,18 +113,19 @@ export default function PurchaseOrderDetailScreen() {
           organizationId: activeOrganization.id,
           purchaseOrderId: id,
           milestoneId: milestoneId || null,
-          objectKey: `${activeOrganization.id}/${objectKey.trim().replace(/^\/+/, '')}`,
-          checksum: checksum.trim(),
-          mimeType: mimeType.trim(),
-          sizeBytes: size,
+          objectKey: presign.upload.objectKey,
+          checksum: file.checksum,
+          mimeType: file.mimeType,
+          sizeBytes: file.sizeBytes,
           classification: classification.trim(),
         },
       });
-      setFormSuccess(`تم تسجيل الدليل ${result.evidence?.id ?? ''}.`);
-      setObjectKey('');
-      setChecksum(seedChecksum());
+      setFormSuccess(`تم رفع وتسجيل الدليل ${result.evidence?.id ?? ''}.`);
+      setFile(null);
     } catch (cause) {
       setFormError(errorMessage(cause));
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -209,36 +243,67 @@ export default function PurchaseOrderDetailScreen() {
 
                 {hasPermission('evidence.upload') ? (
                   <View style={styles.evidenceForm}>
-                    <Text style={styles.formTitle}>تسجيل دليل جديد</Text>
+                    <Text style={styles.formTitle}>رفع دليل جديد</Text>
                     <View style={styles.formGrid}>
-                      <Field label="مفتاح الملف">
-                        <TextInput accessibilityLabel="مفتاح الملف" value={objectKey} onChangeText={setObjectKey} style={styles.input} placeholder="quality/report-01.pdf" placeholderTextColor="#8A948D" textAlign="right" />
+                      <Field label="الملف">
+                        <MotionPressable
+                          accessibilityRole="button"
+                          disabled={isPicking || isUploading}
+                          onPress={() => { void handlePickFile(); }}
+                          style={[styles.filePicker, (isPicking || isUploading) && styles.submitDisabled]}
+                        >
+                          <Text style={styles.filePickerText}>
+                            {isPicking ? 'جارٍ تحديد الملف…' : file ? 'تغيير الملف' : 'اختيار ملف'}
+                          </Text>
+                        </MotionPressable>
+                        {file ? (
+                          <View style={styles.fileMeta}>
+                            <Text style={styles.fileMetaName} numberOfLines={1}>{file.name}</Text>
+                            <Text style={styles.fileMetaDetail}>
+                              {file.mimeType} · {formatNumber(file.sizeBytes)} بايت
+                            </Text>
+                            <Text style={styles.fileMetaDetail} numberOfLines={1}>{file.checksum}</Text>
+                          </View>
+                        ) : (
+                          <Text style={styles.fileHint}>PDF أو صورة أو فيديو MP4 · بحد أقصى ٢٥ ميغابايت</Text>
+                        )}
                       </Field>
                       <Field label="التصنيف">
                         <TextInput accessibilityLabel="التصنيف" value={classification} onChangeText={setClassification} style={styles.input} textAlign="right" />
                       </Field>
-                      <Field label="نوع الملف">
-                        <TextInput accessibilityLabel="نوع الملف" value={mimeType} onChangeText={setMimeType} style={styles.input} textAlign="right" />
-                      </Field>
-                      <Field label="الحجم بالبايت">
-                        <TextInput accessibilityLabel="الحجم بالبايت" value={sizeBytes} onChangeText={setSizeBytes} style={styles.input} keyboardType="numeric" textAlign="right" />
-                      </Field>
-                      <Field label="بصمة الملف">
-                        <TextInput accessibilityLabel="بصمة الملف" value={checksum} onChangeText={setChecksum} style={styles.input} textAlign="right" />
-                      </Field>
-                      <Field label="المرحلة (اختياري)">
-                        <TextInput accessibilityLabel="المرحلة" value={milestoneId} onChangeText={setMilestoneId} style={styles.input} placeholder="معرّف المرحلة" placeholderTextColor="#8A948D" textAlign="right" />
-                      </Field>
                     </View>
+                    <Field label="المرحلة (اختياري)">
+                      <View style={styles.chips}>
+                        <MotionPressable
+                          accessibilityRole="button"
+                          onPress={() => setMilestoneId('')}
+                          style={[styles.chip, !milestoneId && styles.chipActive]}
+                        >
+                          <Text style={[styles.chipText, !milestoneId && styles.chipTextActive]}>بدون</Text>
+                        </MotionPressable>
+                        {milestones.map((milestone) => (
+                          <MotionPressable
+                            key={milestone.id}
+                            accessibilityRole="button"
+                            onPress={() => setMilestoneId(milestone.id)}
+                            style={[styles.chip, milestoneId === milestone.id && styles.chipActive]}
+                          >
+                            <Text style={[styles.chipText, milestoneId === milestone.id && styles.chipTextActive]}>{milestone.code}</Text>
+                          </MotionPressable>
+                        ))}
+                      </View>
+                    </Field>
                     {formError ? <FeedbackBanner text={formError} tone="error" /> : null}
                     {formSuccess ? <FeedbackBanner text={formSuccess} tone="success" /> : null}
                     <MotionPressable
                       accessibilityRole="button"
-                      disabled={registerEvidence.isPending}
+                      disabled={isUploading || isPicking || registerEvidence.isPending || !file}
                       onPress={() => { void handleEvidence(); }}
-                      style={[styles.submit, registerEvidence.isPending && styles.submitDisabled]}
+                      style={[styles.submit, (isUploading || isPicking || registerEvidence.isPending || !file) && styles.submitDisabled]}
                     >
-                      <Text style={styles.submitText}>{registerEvidence.isPending ? 'جارٍ التسجيل…' : 'تسجيل الدليل'}</Text>
+                      <Text style={styles.submitText}>
+                        {isUploading ? 'جارٍ رفع الملف…' : registerEvidence.isPending ? 'جارٍ التسجيل…' : 'رفع وتسجيل الدليل'}
+                      </Text>
                     </MotionPressable>
                   </View>
                 ) : null}
@@ -307,6 +372,17 @@ const styles = StyleSheet.create({
   field: { flex: 1, minWidth: 140, marginBottom: 12 },
   fieldLabel: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginBottom: 6 },
   input: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9, color: colors.ink, fontSize: 11, textAlign: 'right', writingDirection: 'rtl' },
+  filePicker: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.greenDark, backgroundColor: '#F7F9F5', alignItems: 'center', justifyContent: 'center' },
+  filePickerText: { color: colors.greenDark, fontSize: 11, fontWeight: '900', writingDirection: 'rtl' },
+  fileHint: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl', marginTop: 6 },
+  fileMeta: { marginTop: 8, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 10, alignItems: 'flex-end' },
+  fileMetaName: { color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
+  fileMetaDetail: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
+  chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', alignItems: 'center', justifyContent: 'center' },
+  chipActive: { backgroundColor: colors.greenLight, borderColor: colors.greenDark },
+  chipText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
+  chipTextActive: { color: colors.greenDark },
   error: { color: colors.red, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 10 },
   success: { color: colors.greenDark, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 10, fontWeight: '800' },
   submit: { minHeight: 44, borderRadius: 8, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center', marginTop: 12 },

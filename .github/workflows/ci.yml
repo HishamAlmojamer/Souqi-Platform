@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: souqi
+          POSTGRES_PASSWORD: souqi
+          POSTGRES_DB: souqi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U souqi -d souqi_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://souqi:souqi@localhost:5432/souqi_test
+      API_TEST_DATABASE_URL: postgresql://souqi:souqi@localhost:5432/souqi_test
+      JWT_SECRET: ci-only-secret-with-at-least-32-characters
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run test:api
+      - run: npx expo lint
+      - run: npm run build:vercel

@@ -7,6 +7,7 @@ import {
 } from "../auth";
 import { prisma } from "../db";
 import { writeAudit } from "../domain/events";
+import { assertLastActiveOwner } from "../domain/memberships";
 import { assertPermission, assertRole, ROLE_SETS } from "../domain/permissions";
 import { ApiError, asyncRoute, getPagination, routeParam } from "../http";
 import {
@@ -136,14 +137,22 @@ organizationsRouter.patch(
     if (input.role === undefined && input.status === undefined) {
       throw new ApiError(400, "لا توجد بيانات للتحديث", "VALIDATION_ERROR");
     }
-    const membership = await prisma.membership.update({
-      where: {
-        organizationId_accountId: {
-          organizationId: context.organizationId,
-          accountId: routeParam(req.params.accountId),
+    const accountId = routeParam(req.params.accountId);
+    const membership = await prisma.$transaction(async (tx) => {
+      const current = await tx.membership.findUnique({
+        where: {
+          organizationId_accountId: {
+            organizationId: context.organizationId,
+            accountId,
+          },
         },
-      },
-      data: input,
+        select: { id: true, role: true, status: true, organizationId: true },
+      });
+      if (!current) {
+        throw new ApiError(404, "العضوية غير موجودة", "NOT_FOUND");
+      }
+      await assertLastActiveOwner(tx, current, { role: input.role, status: input.status });
+      return tx.membership.update({ where: { id: current.id }, data: input });
     });
     res.json({ membership });
   }),

@@ -102,6 +102,19 @@ CREATE TABLE "shipment_events" (
     CONSTRAINT "shipment_events_pkey" PRIMARY KEY ("id")
 );
 
+-- Drop the legacy storefront table only when it still has its old shape
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'notifications'
+      AND column_name = 'user_id'
+  ) THEN
+    DROP TABLE "notifications" CASCADE;
+  END IF;
+END $$;
+
 -- CreateTable
 CREATE TABLE "notifications" (
     "id" UUID NOT NULL,

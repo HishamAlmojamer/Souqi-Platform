@@ -1,4 +1,10 @@
-import type { MembershipRole, OrganizationStatus, OrganizationType } from "@prisma/client";
+import type {
+  AccountStatus,
+  BusinessRole,
+  MembershipRole,
+  OrganizationStatus,
+  OrganizationType,
+} from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import type { RequestHandler } from "express";
 import { config } from "./config.js";
@@ -13,11 +19,16 @@ export interface AuthAccount {
   id: string;
   accountType: "BUYER" | "SUPPLIER";
   isPlatformAdmin: boolean;
+  status: AccountStatus;
+  platformRole: BusinessRole | null;
+  primaryRole: BusinessRole;
+  preferredLocale: string;
 }
 
 export interface OrganizationContext {
   id: string;
   type: OrganizationType;
+  businessRole?: BusinessRole | null;
   status: OrganizationStatus;
   legalName: string;
   displayName: string;
@@ -27,6 +38,7 @@ export interface OrganizationContext {
 export interface AccessContext {
   organizationId: string;
   role: MembershipRole;
+  businessRole?: BusinessRole | null;
   organization: OrganizationContext;
   isPlatformAdmin: boolean;
 }
@@ -80,7 +92,7 @@ export async function rotateSession(refreshToken: string) {
     where: { tokenHash: hashRefreshToken(refreshToken) },
   });
   if (!stored || stored.revokedAt || stored.expiresAt.getTime() <= Date.now()) {
-    throw new ApiError(401, "جلسة غير صالحة أو منتهية", "UNAUTHORIZED");
+    throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "UNAUTHORIZED");
   }
 
   const account = await prisma.platformAccount.findUnique({
@@ -92,11 +104,18 @@ export async function rotateSession(refreshToken: string) {
       email: true,
       accountType: true,
       isPlatformAdmin: true,
+      status: true,
+      platformRole: true,
+      primaryRole: true,
+      preferredLocale: true,
       createdAt: true,
     },
   });
   if (!account) {
     throw new ApiError(401, "الحساب غير موجود", "UNAUTHORIZED");
+  }
+  if (account.status === "SUSPENDED") {
+    throw new ApiError(403, "تم تعليق هذا الحساب", "ACCOUNT_SUSPENDED");
   }
 
   await prisma.refreshToken.update({
@@ -135,16 +154,30 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
 
     const account = await prisma.platformAccount.findUnique({
       where: { id: payload.sub },
-      select: { id: true, accountType: true, isPlatformAdmin: true },
+      select: {
+        id: true,
+        accountType: true,
+        isPlatformAdmin: true,
+        status: true,
+        platformRole: true,
+        primaryRole: true,
+        preferredLocale: true,
+      },
     });
     if (!account) {
       throw new Error("Unknown account");
     }
+    if (account.status === "SUSPENDED") {
+      throw new ApiError(403, "تم تعليق هذا الحساب", "ACCOUNT_SUSPENDED");
+    }
 
     req.account = account;
     next();
-  } catch {
-    throw new ApiError(401, "جلسة غير صالحة أو منتهية", "UNAUTHORIZED");
+  } catch (err) {
+    if (err instanceof ApiError) {
+      throw err;
+    }
+    throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "UNAUTHORIZED");
   }
 });
 
@@ -158,7 +191,7 @@ export function requireAccount(req: { account?: AuthAccount }): AuthAccount {
 export function requirePlatformAdmin(req: { account?: AuthAccount }): AuthAccount {
   const account = requireAccount(req);
   if (!account.isPlatformAdmin) {
-    throw new ApiError(403, "غير مسموح لك بهذا الإجراء", "FORBIDDEN");
+    throw new ApiError(403, "ليست لديك صلاحية إدارية", "FORBIDDEN");
   }
   return account;
 }
@@ -174,6 +207,7 @@ export async function requireOrgAccess(
     select: {
       id: true,
       type: true,
+      businessRole: true,
       status: true,
       legalName: true,
       displayName: true,
@@ -182,13 +216,14 @@ export async function requireOrgAccess(
   });
 
   if (!organization || organization.status !== "ACTIVE") {
-    throw new ApiError(404, "المؤسسة غير موجودة أو غير نشطة", "NOT_FOUND");
+    throw new ApiError(404, "المنظمة غير موجودة أو غير نشطة", "NOT_FOUND");
   }
 
   if (account.isPlatformAdmin) {
     return {
       organizationId,
       role: "ADMIN",
+      businessRole: account.platformRole ?? "SUPER_ADMIN",
       organization,
       isPlatformAdmin: true,
     };
@@ -198,19 +233,20 @@ export async function requireOrgAccess(
     where: {
       organizationId_accountId: { organizationId, accountId: account.id },
     },
-    select: { role: true, status: true },
+    select: { role: true, businessRole: true, status: true },
   });
 
   if (!membership || membership.status !== "ACTIVE") {
-    throw new ApiError(403, "لست عضوًا في هذه المؤسسة", "FORBIDDEN");
+    throw new ApiError(403, "ليست لديك صلاحية على هذه المنظمة", "FORBIDDEN");
   }
   if (allowedRoles && !allowedRoles.includes(membership.role)) {
-    throw new ApiError(403, "دورك لا يسمح بهذا الإجراء", "FORBIDDEN");
+    throw new ApiError(403, "الدور الحالي لا يملك هذه الصلاحية", "FORBIDDEN");
   }
 
   return {
     organizationId,
     role: membership.role,
+    businessRole: membership.businessRole ?? organization.businessRole ?? account.primaryRole,
     organization,
     isPlatformAdmin: false,
   };

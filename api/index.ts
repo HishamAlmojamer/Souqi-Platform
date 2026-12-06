@@ -1,7 +1,3 @@
-import type { ApiRequest, ApiResponse } from "../server/memory-api";
-
-export const config = { api: { bodyParser: false } };
-
 type ExpressApp = (req: unknown, res: unknown) => unknown;
 
 let appPromise: Promise<ExpressApp> | null = null;
@@ -19,25 +15,45 @@ async function getApp(): Promise<ExpressApp> {
   return appPromise;
 }
 
-function sendJson(res: ApiResponse, status: number, body: unknown) {
-  res.status(status).json(body);
-}
-
-export default async function handler(req: ApiRequest, res: ApiResponse) {
-  const rawPath = (req.url ?? "/").split("?")[0];
-  const path = rawPath.startsWith("/api") ? rawPath : `/api${rawPath === "/" ? "" : rawPath}`;
-
-  if (path === "/api/health") {
-    sendJson(res, 200, { status: "ok", timestamp: new Date().toISOString() });
+function sendJson(res: any, status: number, body: unknown) {
+  if (res.headersSent) return;
+  if (typeof res.status === "function" && typeof res.json === "function") {
+    res.status(status).json(body);
     return;
   }
+  res.statusCode = status;
+  if (typeof res.setHeader === "function") {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+  }
+  res.end(JSON.stringify(body));
+}
+
+function resolveRequestUrl(req: any): string {
+  const originalUrl = typeof req.url === "string" ? req.url : "/";
+  const headerPath =
+    req.headers?.["x-vercel-original-path"] ??
+    req.headers?.["x-original-url"] ??
+    req.headers?.["x-rewrite-url"];
+  const rawPath = typeof headerPath === "string" ? headerPath : originalUrl;
+  const queryIndex = originalUrl.indexOf("?");
+  const query = queryIndex >= 0 ? originalUrl.slice(queryIndex) : "";
+  const pathOnly = rawPath.split("?")[0] || "/";
+  const path = pathOnly.startsWith("/api") ? pathOnly : `/api${pathOnly === "/" ? "" : pathOnly}`;
+  return `${path}${query}`;
+}
+
+export default async function handler(req: any, res: any) {
+  req.url = resolveRequestUrl(req);
 
   try {
     const app = await getApp();
     return await app(req as never, res as never);
   } catch (error) {
-    const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
-    sendJson(res, 500, { error: message, stack });
+    console.error("Vercel API handler failed", error);
+    sendJson(res, 503, {
+      code: "SERVICE_UNAVAILABLE",
+      error: "Service temporarily unavailable",
+      message: "Service temporarily unavailable",
+    });
   }
 }

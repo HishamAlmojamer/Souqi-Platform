@@ -76,7 +76,7 @@ productsRouter.get(
 productsRouter.get(
   "/products/:id",
   asyncRoute(async (req, res) => {
-    requireAccount(req);
+    const account = requireAccount(req);
     const product = await prisma.product.findUnique({
       where: { id: routeParam(req.params.id) },
       include: {
@@ -91,10 +91,14 @@ productsRouter.get(
         },
         industry: true,
         media: { orderBy: { sortOrder: "asc" } },
+        wholesalePriceTiers: { orderBy: { minQuantity: "asc" } },
       },
     });
     if (!product) {
       throw new ApiError(404, "المنتج غير موجود", "NOT_FOUND");
+    }
+    if (product.status !== "ACTIVE" && !account.isPlatformAdmin) {
+      await requireOrgAccess(req, product.supplierOrgId);
     }
     res.json({ product });
   }),

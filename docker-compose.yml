@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: souqi_dev
       POSTGRES_PASSWORD: souqi_local_dev_only
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:15433:5432"
     volumes:
       - souqi-postgres-data:/var/lib/postgresql/data
     healthcheck:

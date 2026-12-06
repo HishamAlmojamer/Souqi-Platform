@@ -1,5 +1,7 @@
+import type { BusinessRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { Router } from "express";
+import { z } from "zod";
 import {
   authenticate,
   issueSession,
@@ -25,6 +27,9 @@ function toClientAccount(account: {
   companyName: string;
   email: string;
   accountType: "BUYER" | "SUPPLIER";
+  primaryRole?: BusinessRole;
+  platformRole?: BusinessRole | null;
+  preferredLocale?: string;
   createdAt: Date;
 }) {
   return {
@@ -33,6 +38,9 @@ function toClientAccount(account: {
     companyName: account.companyName,
     email: account.email,
     accountType: account.accountType.toLowerCase() as "buyer" | "supplier",
+    primaryRole: account.primaryRole ?? (account.accountType === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER"),
+    platformRole: account.platformRole ?? null,
+    preferredLocale: account.preferredLocale ?? "ar",
     createdAt: account.createdAt.toISOString(),
   };
 }
@@ -58,11 +66,14 @@ authRouter.post(
           email: input.email,
           passwordHash,
           accountType: input.accountType,
+          primaryRole: input.businessRole,
+          preferredLocale: input.preferredLocale,
         },
       });
       const organization = await tx.organization.create({
         data: {
           type: input.accountType,
+          businessRole: input.businessRole,
           legalName: input.companyName,
           displayName: input.companyName,
           countryCode: "SA",
@@ -73,6 +84,7 @@ authRouter.post(
           organizationId: organization.id,
           accountId: account.id,
           role: "OWNER",
+          businessRole: input.businessRole,
         },
       });
       return { account, organization };
@@ -84,6 +96,7 @@ authRouter.post(
       action: "ACCOUNT_REGISTERED",
       resourceType: "PlatformAccount",
       resourceId: result.account.id,
+      metadata: { primaryRole: input.businessRole },
     });
 
     const session = await issueSession(result.account);
@@ -103,7 +116,10 @@ authRouter.post(
       where: { email: input.email.trim().toLowerCase() },
     });
     if (!account || !(await bcrypt.compare(input.password, account.passwordHash))) {
-      throw new ApiError(401, "بيانات الدخول غير صالحة", "INVALID_CREDENTIALS");
+      throw new ApiError(401, "بيانات الدخول غير صحيحة", "INVALID_CREDENTIALS");
+    }
+    if (account.status === "SUSPENDED") {
+      throw new ApiError(403, "تم تعليق هذا الحساب", "ACCOUNT_SUSPENDED");
     }
 
     const session = await issueSession(account);
@@ -148,16 +164,22 @@ authRouter.get(
         accountType: true,
         createdAt: true,
         isPlatformAdmin: true,
+        status: true,
+        platformRole: true,
+        primaryRole: true,
+        preferredLocale: true,
         memberships: {
           where: { status: "ACTIVE" },
           select: {
             id: true,
             role: true,
+            businessRole: true,
             status: true,
             organization: {
               select: {
                 id: true,
                 type: true,
+                businessRole: true,
                 legalName: true,
                 displayName: true,
                 countryCode: true,
@@ -174,8 +196,14 @@ authRouter.get(
     }
 
     const roles: PlatformRole[] = account.isPlatformAdmin
-      ? ["PLATFORM_ADMIN"]
-      : account.memberships.map((membership) => membership.role);
+      ? ["PLATFORM_ADMIN", ...(account.platformRole ? [account.platformRole] : [])]
+      : [
+          ...account.memberships.map((membership) => membership.role),
+          ...account.memberships
+            .map((membership) => membership.businessRole)
+            .filter((item): item is BusinessRole => Boolean(item)),
+          account.primaryRole,
+        ];
     const role = highestRole(roles) ?? "MEMBER";
     const permissions = [...new Set(roles.flatMap((item) => permissionsForRole(item)))];
 
@@ -183,21 +211,48 @@ authRouter.get(
       account: {
         ...toClientAccount(account),
         isPlatformAdmin: account.isPlatformAdmin,
+        status: account.status,
       },
       role,
+      businessRole: account.platformRole ?? account.primaryRole,
       permissions,
-      memberships: account.memberships.map((membership) => ({
-        id: membership.id,
-        organizationId: membership.organization.id,
-        role: membership.role,
-        status: membership.status,
-        organization: membership.organization,
-        permissions: permissionsForRole(membership.role),
-      })),
+      memberships: account.memberships.map((membership) => {
+        const memberPerms = [
+          ...new Set([
+            ...permissionsForRole(membership.role),
+            ...(membership.businessRole ? permissionsForRole(membership.businessRole) : []),
+          ]),
+        ];
+        return {
+          id: membership.id,
+          organizationId: membership.organization.id,
+          role: membership.role,
+          businessRole: membership.businessRole ?? membership.organization.businessRole ?? null,
+          status: membership.status,
+          organization: membership.organization,
+          permissions: memberPerms,
+        };
+      }),
       organizations: account.memberships.map((membership) => ({
         ...membership.organization,
         role: membership.role,
+        businessRole: membership.businessRole ?? membership.organization.businessRole ?? null,
       })),
     });
+  }),
+);
+
+authRouter.patch(
+  "/preferences",
+  authenticate,
+  asyncRoute(async (req, res) => {
+    const auth = requireAccount(req);
+    const input = z.object({ preferredLocale: z.enum(["ar", "en"]) }).parse(req.body);
+    const updated = await prisma.platformAccount.update({
+      where: { id: auth.id },
+      data: { preferredLocale: input.preferredLocale },
+      select: { id: true, preferredLocale: true },
+    });
+    res.json({ account: updated });
   }),
 );

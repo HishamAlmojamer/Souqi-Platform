@@ -134,7 +134,13 @@ purchaseOrdersRouter.patch(
       throw new ApiError(404, "أمر الشراء غير موجود", "NOT_FOUND");
     }
     assertTransition(PURCHASE_ORDER_TRANSITIONS, current.status, input.status, "أمر الشراء");
-    const context = await requireOrgAccess(req, current.buyerOrgId, ROLE_SETS.manageProduction);
+    const responsibleOrgId =
+      input.status === "CANCELLED" ? current.buyerOrgId : current.supplierOrgId;
+    const context = await requireOrgAccess(
+      req,
+      responsibleOrgId,
+      ROLE_SETS.manageProduction,
+    );
     assertPermission(context, "purchaseOrder.manage");
     const updated = await prisma.purchaseOrder.update({
       where: { id: current.id },
@@ -210,8 +216,21 @@ purchaseOrdersRouter.post(
     }
     assertTransition(SAMPLE_TRANSITIONS, sample.status, input.status, "العينة");
 
-    const supplierStatuses = ["IN_PREPARATION", "SHIPPED"];
-    const buyerStatuses = ["RECEIVED", "REVISION_REQUESTED", "APPROVED", "REJECTED"];
+    const supplierStatuses = [
+      "QUOTED",
+      "IN_PRODUCTION",
+      "IN_PREPARATION",
+      "SHIPPED",
+    ];
+    const buyerStatuses = [
+      "PAID",
+      "DELIVERED",
+      "RECEIVED",
+      "REVISION_REQUESTED",
+      "REVISION_NEEDED",
+      "APPROVED",
+      "REJECTED",
+    ];
     if (supplierStatuses.includes(input.status)) {
       const context = await requireOrgAccess(
         req,

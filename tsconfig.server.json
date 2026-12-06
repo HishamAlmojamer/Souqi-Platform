@@ -14,5 +14,5 @@
     "types": ["node"]
   },
   "include": ["server/**/*.ts", "src/state/permissions.ts"],
-  "exclude": ["server/backend.test.ts"]
+  "exclude": ["server/**/*.test.ts"]
 }

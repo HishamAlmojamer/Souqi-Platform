@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { requirePurchaseOrderAccess } from "../access";
 import { authenticate, requireAccount, requireOrgAccess } from "../auth";
 import { prisma } from "../db";
 import { writeAudit, writeOutbox } from "../domain/events";
@@ -28,6 +29,7 @@ async function shipmentAccess(req: Parameters<typeof requireAccount>[0], shipmen
     select: {
       id: true,
       purchaseOrderId: true,
+      businessOrderId: true,
       organizationId: true,
       status: true,
       trackingNumber: true,
@@ -36,31 +38,62 @@ async function shipmentAccess(req: Parameters<typeof requireAccount>[0], shipmen
   if (!shipment) {
     throw new ApiError(404, "الشحنة غير موجودة", "NOT_FOUND");
   }
-  const po = await prisma.purchaseOrder.findUnique({
-    where: { id: shipment.purchaseOrderId },
-    select: { buyerOrgId: true, supplierOrgId: true },
-  });
-  if (!po) {
-    throw new ApiError(404, "أمر الشراء غير موجود", "NOT_FOUND");
+
+  let buyerOrgId: string | null = null;
+  let supplierOrgId: string = shipment.organizationId;
+  let buyerAccountId: string | null = null;
+
+  if (shipment.purchaseOrderId) {
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: shipment.purchaseOrderId },
+      select: { buyerOrgId: true, supplierOrgId: true },
+    });
+    if (!po) {
+      throw new ApiError(404, "أمر الشراء غير موجود", "NOT_FOUND");
+    }
+    buyerOrgId = po.buyerOrgId;
+    supplierOrgId = po.supplierOrgId;
+  } else if (shipment.businessOrderId) {
+    const order = await prisma.businessOrder.findUnique({
+      where: { id: shipment.businessOrderId },
+      select: { buyerAccountId: true, buyerOrgId: true, sellerOrgId: true },
+    });
+    if (!order) {
+      throw new ApiError(404, "الطلب التجاري غير موجود", "NOT_FOUND");
+    }
+    buyerOrgId = order.buyerOrgId;
+    buyerAccountId = order.buyerAccountId;
+    supplierOrgId = order.sellerOrgId;
   }
+
   const orgIds = await organizationIds(account.id);
   const allowed =
     account.isPlatformAdmin ||
-    orgIds.includes(po.buyerOrgId) ||
-    orgIds.includes(po.supplierOrgId) ||
+    (buyerOrgId ? orgIds.includes(buyerOrgId) : false) ||
+    buyerAccountId === account.id ||
+    orgIds.includes(supplierOrgId) ||
     orgIds.includes(shipment.organizationId);
   if (!allowed) {
     throw new ApiError(403, "غير مسموح لك بعرض هذه الشحنة", "FORBIDDEN");
   }
-  return { account, shipment, po, orgIds, isSupplier: orgIds.includes(po.supplierOrgId) };
+  return {
+    account,
+    shipment,
+    buyerOrgId,
+    supplierOrgId,
+    buyerAccountId,
+    orgIds,
+    isSupplier: orgIds.includes(supplierOrgId) || orgIds.includes(shipment.organizationId),
+  };
 }
 
 shipmentsRouter.get(
   "/purchase-orders/:id/shipments",
   asyncRoute(async (req, res) => {
-    requireAccount(req);
+    const purchaseOrderId = routeParam(req.params.id);
+    await requirePurchaseOrderAccess(req, purchaseOrderId);
     const shipments = await prisma.shipment.findMany({
-      where: { purchaseOrderId: routeParam(req.params.id) },
+      where: { purchaseOrderId },
       include: { events: { orderBy: { occurredAt: "asc" } } },
       orderBy: { createdAt: "desc" },
     });
@@ -107,7 +140,7 @@ shipmentsRouter.post(
     const input = shipmentEventSchema.parse(req.body);
     const { account, shipment, isSupplier } = await shipmentAccess(req, routeParam(req.params.id));
     if (!isSupplier && !account.isPlatformAdmin) {
-      throw new ApiError(403, "تحديث الشحن من قبل المورد فقط", "FORBIDDEN");
+      throw new ApiError(403, "تحديث الشحن من قبل المورد أو مزود اللوجستيات فقط", "FORBIDDEN");
     }
     assertTransition(SHIPMENT_TRANSITIONS, shipment.status, input.status, "الشحنة");
     const event = await prisma.shipmentEvent.create({
@@ -141,15 +174,20 @@ shipmentsRouter.post(
 shipmentsRouter.post(
   "/shipments/:id/deliver",
   asyncRoute(async (req, res) => {
-    const { account, shipment, po } = await shipmentAccess(req, routeParam(req.params.id));
-    const orgIds = (
-      await prisma.membership.findMany({
-        where: { accountId: account.id, status: "ACTIVE" },
-        select: { organizationId: true },
-      })
-    ).map((membership) => membership.organizationId);
-    if (!account.isPlatformAdmin && !orgIds.includes(po.buyerOrgId)) {
+    const { account, shipment, buyerOrgId, buyerAccountId, orgIds } = await shipmentAccess(
+      req,
+      routeParam(req.params.id),
+    );
+    const isBuyerParty =
+      account.isPlatformAdmin ||
+      (buyerOrgId ? orgIds.includes(buyerOrgId) : false) ||
+      buyerAccountId === account.id;
+    if (!isBuyerParty) {
       throw new ApiError(403, "تأكيد التسليم من قبل المشتري فقط", "FORBIDDEN");
+    }
+    if (!account.isPlatformAdmin && buyerOrgId) {
+      const context = await requireOrgAccess(req, buyerOrgId, ROLE_SETS.manageShipment);
+      assertPermission(context, "shipment.manage");
     }
     assertTransition(SHIPMENT_TRANSITIONS, shipment.status, "DELIVERED", "الشحنة");
     const updated = await prisma.shipment.update({

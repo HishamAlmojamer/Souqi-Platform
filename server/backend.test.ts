@@ -13,12 +13,15 @@ import {
 } from "./domain/permissions.js";
 import { validateRequirements } from "./domain/rules.js";
 import {
+  BUSINESS_ORDER_TRANSITIONS,
   ESCROW_CONDITION_TRANSITIONS,
   ESCROW_HOLD_TRANSITIONS,
   INSPECTION_REPORT_TRANSITIONS,
+  MANUFACTURING_PROJECT_TRANSITIONS,
   MESSAGE_THREAD_TRANSITIONS,
   MILESTONE_TRANSITIONS,
   PRODUCT_TRANSITIONS,
+  QUALITY_INSPECTION_TRANSITIONS,
   QUOTE_TRANSITIONS,
   RFQ_TRANSITIONS,
   SAMPLE_TRANSITIONS,
@@ -28,17 +31,51 @@ import {
 import { ApiError } from "./http.js";
 import {
   adminCreateAccountSchema,
+  aiConversationSchema,
+  aiMessageSchema,
+  aiSearchSchema,
+  factoryRecommendationQuerySchema,
+  certificateStatusSchema,
   createEscrowSchema,
+  createFactoryDocumentSchema,
+  createFactorySchema,
   createQuoteSchema,
+  createEntrepreneurResourceSchema,
+  createMarketObservatorySchema,
+  createBusinessOrderSchema,
+  createFinancialServiceSchema,
+  createManufacturingProjectSchema,
+  createPaymentIntentSchema,
+  financialServiceRequestSchema,
+  logisticsProviderSchema,
+  loyaltyRedeemSchema,
+  createQualityInspectionSchema,
+  createReviewSchema,
+  manufacturingProjectQuerySchema,
+  manufacturingStatusSchema,
+  qualityInspectionDecisionSchema,
+  qualityInspectionQuerySchema,
+  updateManufacturingProjectSchema,
   createRfqAttachmentSchema,
   createShipmentSchema,
   escrowReleaseSchema,
+  factoryQuerySchema,
+  entrepreneurPlanSchema,
+  factoryVerificationDecisionSchema,
+  marketObservatoryQuerySchema,
   inspectionStatusSchema,
   membershipStatusSchema,
   messageThreadStatusSchema,
   registerSchema,
+  replaceWholesaleTiersSchema,
+  wholesaleAccountApplicationSchema,
+  wholesaleAccountDecisionSchema,
+  wholesaleAccountQuerySchema,
+  wholesaleProductQuerySchema,
   sendMessageSchema,
   shipmentEventSchema,
+  updateEntrepreneurPlanSchema,
+  updateFactorySchema,
 } from "./validation.js";
 
 function context(role: AccessContext["role"], isPlatformAdmin = false): AccessContext {
@@ -74,6 +111,15 @@ describe("status transitions", () => {
   it("allows superseding a submitted quote", () => {
     assert.doesNotThrow(() =>
       assertTransition(QUOTE_TRANSITIONS, "SUBMITTED", "SUPERSEDED", "quote"),
+    );
+  });
+
+  it("freezes awarded quotes", () => {
+    assert.doesNotThrow(() =>
+      assertTransition(QUOTE_TRANSITIONS, "SUBMITTED", "AWARDED", "quote"),
+    );
+    assert.throws(() =>
+      assertTransition(QUOTE_TRANSITIONS, "AWARDED", "WITHDRAWN", "quote"),
     );
   });
 
@@ -372,5 +418,411 @@ describe("lifecycle permissions", () => {
     assert.equal(hasPermission(context("OWNER"), "escrow.release"), true);
     assert.equal(hasPermission(context("OWNER"), "shipment.manage"), true);
     assert.equal(hasPermission(context("OWNER"), "product.manage"), true);
+  });
+});
+
+describe("factory and certificate validation", () => {
+  it("normalizes factory country codes and rejects invalid input", () => {
+    const parsed = factoryQuerySchema.parse({ countryCode: "sa", verifiedOnly: "true" });
+    assert.equal(parsed.countryCode, "SA");
+    assert.equal(parsed.verifiedOnly, true);
+    assert.throws(() => factoryQuerySchema.parse({ countryCode: "SAU" }));
+  });
+
+  it("creates factories with required fields and optional capabilities", () => {
+    const parsed = createFactorySchema.parse({
+      organizationId: "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      name: "Riyadh Factory",
+      countryCode: "sa",
+      slug: "riyadh-factory",
+      oemAvailable: true,
+      industries: ["home"],
+      capabilities: { molding: true },
+    });
+    assert.equal(parsed.countryCode, "SA");
+    assert.equal(parsed.slug, "riyadh-factory");
+    assert.throws(() =>
+      createFactorySchema.parse({
+        organizationId: "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        name: "Bad Slug",
+        countryCode: "SA",
+        slug: "Bad Slug",
+      }),
+    );
+  });
+
+  it("updates factories partially and validates documents", () => {
+    assert.doesNotThrow(() => updateFactorySchema.parse({ city: "ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ·ط·آ¢ط¢آ©" }));
+    const document = createFactoryDocumentSchema.parse({
+      kind: "COMMERCIAL_REGISTER",
+      title: "Commercial register",
+      objectKey: "org/factory/doc.pdf",
+      checksum: "abcdef12",
+      mimeType: "application/pdf",
+      sizeBytes: 2048,
+    });
+    assert.equal(document.kind, "COMMERCIAL_REGISTER");
+    assert.throws(() =>
+      createFactoryDocumentSchema.parse({
+        kind: "UNKNOWN",
+        title: "x",
+        objectKey: "org/doc.pdf",
+        checksum: "abcdef12",
+        mimeType: "application/pdf",
+        sizeBytes: 2048,
+      }),
+    );
+  });
+
+  it("restricts verification and certificate decisions to review states", () => {
+    assert.doesNotThrow(() => factoryVerificationDecisionSchema.parse({ status: "APPROVED" }));
+    assert.throws(() => factoryVerificationDecisionSchema.parse({ status: "SUBMITTED" }));
+    assert.doesNotThrow(() => certificateStatusSchema.parse({ status: "VERIFIED" }));
+    assert.throws(() => certificateStatusSchema.parse({ status: "APPROVED" }));
+  });
+});
+
+describe("marketplace, reviews and entrepreneur validation", () => {
+  it("validates review targets and rating range", () => {
+    const review = createReviewSchema.parse({
+      targetType: "FACTORY",
+      targetId: "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      rating: 5,
+      comment: "ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ·ط·آ¢ط¢آ© ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ²ط·آ·ط¢آ·ط·آ¢ط¢آ©",
+    });
+    assert.equal(review.rating, 5);
+    assert.throws(() =>
+      createReviewSchema.parse({
+        targetType: "FACTORY",
+        targetId: "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        rating: 6,
+      }),
+    );
+    assert.throws(() =>
+      createReviewSchema.parse({
+        targetType: "UNKNOWN",
+        targetId: "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        rating: 3,
+      }),
+    );
+  });
+
+  it("validates entrepreneur plans and partial updates", () => {
+    const plan = entrepreneurPlanSchema.parse({
+      title: "Filing cabinet",
+      industryCode: "home",
+      targetLaunchDate: "2026-06-01T00:00:00.000Z",
+      estimatedBudgetCents: 5000000,
+    });
+    assert.equal(plan.estimatedBudgetCents, 5000000);
+    assert.doesNotThrow(() => updateEntrepreneurPlanSchema.parse({ title: "ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ«" }));
+    assert.throws(() => entrepreneurPlanSchema.parse({ title: "x" }));
+  });
+
+  it("validates entrepreneur resources and slug format", () => {
+    const resource = createEntrepreneurResourceSchema.parse({
+      slug: "factory-setup-guide",
+      category: "guides",
+      titleAr: "خزانة ملفات",
+      titleEn: "Factory setup guide",
+      summaryAr: "ط·آ·ط¢آ·ط·آ¢ط¢آ®ط·آ·ط¢آ·ط·آ¢ط¢آ·ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¹ط¢آ¾ ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ£ط·آ·ط¢آ·ط·آ¢ط¢آ³ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ³ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¢ط¢آµط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ¹ ط·آ·ط¢آ·ط·آ¢ط¢آµط·آ·ط¢آ·ط·آ·أ¢â‚¬ط›ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ±.",
+      summaryEn: "Steps to launch a small factory.",
+    });
+    assert.equal(resource.slug, "factory-setup-guide");
+    assert.throws(() =>
+      createEntrepreneurResourceSchema.parse({
+        slug: "Bad Slug",
+        category: "guides",
+        titleAr: "ط·آ·ط¢آ·ط·آ¢ط¢آ¹ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ",
+        titleEn: "Title",
+        summaryAr: "ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ®ط·آ·ط¢آ·ط·آ¢ط¢آµ",
+        summaryEn: "Summary",
+      }),
+    );
+  });
+
+  it("validates market observatory filters and entries", () => {
+    const query = marketObservatoryQuerySchema.parse({ industryCode: "home", limit: "10" });
+    assert.equal(query.limit, 10);
+    const entry = createMarketObservatorySchema.parse({
+      industryCode: "home",
+      region: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ¶",
+      periodLabel: "2026-Q1",
+      avgLeadTimeDays: 21,
+      avgMoq: 500,
+      priceIndex: 102.4,
+      demandChangePct: 3.2,
+      summaryAr: "ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ  ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ·ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ¨ ط·آ·ط¢آ·ط·آ¢ط¢آ¹ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ° ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ£ط·آ·ط¢آ·ط·آ¢ط¢آ«ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ« ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ²ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط·آ¸ط¢آ¹.",
+      summaryEn: "Demand growth in home furniture.",
+    });
+    assert.equal(entry.avgLeadTimeDays, 21);
+    assert.throws(() =>
+      createMarketObservatorySchema.parse({
+        industryCode: "home",
+        region: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ¶",
+        periodLabel: "2026-Q1",
+        summaryAr: "x",
+        summaryEn: "y",
+      }),
+    );
+  });
+});
+
+describe("wholesale validation", () => {
+  it("validates wholesale account applications", () => {
+    const application = wholesaleAccountApplicationSchema.parse({
+      organizationId: "11111111-1111-4111-8111-111111111111",
+      businessType: "WHOLESALER",
+      currency: "SAR",
+      requestedCreditLimitCents: 2500000,
+    });
+    assert.equal(application.businessType, "WHOLESALER");
+    assert.throws(() =>
+      wholesaleAccountApplicationSchema.parse({
+        organizationId: "not-a-uuid",
+        businessType: "WHOLESALER",
+        currency: "SAR",
+      }),
+    );
+  });
+
+  it("validates wholesale decisions and account filters", () => {
+    const decision = wholesaleAccountDecisionSchema.parse({ status: "APPROVED", tier: "GOLD" });
+    assert.equal(decision.tier, "GOLD");
+    assert.equal(wholesaleAccountQuerySchema.parse({ status: "PENDING" }).status, "PENDING");
+    assert.throws(() => wholesaleAccountDecisionSchema.parse({ status: "PENDING" }));
+  });
+
+  it("validates wholesale product queries", () => {
+    const query = wholesaleProductQuerySchema.parse({ q: "ط·آ¸ط¦â€™ط·آ·ط¢آ±ط·آ·ط¢آ³ط·آ¸ط¸آ¹", minQuantity: "100" });
+    assert.equal(query.minQuantity, 100);
+  });
+
+  it("validates wholesale price tiers and rejects duplicates", () => {
+    const parsed = replaceWholesaleTiersSchema.parse({
+      tiers: [
+        { minQuantity: 100, maxQuantity: 499, unitPriceCents: 4500, currency: "SAR" },
+        { minQuantity: 500, maxQuantity: null, unitPriceCents: 3900, currency: "SAR" },
+      ],
+    });
+    assert.equal(parsed.tiers.length, 2);
+    assert.throws(() =>
+      replaceWholesaleTiersSchema.parse({
+        tiers: [
+          { minQuantity: 100, unitPriceCents: 4500, currency: "SAR" },
+          { minQuantity: 100, unitPriceCents: 4300, currency: "SAR" },
+        ],
+      }),
+    );
+    assert.throws(() =>
+      replaceWholesaleTiersSchema.parse({
+        tiers: [{ minQuantity: 100, maxQuantity: 50, unitPriceCents: 4500, currency: "SAR" }],
+      }),
+    );
+  });
+});
+describe("manufacturing and quality inspection validation", () => {
+  it("creates manufacturing projects and partial updates", () => {
+    const project = createManufacturingProjectSchema.parse({
+      buyerOrgId: "11111111-1111-4111-8111-111111111111",
+      projectType: "PRIVATE_LABEL",
+      title: "ط·آ®ط·آ· ط·آ¥ط¸â€ ط·ع¾ط·آ§ط·آ¬ ط·آ§ط¸â€‍ط·آ¹ط¸â€‍ط·آ§ط¸â€¦ط·آ© ط·آ§ط¸â€‍ط·آ®ط·آ§ط·آµط·آ©",
+      targetQuantity: 5000,
+      unit: "ط¸â€ڑط·آ·ط·آ¹ط·آ©",
+      currency: "sar",
+      targetBudgetCents: 7500000,
+      brandingSpecs: { logo: "souqi-mark.svg", colors: ["#1F5C4A"] },
+    });
+    assert.equal(project.currency, "SAR");
+    assert.equal(project.targetQuantity, 5000);
+    assert.doesNotThrow(() => updateManufacturingProjectSchema.parse({ title: "ط·ع¾ط·آ­ط·آ¯ط¸ظ¹ط·آ« ط·آ§ط¸â€‍ط·آ¹ط¸â€ ط¸ث†ط·آ§ط¸â€ " }));
+    assert.throws(() => createManufacturingProjectSchema.parse({
+      buyerOrgId: "not-a-uuid",
+      projectType: "OEM",
+      title: "x",
+      targetQuantity: 0,
+      unit: "",
+      currency: "SAR",
+    }));
+  });
+
+  it("validates manufacturing filters and status transitions", () => {
+    const query = manufacturingProjectQuerySchema.parse({ status: "SAMPLING", projectType: "ODM", scope: "buyer" });
+    assert.equal(query.status, "SAMPLING");
+    assert.equal(manufacturingStatusSchema.parse({ status: "IN_PRODUCTION" }).status, "IN_PRODUCTION");
+    assert.throws(() => manufacturingStatusSchema.parse({ status: "UNKNOWN" }));
+    assert.doesNotThrow(() =>
+      assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, "SCOPING", "SAMPLING", "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹"),
+    );
+    assert.throws(() =>
+      assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, "COMPLETED", "DRAFT", "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹"),
+    );
+  });
+
+  it("validates quality inspection requests and decisions", () => {
+    const request = createQualityInspectionSchema.parse({
+      kind: "PRE_SHIPMENT",
+      scheduledAt: "2026-03-10T09:00:00.000Z",
+      notes: "ط¸ظ¾ط·آ­ط·آµ ط¸â€ڑط·آ¨ط¸â€‍ ط·آ§ط¸â€‍ط·آ´ط·آ­ط¸â€ ",
+    });
+    assert.equal(request.kind, "PRE_SHIPMENT");
+    const decision = qualityInspectionDecisionSchema.parse({
+      status: "PASSED",
+      score: 94,
+      defectRate: 1.5,
+      checklistResults: { packaging: "pass" },
+    });
+    assert.equal(decision.score, 94);
+    assert.equal(qualityInspectionQuerySchema.parse({ mine: "true" }).mine, "true");
+    assert.throws(() =>
+      assertTransition(QUALITY_INSPECTION_TRANSITIONS, "REQUESTED", "PASSED", "ط¸ظ¾ط·آ­ط·آµ"),
+    );
+    assert.doesNotThrow(() =>
+      assertTransition(QUALITY_INSPECTION_TRANSITIONS, "IN_PROGRESS", "CONDITIONAL_PASS", "ط¸ظ¾ط·آ­ط·آµ"),
+    );
+  });
+});
+describe("business orders, payments, finance and loyalty validation", () => {
+  it("creates business orders and validates line items", () => {
+    const order = createBusinessOrderSchema.parse({
+      orderType: "B2B_WHOLESALE",
+      sellerOrgId: "11111111-1111-4111-8111-111111111111",
+      currency: "sar",
+      shippingCents: 2500,
+      items: [
+        { title: "ط¹ط¨ظˆط© ط²ط¬ط§ط¬ظٹط©", quantity: 100, unitPriceCents: 1250 },
+        { title: "ط¹ظ„ط¨ط© ظƒط±طھظˆظ†ظٹط©", quantity: 100, unitPriceCents: 350 },
+      ],
+    });
+    assert.equal(order.currency, "SAR");
+    assert.equal(order.items.length, 2);
+    assert.throws(() => createBusinessOrderSchema.parse({
+      orderType: "B2B_WHOLESALE",
+      sellerOrgId: "11111111-1111-4111-8111-111111111111",
+      currency: "SAR",
+      items: [],
+    }));
+  });
+
+  it("validates order status transitions and payments", () => {
+    assert.doesNotThrow(() =>
+      assertTransition(BUSINESS_ORDER_TRANSITIONS, "PENDING_PAYMENT", "CONFIRMED", "ط£ظ…ط±"),
+    );
+    assert.throws(() =>
+      assertTransition(BUSINESS_ORDER_TRANSITIONS, "COMPLETED", "CONFIRMED", "ط£ظ…ط±"),
+    );
+    const intent = createPaymentIntentSchema.parse({ provider: "DEMO" });
+    assert.equal(intent.provider, "DEMO");
+    assert.throws(() => createPaymentIntentSchema.parse({ provider: "UNKNOWN" }));
+  });
+
+  it("validates logistics and financial service payloads", () => {
+    const provider = logisticsProviderSchema.parse({
+      name: "ظ†ط¬ظ… ط§ظ„ط®ظ„ظٹط¬ ظ„ظ„ط´ط­ظ†",
+      modes: ["SEA", "AIR"],
+      regions: ["SA", "AE"],
+      customsClearance: true,
+    });
+    assert.deepEqual(provider.modes, ["SEA", "AIR"]);
+    const service = createFinancialServiceSchema.parse({
+      providerName: "ط¨ظ†ظƒ ط§ظ„طھظ…ظˆظٹظ„",
+      serviceType: "INVOICE_FINANCING",
+      titleAr: "طھظ…ظˆظٹظ„ ط§ظ„ظپظˆط§طھظٹط±",
+      titleEn: "Invoice financing",
+      descriptionAr: "طھظ…ظˆظٹظ„ ظپظˆط§طھظٹط± ط§ظ„ظ…ط´طھط±ظٹط§طھ ط§ظ„طھط¬ط§ط±ظٹط©",
+      descriptionEn: "Finance your trade invoices",
+      currency: "SAR",
+      minAmountCents: 100000,
+      maxAmountCents: 5000000,
+    });
+    assert.equal(service.serviceType, "INVOICE_FINANCING");
+    const request = financialServiceRequestSchema.parse({
+      serviceId: "22222222-2222-4222-8222-222222222222",
+      organizationId: "33333333-3333-4333-8333-333333333333",
+      requestedAmountCents: 250000,
+      purpose: "طھظ…ظˆظٹظ„ ط¯ظپط¹ط© ظ…ظˆط±ط¯",
+    });
+    assert.equal(request.requestedAmountCents, 250000);
+  });
+
+  it("validates loyalty redemption bounds", () => {
+    assert.equal(loyaltyRedeemSchema.parse({ points: 50, reason: "ط®طµظ… ط¹ظ„ظ‰ ط§ظ„ط·ظ„ط¨" }).points, 50);
+    assert.throws(() => loyaltyRedeemSchema.parse({ points: 0, reason: "x" }));
+  });
+});
+describe("AI assistant, search and recommendation validation", () => {
+  it("validates conversations and messages", () => {
+    const conversation = aiConversationSchema.parse({ locale: "ar", title: "بحث عن مصنع" });
+    assert.equal(conversation.locale, "ar");
+    assert.throws(() => aiMessageSchema.parse({ content: "" }));
+    assert.equal(aiMessageSchema.parse({ content: "أبحث عن مصنع تعبئة", locale: "en" }).locale, "en");
+  });
+
+  it("validates search and factory recommendation filters", () => {
+    const search = aiSearchSchema.parse({ query: "مصنع تعبئة", limit: "5" });
+    assert.equal(search.limit, 5);
+    assert.throws(() => aiSearchSchema.parse({ query: "أ" }));
+    const recommendation = factoryRecommendationQuerySchema.parse({ countryCode: "sa", privateLabel: "true" });
+    assert.equal(recommendation.countryCode, "SA");
+    assert.equal(recommendation.privateLabel, "true");
+  });
+});
+
+describe("security: RBAC and IDOR hardening", () => {
+  it("denies members administrative permissions", () => {
+    const ctx = context("MEMBER");
+    assert.equal(hasPermission(ctx, "platform.admin"), false);
+    assert.equal(hasPermission(ctx, "rfq.award"), false);
+    assert.equal(hasPermission(ctx, "supplier.verification.review"), false);
+    assert.equal(hasPermission(ctx, "financialService.review"), false);
+    assert.equal(hasPermission(ctx, "membership.manage"), false);
+    assert.throws(() => assertPermission(ctx, "platform.admin"));
+  });
+
+  it("grants platform admins every catalog permission", () => {
+    const ctx = context("MEMBER", true);
+    for (const permission of PERMISSION_KEYS) {
+      assert.equal(hasPermission(ctx, permission), true);
+    }
+  });
+
+  it("restricts role-based permission sets", () => {
+    const owner = context("OWNER");
+    const member = context("MEMBER");
+    const quality = context("QUALITY");
+
+    assert.equal(hasPermission(owner, "rfq.create"), true);
+    assert.equal(hasPermission(member, "rfq.create"), true);
+    assert.equal(hasPermission(quality, "rfq.create"), false);
+
+    assert.equal(hasPermission(owner, "evidence.upload"), true);
+    assert.equal(hasPermission(member, "evidence.upload"), true);
+    assert.equal(hasPermission(quality, "evidence.upload"), true);
+
+    assert.equal(hasPermission(owner, "milestone.manage"), true);
+    assert.equal(hasPermission(member, "milestone.manage"), true);
+    assert.equal(hasPermission(quality, "milestone.manage"), true);
+
+    assert.equal(hasPermission(member, "businessOrder.manage"), true);
+    assert.equal(hasPermission(quality, "businessOrder.manage"), false);
+  });
+
+  it("resolves highest role across memberships (equal rank keeps first)", () => {
+    assert.equal(highestRole(["MEMBER", "OWNER", "QUALITY"]), "OWNER");
+    assert.equal(highestRole(["MEMBER", "QUALITY"]), "MEMBER");
+    assert.equal(highestRole(["MEMBER"]), "MEMBER");
+  });
+
+  it("validates account registration schema rejects weak input", () => {
+    assert.throws(() => registerSchema.parse({ email: "not-an-email", password: "short" }));
+    assert.doesNotThrow(() =>
+      registerSchema.parse({
+        fullName: "Test User",
+        email: "test@example.com",
+        password: "StrongPass1!",
+        accountType: "BUYER",
+        companyName: "Test Co",
+      }),
+    );
   });
 });

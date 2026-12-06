@@ -35,7 +35,7 @@ export function asyncRoute(handler: AsyncHandler): RequestHandler {
 export function routeParam(value: string | string[] | undefined): string {
   const param = Array.isArray(value) ? value[0] : value;
   if (!param) {
-    throw new ApiError(400, "معرّف الطلب غير صالح", "INVALID_PARAM");
+    throw new ApiError(400, "معرّف المسار غير صالح", "INVALID_PARAM");
   }
   return param;
 }
@@ -46,13 +46,21 @@ export function getPagination(req: Request): { skip: number; take: number } {
   return { skip: (page - 1) * pageSize, take: pageSize };
 }
 
+function requestId(res: Response): string | undefined {
+  const value = res.getHeader("x-request-id");
+  return typeof value === "string" ? value : undefined;
+}
+
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  const rid = requestId(res);
+
   if (error instanceof ApiError) {
     res.status(error.status).json({
       code: error.code,
       error: error.message,
       message: error.message,
       ...(error.details === undefined ? {} : { details: error.details }),
+      ...(rid ? { requestId: rid } : {}),
     });
     return;
   }
@@ -60,9 +68,10 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) {
     res.status(400).json({
       code: "VALIDATION_ERROR",
-      error: "بيانات الطلب غير صالحة",
-      message: "بيانات الطلب غير صالحة",
+      error: "بيانات الإدخال غير صالحة",
+      message: "بيانات الإدخال غير صالحة",
       details: error.flatten().fieldErrors,
+      ...(rid ? { requestId: rid } : {}),
     });
     return;
   }
@@ -70,8 +79,9 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof SyntaxError) {
     res.status(400).json({
       code: "INVALID_JSON",
-      error: "صيغة JSON غير صالحة",
-      message: "صيغة JSON غير صالحة",
+      error: "تنسيق JSON غير صالح",
+      message: "تنسيق JSON غير صالح",
+      ...(rid ? { requestId: rid } : {}),
     });
     return;
   }
@@ -81,15 +91,17 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
       case "P2002":
         res.status(409).json({
           code: "CONFLICT",
-          error: "القيمة مستخدمة بالفعل",
-          message: "القيمة مستخدمة بالفعل",
+          error: "البيانات موجودة مسبقًا",
+          message: "البيانات موجودة مسبقًا",
+          ...(rid ? { requestId: rid } : {}),
         });
         return;
       case "P2003":
         res.status(409).json({
           code: "CONFLICT",
-          error: "هذا السجل مرتبط بسجلات أخرى",
-          message: "هذا السجل مرتبط بسجلات أخرى",
+          error: "لا يمكن تنفيذ العملية بسبب ارتباطات موجودة",
+          message: "لا يمكن تنفيذ العملية بسبب ارتباطات موجودة",
+          ...(rid ? { requestId: rid } : {}),
         });
         return;
       case "P2025":
@@ -97,6 +109,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
           code: "NOT_FOUND",
           error: "السجل غير موجود",
           message: "السجل غير موجود",
+          ...(rid ? { requestId: rid } : {}),
         });
         return;
       case "P1001":
@@ -105,8 +118,9 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
       case "P2022":
         res.status(503).json({
           code: "DATABASE_UNAVAILABLE",
-          error: "قاعدة البيانات غير متاحة",
-          message: "قاعدة البيانات غير متاحة",
+          error: "قاعدة البيانات غير متاحة حاليًا",
+          message: "قاعدة البيانات غير متاحة حاليًا",
+          ...(rid ? { requestId: rid } : {}),
         });
         return;
       default:
@@ -117,7 +131,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   console.error("Unhandled API error", error);
   res.status(500).json({
     code: "INTERNAL_ERROR",
-    error: "حدث خطأ غير متوقع",
-    message: "حدث خطأ غير متوقع",
+    error: "حدث خطأ داخلي غير متوقع",
+    message: "حدث خطأ داخلي غير متوقع",
+    ...(rid ? { requestId: rid } : {}),
   });
 };

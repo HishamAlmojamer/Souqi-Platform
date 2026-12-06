@@ -89,6 +89,7 @@ enum QuoteStatus {
   SUPERSEDED
   WITHDRAWN
   LOST
+  AWARDED
 
   @@map("quote_status")
 }
@@ -254,6 +255,200 @@ enum ShipmentStatus {
   @@map("shipment_status")
 }
 
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("account_status")
+}
+
+enum BusinessRole {
+  SUPER_ADMIN
+  ADMINISTRATOR
+  CUSTOMER
+  TRADER
+  WHOLESALER
+  FACTORY_OWNER
+  FACTORY_MANAGER
+  SUPPLIER
+  MANUFACTURER
+  IMPORTER
+  EXPORTER
+  LOGISTICS_PROVIDER
+  QUALITY_INSPECTOR
+  SUPPORT_AGENT
+
+  @@map("business_role")
+}
+
+enum FactoryDocumentKind {
+  COMMERCIAL_REGISTER
+  INDUSTRIAL_LICENSE
+  TAX_CERTIFICATE
+  ISO_CERTIFICATE
+  SAFETY_PERMIT
+  FACILITY_PHOTO
+  OTHER
+
+  @@map("factory_document_kind")
+}
+
+enum DocumentVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+
+  @@map("document_verification_status")
+}
+
+enum WholesaleBusinessType {
+  TRADER
+  WHOLESALER
+  IMPORTER
+  EXPORTER
+  RETAILER
+
+  @@map("wholesale_business_type")
+}
+
+enum WholesaleAccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+
+  @@map("wholesale_account_status")
+}
+
+enum WholesaleTier {
+  STANDARD
+  SILVER
+  GOLD
+  PLATINUM
+
+  @@map("wholesale_tier")
+}
+
+enum ManufacturingProjectType {
+  CUSTOM_MANUFACTURING
+  PRIVATE_LABEL
+  OEM
+  ODM
+
+  @@map("manufacturing_project_type")
+}
+
+enum ManufacturingProjectStatus {
+  DRAFT
+  SCOPING
+  SAMPLING
+  IN_PRODUCTION
+  QUALITY_CHECK
+  COMPLETED
+  CANCELLED
+
+  @@map("manufacturing_project_status")
+}
+
+enum BusinessOrderType {
+  B2C_RETAIL
+  B2B_WHOLESALE
+  MANUFACTURING
+  PRIVATE_LABEL
+
+  @@map("business_order_type")
+}
+
+enum BusinessOrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  IN_FULFILLMENT
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+
+  @@map("business_order_status")
+}
+
+enum PaymentProvider {
+  DEMO
+  STRIPE_SANDBOX
+  BANK_TRANSFER
+
+  @@map("payment_provider")
+}
+
+enum PaymentTransactionStatus {
+  PENDING
+  REQUIRES_ACTION
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+  CANCELLED
+
+  @@map("payment_transaction_status")
+}
+
+enum QualityInspectionStatus {
+  REQUESTED
+  ASSIGNED
+  IN_PROGRESS
+  PASSED
+  FAILED
+  CONDITIONAL_PASS
+
+  @@map("quality_inspection_status")
+}
+
+enum FinancialServiceRequestStatus {
+  SUBMITTED
+  IN_REVIEW
+  APPROVED
+  DECLINED
+
+  @@map("financial_service_request_status")
+}
+
+enum RewardTransactionType {
+  EARNED
+  REDEEMED
+  EXPIRED
+  ADJUSTED
+
+  @@map("reward_transaction_type")
+}
+
+enum LoyaltyTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+
+  @@map("loyalty_tier")
+}
+
+enum ReviewTargetType {
+  FACTORY
+  PRODUCT
+  ORGANIZATION
+  LOGISTICS_PROVIDER
+
+  @@map("review_target_type")
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+
+  @@map("support_ticket_status")
+}
+
 model PlatformAccount {
   id              String              @id @default(uuid()) @db.Uuid
   fullName        String              @map("full_name")
@@ -262,58 +457,101 @@ model PlatformAccount {
   passwordHash    String              @map("password_hash")
   accountType     PlatformAccountType @map("account_type")
   isPlatformAdmin Boolean             @default(false) @map("is_platform_admin")
+  status          AccountStatus       @default(ACTIVE)
+  platformRole    BusinessRole?       @map("platform_role")
+  primaryRole     BusinessRole        @default(CUSTOMER) @map("primary_role")
+  preferredLocale String              @default("ar") @map("preferred_locale")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  memberships       Membership[]
-  createdRfqs       Rfq[]           @relation("CreatedRFQs")
-  createdPos        PurchaseOrder[] @relation("CreatedPurchaseOrders")
-  decidedSamples    Sample[]        @relation("DecidedSamples")
-  uploadedEvidence  EvidenceFile[]  @relation("UploadedEvidence")
-  auditEvents       AuditEvent[]    @relation("ActorAuditEvents")
-  refreshTokens     RefreshToken[]
-  createdProducts   Product[]       @relation("CreatedProducts")
-  uploadedRfqFiles  RfqAttachment[] @relation("UploadedRfqAttachments")
-  verifiedReports   InspectionReport[] @relation("VerifiedInspectionReports")
-  sentMessages      Message[]       @relation("SentMessages")
-  readMessages      MessageRead[]   @relation("ReadMessages")
-  createdEscrows    EscrowHold[]    @relation("CreatedEscrowHolds")
-  metConditions     EscrowCondition[] @relation("MetEscrowConditions")
-  escrowEntries     EscrowLedgerEntry[] @relation("EscrowLedgerActors")
-  createdShipments  Shipment[]      @relation("CreatedShipments")
-  notifications     Notification[]
+  memberships               Membership[]
+  createdRfqs               Rfq[]                     @relation("CreatedRFQs")
+  createdPos                PurchaseOrder[]           @relation("CreatedPurchaseOrders")
+  decidedSamples            Sample[]                  @relation("DecidedSamples")
+  uploadedEvidence          EvidenceFile[]            @relation("UploadedEvidence")
+  auditEvents               AuditEvent[]              @relation("ActorAuditEvents")
+  refreshTokens             RefreshToken[]
+  createdProducts           Product[]                 @relation("CreatedProducts")
+  uploadedRfqFiles          RfqAttachment[]           @relation("UploadedRfqAttachments")
+  verifiedReports           InspectionReport[]        @relation("VerifiedInspectionReports")
+  sentMessages              Message[]                 @relation("SentMessages")
+  readMessages              MessageRead[]             @relation("ReadMessages")
+  createdEscrows            EscrowHold[]              @relation("CreatedEscrowHolds")
+  metConditions             EscrowCondition[]         @relation("MetEscrowConditions")
+  escrowEntries             EscrowLedgerEntry[]       @relation("EscrowLedgerActors")
+  createdShipments          Shipment[]                @relation("CreatedShipments")
+  notifications             Notification[]
+  uploadedFactoryDocs       FactoryDocument[]         @relation("UploadedFactoryDocs")
+  reviewedVerifications     FactoryVerification[]     @relation("ReviewedFactoryVerifications")
+  inspectedVerifications    FactoryVerification[]     @relation("InspectedFactoryVerifications")
+  verifiedCertificates      Certificate[]             @relation("VerifiedCertificates")
+  wholesaleAccounts         WholesaleAccount[]        @relation("WholesaleAccountOwner")
+  approvedWholesaleAccounts WholesaleAccount[]        @relation("ApprovedWholesaleAccounts")
+  manufacturingProjects     ManufacturingProject[]    @relation("CreatedManufacturingProjects")
+  businessOrders            BusinessOrder[]           @relation("BuyerBusinessOrders")
+  paymentTransactions       PaymentTransaction[]      @relation("PayerTransactions")
+  assignedInspections       QualityInspection[]       @relation("AssignedQualityInspector")
+  financialServiceRequests  FinancialServiceRequest[] @relation("RequesterFinancialServices")
+  entrepreneurPlans         EntrepreneurPlan[]
+  loyaltyAccounts           LoyaltyAccount[]
+  reviews                   Review[]
+  openedSupportTickets      SupportTicket[]           @relation("OpenedSupportTickets")
+  assignedSupportTickets    SupportTicket[]           @relation("AssignedSupportTickets")
+  supportMessages           SupportMessage[]
+  aiConversations           AiConversation[]
+  aiUsageLogs               AiUsageLog[]
 
   @@index([accountType])
+  @@index([status, primaryRole])
   @@map("platform_accounts")
 }
 
 model Organization {
-  id          String             @id @default(uuid()) @db.Uuid
-  type        OrganizationType
-  legalName   String             @map("legal_name")
-  displayName String             @map("display_name")
-  countryCode String             @map("country_code") @db.Char(2)
-  status      OrganizationStatus @default(ACTIVE)
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String             @id @default(uuid()) @db.Uuid
+  type         OrganizationType
+  businessRole BusinessRole?      @map("business_role")
+  legalName    String             @map("legal_name")
+  displayName  String             @map("display_name")
+  countryCode  String             @map("country_code") @db.Char(2)
+  status       OrganizationStatus @default(ACTIVE)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  memberships       Membership[]
-  supplierProfile   SupplierProfile?
-  buyerRfqs         Rfq[]            @relation("BuyerRFQs")
-  supplierInvites   RfqInvitation[]  @relation("SupplierInvitations")
-  quotes            Quote[]          @relation("SupplierQuotes")
-  buyerPos          PurchaseOrder[]  @relation("BuyerPurchaseOrders")
-  supplierPos       PurchaseOrder[]  @relation("SupplierPurchaseOrders")
-  evidenceFiles     EvidenceFile[]   @relation("EvidenceFiles")
-  auditEvents       AuditEvent[]     @relation("OrganizationAuditEvents")
-  products          Product[]
-  rfqAttachments    RfqAttachment[]  @relation("RfqAttachmentOrg")
-  inspectionReports InspectionReport[] @relation("InspectionReportOrg")
-  messageThreads    MessageThread[]  @relation("MessageThreadOrg")
-  messages          Message[]        @relation("MessageSenderOrg")
-  buyerEscrows      EscrowHold[]     @relation("BuyerEscrowHolds")
-  supplierEscrows   EscrowHold[]     @relation("SupplierEscrowHolds")
-  shipments         Shipment[]       @relation("ShipmentOrg")
-  notifications     Notification[]
+  memberships              Membership[]
+  supplierProfile          SupplierProfile?
+  buyerRfqs                Rfq[]                     @relation("BuyerRFQs")
+  supplierInvites          RfqInvitation[]           @relation("SupplierInvitations")
+  quotes                   Quote[]                   @relation("SupplierQuotes")
+  buyerPos                 PurchaseOrder[]           @relation("BuyerPurchaseOrders")
+  supplierPos              PurchaseOrder[]           @relation("SupplierPurchaseOrders")
+  evidenceFiles            EvidenceFile[]            @relation("EvidenceFiles")
+  auditEvents              AuditEvent[]              @relation("OrganizationAuditEvents")
+  products                 Product[]
+  rfqAttachments           RfqAttachment[]           @relation("RfqAttachmentOrg")
+  inspectionReports        InspectionReport[]        @relation("InspectionReportOrg")
+  messageThreads           MessageThread[]           @relation("MessageThreadOrg")
+  messages                 Message[]                 @relation("MessageSenderOrg")
+  buyerEscrows             EscrowHold[]              @relation("BuyerEscrowHolds")
+  supplierEscrows          EscrowHold[]              @relation("SupplierEscrowHolds")
+  shipments                Shipment[]                @relation("ShipmentOrg")
+  notifications            Notification[]
+  factories                Factory[]
+  factoryDocuments         FactoryDocument[]
+  factoryVerifications     FactoryVerification[]
+  certificates             Certificate[]
+  wholesaleAccount         WholesaleAccount?
+  buyerManufacturing       ManufacturingProject[]    @relation("BuyerManufacturingProjects")
+  supplierManufacturing    ManufacturingProject[]    @relation("SupplierManufacturingProjects")
+  buyerBusinessOrders      BusinessOrder[]           @relation("BuyerOrgBusinessOrders")
+  sellerBusinessOrders     BusinessOrder[]           @relation("SellerOrgBusinessOrders")
+  paymentTransactions      PaymentTransaction[]
+  logisticsProvider        LogisticsProvider?
+  qualityInspections       QualityInspection[]
+  financialServiceRequests FinancialServiceRequest[]
+  loyaltyAccounts          LoyaltyAccount[]
+  reviewsWritten           Review[]                  @relation("ReviewerOrg")
+  supportTickets           SupportTicket[]
+  aiConversations          AiConversation[]
+  aiUsageLogs              AiUsageLog[]
 
   @@index([type, status])
   @@map("organizations")
@@ -324,6 +562,7 @@ model Membership {
   organizationId String           @map("organization_id") @db.Uuid
   accountId      String           @map("account_id") @db.Uuid
   role           MembershipRole
+  businessRole   BusinessRole?    @map("business_role")
   status         MembershipStatus @default(ACTIVE)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -342,6 +581,12 @@ model SupplierProfile {
   minOrderQuantity   Int?               @map("min_order_quantity")
   leadTimeDays       Int?               @map("lead_time_days")
   website            String?
+  licenseNumber      String?            @map("license_number")
+  floorAreaSqm       Int?               @map("floor_area_sqm")
+  productionLines    Int?               @map("production_lines")
+  rdStaffCount       Int?               @map("rd_staff_count")
+  annualCapacity     String?            @map("annual_capacity")
+  certifications     String[]           @default([])
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -408,11 +653,12 @@ model Rfq {
   industry          Industry              @relation(fields: [industryId], references: [id], onDelete: Restrict)
   schemaVersion     IndustrySchemaVersion @relation(fields: [schemaVersionId], references: [id], onDelete: Restrict)
   createdBy         PlatformAccount       @relation("CreatedRFQs", fields: [createdByAccountId], references: [id], onDelete: Restrict)
-  invitations       RfqInvitation[]
-  quotes            Quote[]
-  purchaseOrder     PurchaseOrder?
-  attachments       RfqAttachment[]
-  messageThreads    MessageThread[]
+  invitations           RfqInvitation[]
+  quotes                Quote[]
+  purchaseOrder         PurchaseOrder?
+  attachments           RfqAttachment[]
+  messageThreads        MessageThread[]
+  manufacturingProjects ManufacturingProject[]
 
   @@index([buyerOrgId, status, createdAt])
   @@index([industryId, status])
@@ -494,6 +740,11 @@ model PurchaseOrder {
   samples           Sample[]
   milestones        ProductionMilestone[]
   evidenceFiles     EvidenceFile[]
+  manufacturingProjects ManufacturingProject[]
+  businessOrder     BusinessOrder?
+  paymentTransactions PaymentTransaction[]
+  qualityInspections QualityInspection[]
+  shipments         Shipment[]
 
   @@index([buyerOrgId, status])
   @@index([supplierOrgId, status])
@@ -565,35 +816,46 @@ model EvidenceFile {
 }
 
 model Product {
-  id                 String        @id @default(uuid()) @db.Uuid
-  supplierOrgId      String        @map("supplier_org_id") @db.Uuid
-  industryId         String        @map("industry_id") @db.Uuid
-  createdByAccountId String        @map("created_by_account_id") @db.Uuid
-  sku                String?
-  title              String
-  description        String
-  category           String
-  source             ProductSource @default(CATALOG)
-  status             ProductStatus @default(DRAFT)
-  specifications     Json          @map("specifications") @db.JsonB
-  unit               String
-  currency           String        @db.Char(3)
-  minOrderQuantity   Int?          @map("min_order_quantity")
-  leadTimeDays       Int?          @map("lead_time_days")
-  productionCapacity Int?          @map("production_capacity")
-  certifications     String[]      @default([])
-  priceCents         BigInt?       @map("price_cents")
-  countryCode        String?       @map("country_code") @db.Char(2)
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String        @id @default(uuid()) @db.Uuid
+  supplierOrgId       String        @map("supplier_org_id") @db.Uuid
+  factoryId           String?       @map("factory_id") @db.Uuid
+  industryId          String        @map("industry_id") @db.Uuid
+  createdByAccountId  String        @map("created_by_account_id") @db.Uuid
+  sku                 String?
+  title               String
+  description         String
+  category            String
+  source              ProductSource @default(CATALOG)
+  status              ProductStatus @default(DRAFT)
+  specifications      Json          @map("specifications") @db.JsonB
+  unit                String
+  currency            String        @db.Char(3)
+  minOrderQuantity    Int?          @map("min_order_quantity")
+  leadTimeDays        Int?          @map("lead_time_days")
+  productionCapacity  Int?          @map("production_capacity")
+  stockQuantity       Int?          @map("stock_quantity")
+  certifications      String[]      @default([])
+  priceCents          BigInt?       @map("price_cents")
+  countryCode         String?       @map("country_code") @db.Char(2)
+  customizationNotes  String?       @map("customization_notes")
+  wholesaleEnabled    Boolean       @default(false) @map("wholesale_enabled")
+  retailEnabled       Boolean       @default(true) @map("retail_enabled")
+  privateLabelEnabled Boolean       @default(false) @map("private_label_enabled")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  supplierOrg Organization    @relation(fields: [supplierOrgId], references: [id], onDelete: Cascade)
-  industry    Industry        @relation(fields: [industryId], references: [id], onDelete: Restrict)
-  createdBy   PlatformAccount @relation("CreatedProducts", fields: [createdByAccountId], references: [id], onDelete: Restrict)
-  media       ProductMedia[]
+  supplierOrg         Organization         @relation(fields: [supplierOrgId], references: [id], onDelete: Cascade)
+  factory             Factory?             @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  industry            Industry             @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  createdBy           PlatformAccount      @relation("CreatedProducts", fields: [createdByAccountId], references: [id], onDelete: Restrict)
+  media               ProductMedia[]
+  wholesalePriceTiers WholesalePriceTier[]
+  certificates        Certificate[]
+  orderItems          BusinessOrderItem[]
 
   @@index([supplierOrgId, status])
   @@index([industryId, status])
+  @@index([factoryId])
   @@index([category])
   @@map("products")
 }
@@ -602,6 +864,8 @@ model ProductMedia {
   id        String   @id @default(uuid()) @db.Uuid
   productId String   @map("product_id") @db.Uuid
   objectKey String   @map("object_key")
+  kind      String   @default("IMAGE")
+  caption   String?
   checksum  String
   mimeType  String   @map("mime_type")
   sizeBytes Int      @map("size_bytes")
@@ -742,6 +1006,7 @@ model EscrowHold {
   currency            String          @db.Char(3)
   status              EscrowHoldStatus @default(AWAITING_PAYMENT)
   mode                String          @default("DEMO")
+  paymentRef          String?         @map("payment_ref")
   idempotencyKey      String          @unique @map("idempotency_key")
   createdByAccountId  String          @map("created_by_account_id") @db.Uuid
   fundedAt            DateTime?       @map("funded_at") @db.Timestamptz(6)
@@ -749,11 +1014,12 @@ model EscrowHold {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  buyerOrg   Organization    @relation("BuyerEscrowHolds", fields: [buyerOrgId], references: [id], onDelete: Restrict)
-  supplierOrg Organization   @relation("SupplierEscrowHolds", fields: [supplierOrgId], references: [id], onDelete: Restrict)
-  createdBy  PlatformAccount @relation("CreatedEscrowHolds", fields: [createdByAccountId], references: [id], onDelete: Restrict)
-  conditions EscrowCondition[]
-  ledger     EscrowLedgerEntry[]
+  buyerOrg            Organization         @relation("BuyerEscrowHolds", fields: [buyerOrgId], references: [id], onDelete: Restrict)
+  supplierOrg         Organization         @relation("SupplierEscrowHolds", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  createdBy           PlatformAccount      @relation("CreatedEscrowHolds", fields: [createdByAccountId], references: [id], onDelete: Restrict)
+  conditions          EscrowCondition[]
+  ledger              EscrowLedgerEntry[]
+  paymentTransactions PaymentTransaction[]
 
   @@index([buyerOrgId, status])
   @@index([supplierOrgId, status])
@@ -801,26 +1067,35 @@ model EscrowLedgerEntry {
 }
 
 model Shipment {
-  id                 String        @id @default(uuid()) @db.Uuid
-  purchaseOrderId    String        @map("purchase_order_id") @db.Uuid
-  organizationId     String        @map("organization_id") @db.Uuid
-  createdByAccountId String        @map("created_by_account_id") @db.Uuid
-  carrier            String?
-  trackingNumber     String?       @map("tracking_number")
-  status             ShipmentStatus @default(CREATED)
-  origin             String?
-  destination        String?
-  documentObjectKey  String?       @map("document_object_key")
-  shippedAt          DateTime?     @map("shipped_at") @db.Timestamptz(6)
-  deliveredAt        DateTime?     @map("delivered_at") @db.Timestamptz(6)
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String        @id @default(uuid()) @db.Uuid
+  purchaseOrderId     String?       @map("purchase_order_id") @db.Uuid
+  businessOrderId     String?       @map("business_order_id") @db.Uuid
+  logisticsProviderId String?       @map("logistics_provider_id") @db.Uuid
+  organizationId      String        @map("organization_id") @db.Uuid
+  createdByAccountId  String        @map("created_by_account_id") @db.Uuid
+  carrier             String?
+  trackingNumber      String?       @map("tracking_number")
+  status              ShipmentStatus @default(CREATED)
+  origin              String?
+  destination         String?
+  incoterm            String?
+  documentObjectKey   String?       @map("document_object_key")
+  estimatedDeliveryAt DateTime?     @map("estimated_delivery_at") @db.Timestamptz(6)
+  shippedAt           DateTime?     @map("shipped_at") @db.Timestamptz(6)
+  deliveredAt         DateTime?     @map("delivered_at") @db.Timestamptz(6)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization Organization    @relation("ShipmentOrg", fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    PlatformAccount @relation("CreatedShipments", fields: [createdByAccountId], references: [id], onDelete: Restrict)
-  events       ShipmentEvent[]
+  organization      Organization       @relation("ShipmentOrg", fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy         PlatformAccount    @relation("CreatedShipments", fields: [createdByAccountId], references: [id], onDelete: Restrict)
+  purchaseOrder     PurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  businessOrder     BusinessOrder?     @relation(fields: [businessOrderId], references: [id], onDelete: SetNull)
+  logisticsProvider LogisticsProvider? @relation(fields: [logisticsProviderId], references: [id], onDelete: SetNull)
+  events            ShipmentEvent[]
 
   @@index([purchaseOrderId])
+  @@index([businessOrderId])
+  @@index([logisticsProviderId])
   @@index([trackingNumber])
   @@index([status])
   @@map("shipments")
@@ -889,9 +1164,12 @@ model OutboxEvent {
   payload       Json      @db.JsonB
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+  availableAt   DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
   attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
 
   @@index([publishedAt, createdAt])
+  @@index([publishedAt, availableAt, createdAt])
   @@map("outbox_events")
 }
 
@@ -907,4 +1185,594 @@ model RefreshToken {
   @@index([accountId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+model Factory {
+  id                    String             @id @default(uuid()) @db.Uuid
+  organizationId        String             @map("organization_id") @db.Uuid
+  name                  String
+  nameEn                String?            @map("name_en")
+  slug                  String             @unique
+  description           String?
+  countryCode           String             @map("country_code") @db.Char(2)
+  city                  String?
+  address               String?
+  latitude              Decimal?           @db.Decimal(9, 6)
+  longitude             Decimal?           @db.Decimal(9, 6)
+  licenseNumber         String?            @map("license_number")
+  floorAreaSqm          Int?               @map("floor_area_sqm")
+  productionLines       Int?               @map("production_lines")
+  rdStaffCount          Int?               @map("rd_staff_count")
+  workerCount           Int?               @map("worker_count")
+  annualCapacity        String?            @map("annual_capacity")
+  oemAvailable          Boolean            @default(true) @map("oem_available")
+  odmAvailable          Boolean            @default(false) @map("odm_available")
+  privateLabelSupported Boolean            @default(false) @map("private_label_supported")
+  minOrderQuantity      Int?               @map("min_order_quantity")
+  leadTimeDays          Int?               @map("lead_time_days")
+  verificationStatus    VerificationStatus @default(DRAFT) @map("verification_status")
+  ratingAvg             Decimal            @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  reviewCount           Int                @default(0) @map("review_count")
+  capabilities          Json?              @db.JsonB
+  industries            String[]           @default([])
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  documents             FactoryDocument[]
+  verifications         FactoryVerification[]
+  products              Product[]
+  certificates          Certificate[]
+  manufacturingProjects ManufacturingProject[]
+  businessOrders        BusinessOrder[]
+  qualityInspections    QualityInspection[]
+
+  @@index([organizationId, verificationStatus])
+  @@index([countryCode, verificationStatus])
+  @@map("factories")
+}
+
+model FactoryDocument {
+  id                  String                     @id @default(uuid()) @db.Uuid
+  factoryId           String                     @map("factory_id") @db.Uuid
+  organizationId      String                     @map("organization_id") @db.Uuid
+  uploadedByAccountId String                     @map("uploaded_by_account_id") @db.Uuid
+  kind                FactoryDocumentKind
+  title               String
+  objectKey           String                     @map("object_key")
+  checksum            String
+  mimeType            String                     @map("mime_type")
+  sizeBytes           Int                        @map("size_bytes")
+  status              DocumentVerificationStatus @default(PENDING)
+  expiresAt           DateTime?                  @map("expires_at") @db.Timestamptz(6)
+  createdAt           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  factory      Factory         @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   PlatformAccount @relation("UploadedFactoryDocs", fields: [uploadedByAccountId], references: [id], onDelete: Restrict)
+
+  @@index([factoryId, status])
+  @@map("factory_documents")
+}
+
+model FactoryVerification {
+  id                 String             @id @default(uuid()) @db.Uuid
+  factoryId          String             @map("factory_id") @db.Uuid
+  organizationId     String             @map("organization_id") @db.Uuid
+  status             VerificationStatus @default(SUBMITTED)
+  checklist          Json?              @db.JsonB
+  score              Int?
+  reviewerAccountId  String?            @map("reviewer_account_id") @db.Uuid
+  inspectorAccountId String?            @map("inspector_account_id") @db.Uuid
+  decisionNotes      String?            @map("decision_notes")
+  submittedAt        DateTime           @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt         DateTime?          @map("reviewed_at") @db.Timestamptz(6)
+  expiresAt          DateTime?          @map("expires_at") @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  factory      Factory          @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  reviewer     PlatformAccount? @relation("ReviewedFactoryVerifications", fields: [reviewerAccountId], references: [id], onDelete: SetNull)
+  inspector    PlatformAccount? @relation("InspectedFactoryVerifications", fields: [inspectorAccountId], references: [id], onDelete: SetNull)
+
+  @@index([factoryId, status])
+  @@index([status, submittedAt])
+  @@map("factory_verifications")
+}
+
+model Certificate {
+  id                  String                     @id @default(uuid()) @db.Uuid
+  organizationId      String                     @map("organization_id") @db.Uuid
+  factoryId           String?                    @map("factory_id") @db.Uuid
+  productId           String?                    @map("product_id") @db.Uuid
+  name                String
+  standardCode        String                     @map("standard_code")
+  issuer              String
+  certificateNumber   String?                    @map("certificate_number")
+  objectKey           String?                    @map("object_key")
+  status              DocumentVerificationStatus @default(PENDING)
+  issuedAt            DateTime?                  @map("issued_at") @db.Timestamptz(6)
+  expiresAt           DateTime?                  @map("expires_at") @db.Timestamptz(6)
+  verifiedByAccountId String?                    @map("verified_by_account_id") @db.Uuid
+  createdAt           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  factory      Factory?         @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  product      Product?         @relation(fields: [productId], references: [id], onDelete: SetNull)
+  verifiedBy   PlatformAccount? @relation("VerifiedCertificates", fields: [verifiedByAccountId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([standardCode])
+  @@map("certificates")
+}
+
+model WholesaleAccount {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  organizationId      String                 @unique @map("organization_id") @db.Uuid
+  accountId           String                 @map("account_id") @db.Uuid
+  businessType        WholesaleBusinessType  @map("business_type")
+  taxId               String?                @map("tax_id")
+  commercialRegNumber String?                @map("commercial_reg_number")
+  creditLimitCents    BigInt?                @map("credit_limit_cents")
+  currency            String                 @default("SAR") @db.Char(3)
+  paymentTerms        String                 @default("PREPAID") @map("payment_terms")
+  tier                WholesaleTier          @default(STANDARD)
+  status              WholesaleAccountStatus @default(PENDING)
+  approvedByAccountId String?                @map("approved_by_account_id") @db.Uuid
+  approvedAt          DateTime?              @map("approved_at") @db.Timestamptz(6)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account      PlatformAccount  @relation("WholesaleAccountOwner", fields: [accountId], references: [id], onDelete: Restrict)
+  approvedBy   PlatformAccount? @relation("ApprovedWholesaleAccounts", fields: [approvedByAccountId], references: [id], onDelete: SetNull)
+
+  @@index([status, tier])
+  @@map("wholesale_accounts")
+}
+
+model WholesalePriceTier {
+  id             String   @id @default(uuid()) @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  minQuantity    Int      @map("min_quantity")
+  maxQuantity    Int?     @map("max_quantity")
+  unitPriceCents BigInt   @map("unit_price_cents")
+  currency       String   @db.Char(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, minQuantity])
+  @@map("wholesale_price_tiers")
+}
+
+model ManufacturingProject {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  buyerOrgId         String                     @map("buyer_org_id") @db.Uuid
+  factoryId          String?                    @map("factory_id") @db.Uuid
+  supplierOrgId      String?                    @map("supplier_org_id") @db.Uuid
+  rfqId              String?                    @map("rfq_id") @db.Uuid
+  purchaseOrderId    String?                    @map("purchase_order_id") @db.Uuid
+  projectType        ManufacturingProjectType   @map("project_type")
+  title              String
+  description        String?
+  productCategory    String?                    @map("product_category")
+  targetQuantity     Int                        @map("target_quantity")
+  unit               String
+  currency           String                     @default("SAR") @db.Char(3)
+  targetBudgetCents  BigInt?                    @map("target_budget_cents")
+  brandingSpecs      Json?                      @map("branding_specs") @db.JsonB
+  packagingSpecs     Json?                      @map("packaging_specs") @db.JsonB
+  formulationSpecs   Json?                      @map("formulation_specs") @db.JsonB
+  status             ManufacturingProjectStatus @default(DRAFT)
+  createdByAccountId String                     @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  buyerOrg           Organization        @relation("BuyerManufacturingProjects", fields: [buyerOrgId], references: [id], onDelete: Restrict)
+  supplierOrg        Organization?       @relation("SupplierManufacturingProjects", fields: [supplierOrgId], references: [id], onDelete: SetNull)
+  factory            Factory?            @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  rfq                Rfq?                @relation(fields: [rfqId], references: [id], onDelete: SetNull)
+  purchaseOrder      PurchaseOrder?      @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  createdBy          PlatformAccount     @relation("CreatedManufacturingProjects", fields: [createdByAccountId], references: [id], onDelete: Restrict)
+  qualityInspections QualityInspection[]
+
+  @@index([buyerOrgId, status])
+  @@index([factoryId, status])
+  @@map("manufacturing_projects")
+}
+
+model BusinessOrder {
+  id              String              @id @default(uuid()) @db.Uuid
+  orderNumber     String              @unique @map("order_number")
+  orderType       BusinessOrderType   @map("order_type")
+  status          BusinessOrderStatus @default(PENDING_PAYMENT)
+  buyerAccountId  String              @map("buyer_account_id") @db.Uuid
+  buyerOrgId      String?             @map("buyer_org_id") @db.Uuid
+  sellerOrgId     String              @map("seller_org_id") @db.Uuid
+  factoryId       String?             @map("factory_id") @db.Uuid
+  purchaseOrderId String?             @unique @map("purchase_order_id") @db.Uuid
+  subtotalCents   BigInt              @map("subtotal_cents")
+  shippingCents   BigInt              @default(0) @map("shipping_cents")
+  taxCents        BigInt              @default(0) @map("tax_cents")
+  discountCents   BigInt              @default(0) @map("discount_cents")
+  totalCents      BigInt              @map("total_cents")
+  currency        String              @default("SAR") @db.Char(3)
+  shippingAddress Json?               @map("shipping_address") @db.JsonB
+  notes           String?
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  buyerAccount        PlatformAccount      @relation("BuyerBusinessOrders", fields: [buyerAccountId], references: [id], onDelete: Restrict)
+  buyerOrg            Organization?        @relation("BuyerOrgBusinessOrders", fields: [buyerOrgId], references: [id], onDelete: SetNull)
+  sellerOrg           Organization         @relation("SellerOrgBusinessOrders", fields: [sellerOrgId], references: [id], onDelete: Restrict)
+  factory             Factory?             @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  purchaseOrder       PurchaseOrder?       @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  items               BusinessOrderItem[]
+  paymentTransactions PaymentTransaction[]
+  shipments           Shipment[]
+  qualityInspections  QualityInspection[]
+
+  @@index([buyerAccountId, status])
+  @@index([sellerOrgId, status])
+  @@index([orderType, status])
+  @@map("business_orders")
+}
+
+model BusinessOrderItem {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessOrderId String   @map("business_order_id") @db.Uuid
+  productId       String?  @map("product_id") @db.Uuid
+  title           String
+  sku             String?
+  quantity        Int
+  unitPriceCents  BigInt   @map("unit_price_cents")
+  totalPriceCents BigInt   @map("total_price_cents")
+  specifications  Json?    @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  businessOrder BusinessOrder @relation(fields: [businessOrderId], references: [id], onDelete: Cascade)
+  product       Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([businessOrderId])
+  @@map("business_order_items")
+}
+
+model PaymentTransaction {
+  id                String                   @id @default(uuid()) @db.Uuid
+  businessOrderId   String?                  @map("business_order_id") @db.Uuid
+  purchaseOrderId   String?                  @map("purchase_order_id") @db.Uuid
+  escrowHoldId      String?                  @map("escrow_hold_id") @db.Uuid
+  payerOrgId        String?                  @map("payer_org_id") @db.Uuid
+  payerAccountId    String                   @map("payer_account_id") @db.Uuid
+  provider          PaymentProvider
+  providerRef       String?                  @map("provider_ref")
+  checkoutSessionId String?                  @map("checkout_session_id")
+  amountCents       BigInt                   @map("amount_cents")
+  currency          String                   @default("SAR") @db.Char(3)
+  status            PaymentTransactionStatus @default(PENDING)
+  idempotencyKey    String                   @unique @map("idempotency_key")
+  metadata          Json?                    @db.JsonB
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  businessOrder BusinessOrder?  @relation(fields: [businessOrderId], references: [id], onDelete: SetNull)
+  purchaseOrder PurchaseOrder?  @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  escrowHold    EscrowHold?     @relation(fields: [escrowHoldId], references: [id], onDelete: SetNull)
+  payerOrg      Organization?   @relation(fields: [payerOrgId], references: [id], onDelete: SetNull)
+  payerAccount  PlatformAccount @relation("PayerTransactions", fields: [payerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([businessOrderId, status])
+  @@index([purchaseOrderId, status])
+  @@index([provider, providerRef])
+  @@map("payment_transactions")
+}
+
+model LogisticsProvider {
+  id                       String             @id @default(uuid()) @db.Uuid
+  organizationId           String?            @unique @map("organization_id") @db.Uuid
+  name                     String
+  nameEn                   String?            @map("name_en")
+  modes                    String[]           @default([])
+  regions                  String[]           @default([])
+  customsClearance         Boolean            @default(false) @map("customs_clearance")
+  trackingWebhookSupported Boolean            @default(false) @map("tracking_webhook_supported")
+  status                   OrganizationStatus @default(ACTIVE)
+  contactEmail             String?            @map("contact_email")
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  shipments    Shipment[]
+
+  @@index([status])
+  @@map("logistics_providers")
+}
+
+model QualityInspection {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  organizationId         String                  @map("organization_id") @db.Uuid
+  factoryId              String?                 @map("factory_id") @db.Uuid
+  purchaseOrderId        String?                 @map("purchase_order_id") @db.Uuid
+  manufacturingProjectId String?                 @map("manufacturing_project_id") @db.Uuid
+  businessOrderId        String?                 @map("business_order_id") @db.Uuid
+  inspectorAccountId     String?                 @map("inspector_account_id") @db.Uuid
+  kind                   InspectionKind
+  status                 QualityInspectionStatus @default(REQUESTED)
+  checklistResults       Json?                   @map("checklist_results") @db.JsonB
+  defectRate             Decimal?                @map("defect_rate") @db.Decimal(5, 2)
+  score                  Int?
+  reportObjectKey        String?                 @map("report_object_key")
+  notes                  String?
+  scheduledAt            DateTime?               @map("scheduled_at") @db.Timestamptz(6)
+  completedAt            DateTime?               @map("completed_at") @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  factory              Factory?              @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  purchaseOrder        PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  manufacturingProject ManufacturingProject? @relation(fields: [manufacturingProjectId], references: [id], onDelete: SetNull)
+  businessOrder        BusinessOrder?        @relation(fields: [businessOrderId], references: [id], onDelete: SetNull)
+  inspector            PlatformAccount?      @relation("AssignedQualityInspector", fields: [inspectorAccountId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([inspectorAccountId, status])
+  @@map("quality_inspections")
+}
+
+model FinancialService {
+  id             String   @id @default(uuid()) @db.Uuid
+  providerName   String   @map("provider_name")
+  providerNameEn String?  @map("provider_name_en")
+  serviceType    String   @map("service_type")
+  titleAr        String   @map("title_ar")
+  titleEn        String   @map("title_en")
+  descriptionAr  String   @map("description_ar")
+  descriptionEn  String   @map("description_en")
+  minAmountCents BigInt?  @map("min_amount_cents")
+  maxAmountCents BigInt?  @map("max_amount_cents")
+  currency       String   @default("SAR") @db.Char(3)
+  termsSummary   String?  @map("terms_summary")
+  active         Boolean  @default(true)
+  isSandbox      Boolean  @default(true) @map("is_sandbox")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  requests FinancialServiceRequest[]
+
+  @@index([serviceType, active])
+  @@map("financial_services")
+}
+
+model FinancialServiceRequest {
+  id                 String                        @id @default(uuid()) @db.Uuid
+  serviceId          String                        @map("service_id") @db.Uuid
+  organizationId     String                        @map("organization_id") @db.Uuid
+  requesterAccountId String                        @map("requester_account_id") @db.Uuid
+  requestedAmountCents BigInt                      @map("requested_amount_cents")
+  currency           String                        @default("SAR") @db.Char(3)
+  purpose            String
+  status             FinancialServiceRequestStatus @default(SUBMITTED)
+  reviewerNotes      String?                       @map("reviewer_notes")
+  createdAt          DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  service      FinancialService @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requester    PlatformAccount  @relation("RequesterFinancialServices", fields: [requesterAccountId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status])
+  @@map("financial_service_requests")
+}
+
+model EntrepreneurResource {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  category  String
+  titleAr   String   @map("title_ar")
+  titleEn   String   @map("title_en")
+  summaryAr String   @map("summary_ar")
+  summaryEn String   @map("summary_en")
+  bodyJson  Json     @map("body_json") @db.JsonB
+  published Boolean  @default(true)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([category, published])
+  @@map("entrepreneur_resources")
+}
+
+model EntrepreneurPlan {
+  id               String   @id @default(uuid()) @db.Uuid
+  accountId        String   @map("account_id") @db.Uuid
+  title            String
+  industryCode     String?  @map("industry_code")
+  targetLaunchDate DateTime? @map("target_launch_date") @db.Timestamptz(6)
+  estimatedBudgetCents BigInt? @map("estimated_budget_cents")
+  checklist        Json     @db.JsonB
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account PlatformAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("entrepreneur_plans")
+}
+
+model MarketObservatoryEntry {
+  id              String   @id @default(uuid()) @db.Uuid
+  industryCode    String   @map("industry_code")
+  region          String
+  periodLabel     String   @map("period_label")
+  avgLeadTimeDays Int?     @map("avg_lead_time_days")
+  avgMoq          Int?     @map("avg_moq")
+  priceIndex      Decimal? @map("price_index") @db.Decimal(8, 2)
+  demandChangePct Decimal? @map("demand_change_pct") @db.Decimal(6, 2)
+  summaryAr       String   @map("summary_ar")
+  summaryEn       String   @map("summary_en")
+  sourceNote      String?  @map("source_note")
+  publishedAt     DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
+
+  @@index([industryCode, publishedAt])
+  @@map("market_observatory_entries")
+}
+
+model LoyaltyAccount {
+  id             String      @id @default(uuid()) @db.Uuid
+  accountId      String      @unique @map("account_id") @db.Uuid
+  organizationId String?     @map("organization_id") @db.Uuid
+  pointsBalance  Int         @default(0) @map("points_balance")
+  lifetimePoints Int         @default(0) @map("lifetime_points")
+  tier           LoyaltyTier @default(BRONZE)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      PlatformAccount     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  organization Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  transactions RewardTransaction[]
+
+  @@map("loyalty_accounts")
+}
+
+model RewardTransaction {
+  id               String                @id @default(uuid()) @db.Uuid
+  loyaltyAccountId String                @map("loyalty_account_id") @db.Uuid
+  type             RewardTransactionType
+  points           Int
+  reason           String
+  referenceType    String?               @map("reference_type")
+  referenceId      String?               @map("reference_id")
+  idempotencyKey   String                @unique @map("idempotency_key")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  loyaltyAccount LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+
+  @@index([loyaltyAccountId, createdAt])
+  @@map("reward_transactions")
+}
+
+model Review {
+  id                String           @id @default(uuid()) @db.Uuid
+  targetType        ReviewTargetType @map("target_type")
+  targetId          String           @map("target_id") @db.Uuid
+  reviewerAccountId String           @map("reviewer_account_id") @db.Uuid
+  reviewerOrgId     String?          @map("reviewer_org_id") @db.Uuid
+  businessOrderId   String?          @map("business_order_id") @db.Uuid
+  purchaseOrderId   String?          @map("purchase_order_id") @db.Uuid
+  rating            Int
+  title             String?
+  comment           String?
+  verifiedPurchase  Boolean          @default(false) @map("verified_purchase")
+  published         Boolean          @default(true)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  reviewer    PlatformAccount @relation(fields: [reviewerAccountId], references: [id], onDelete: Cascade)
+  reviewerOrg Organization?   @relation("ReviewerOrg", fields: [reviewerOrgId], references: [id], onDelete: SetNull)
+
+  @@unique([reviewerAccountId, targetType, targetId])
+  @@index([targetType, targetId, published])
+  @@map("reviews")
+}
+
+model SupportTicket {
+  id                String              @id @default(uuid()) @db.Uuid
+  organizationId    String?             @map("organization_id") @db.Uuid
+  openedByAccountId String              @map("opened_by_account_id") @db.Uuid
+  assignedToId      String?             @map("assigned_to_id") @db.Uuid
+  category          String
+  priority          String              @default("NORMAL")
+  status            SupportTicketStatus @default(OPEN)
+  subject           String
+  resourceType      String?             @map("resource_type")
+  resourceId        String?             @map("resource_id")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  openedBy     PlatformAccount  @relation("OpenedSupportTickets", fields: [openedByAccountId], references: [id], onDelete: Restrict)
+  assignedTo   PlatformAccount? @relation("AssignedSupportTickets", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages     SupportMessage[]
+
+  @@index([status, priority])
+  @@index([openedByAccountId])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id              String   @id @default(uuid()) @db.Uuid
+  ticketId        String   @map("ticket_id") @db.Uuid
+  senderAccountId String   @map("sender_account_id") @db.Uuid
+  body            String
+  internalNote    Boolean  @default(false) @map("internal_note")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket SupportTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender PlatformAccount @relation(fields: [senderAccountId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+model AiConversation {
+  id             String   @id @default(uuid()) @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  locale         String   @default("ar")
+  title          String?
+  contextType    String?  @map("context_type")
+  contextId      String?  @map("context_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      PlatformAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  messages     AiMessage[]
+  usageLogs    AiUsageLog[]
+
+  @@index([accountId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  role           String
+  content        String
+  citationsJson  Json?    @map("citations_json") @db.JsonB
+  model          String?
+  promptTokens   Int      @default(0) @map("prompt_tokens")
+  outputTokens   Int      @default(0) @map("output_tokens")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiUsageLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  conversationId String?  @map("conversation_id") @db.Uuid
+  provider       String
+  model          String
+  action         String
+  promptTokens   Int      @default(0) @map("prompt_tokens")
+  outputTokens   Int      @default(0) @map("output_tokens")
+  totalTokens    Int      @default(0) @map("total_tokens")
+  latencyMs      Int?     @map("latency_ms")
+  success        Boolean  @default(true)
+  errorCode      String?  @map("error_code")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account      PlatformAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  conversation AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("ai_usage_logs")
 }
