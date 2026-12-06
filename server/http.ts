@@ -35,7 +35,7 @@ export function asyncRoute(handler: AsyncHandler): RequestHandler {
 export function routeParam(value: string | string[] | undefined): string {
   const param = Array.isArray(value) ? value[0] : value;
   if (!param) {
-    throw new ApiError(400, "معرّف المسار غير صالح", "INVALID_PARAM");
+    throw new ApiError(400, "Invalid route parameter", "INVALID_PARAM");
   }
   return param;
 }
@@ -68,8 +68,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) {
     res.status(400).json({
       code: "VALIDATION_ERROR",
-      error: "بيانات الإدخال غير صالحة",
-      message: "بيانات الإدخال غير صالحة",
+      error: "Invalid input data",
+      message: "Invalid input data",
       details: error.flatten().fieldErrors,
       ...(rid ? { requestId: rid } : {}),
     });
@@ -79,8 +79,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof SyntaxError) {
     res.status(400).json({
       code: "INVALID_JSON",
-      error: "تنسيق JSON غير صالح",
-      message: "تنسيق JSON غير صالح",
+      error: "Invalid JSON format",
+      message: "Invalid JSON format",
       ...(rid ? { requestId: rid } : {}),
     });
     return;
@@ -91,24 +91,24 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
       case "P2002":
         res.status(409).json({
           code: "CONFLICT",
-          error: "البيانات موجودة مسبقًا",
-          message: "البيانات موجودة مسبقًا",
+          error: "Data already exists",
+          message: "Data already exists",
           ...(rid ? { requestId: rid } : {}),
         });
         return;
       case "P2003":
         res.status(409).json({
           code: "CONFLICT",
-          error: "لا يمكن تنفيذ العملية بسبب ارتباطات موجودة",
-          message: "لا يمكن تنفيذ العملية بسبب ارتباطات موجودة",
+          error: "Cannot perform operation due to existing relations",
+          message: "Cannot perform operation due to existing relations",
           ...(rid ? { requestId: rid } : {}),
         });
         return;
       case "P2025":
         res.status(404).json({
           code: "NOT_FOUND",
-          error: "السجل غير موجود",
-          message: "السجل غير موجود",
+          error: "Record not found",
+          message: "Record not found",
           ...(rid ? { requestId: rid } : {}),
         });
         return;
@@ -121,8 +121,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
       case "P2022":
         res.status(503).json({
           code: "DATABASE_UNAVAILABLE",
-          error: "قاعدة البيانات غير متاحة حاليًا. تأكد من تشغيل قاعدة البيانات وتطبيق migrations.",
-          message: "قاعدة البيانات غير متاحة حاليًا. تأكد من تشغيل قاعدة البيانات وتطبيق migrations.",
+          error: "Database is currently unavailable. Ensure the database is running and migrations are applied.",
+          message: "Database is currently unavailable. Ensure the database is running and migrations are applied.",
           ...(rid ? { requestId: rid } : {}),
         });
         return;
@@ -134,8 +134,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   console.error("Unhandled API error", error);
   res.status(500).json({
     code: "INTERNAL_ERROR",
-    error: "حدث خطأ داخلي غير متوقع",
-    message: "حدث خطأ داخلي غير متوقع",
+    error: "Internal server error",
+    message: "Internal server error",
     ...(rid ? { requestId: rid } : {}),
   });
 };

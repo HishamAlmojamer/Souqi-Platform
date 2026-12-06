@@ -140,7 +140,7 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
     : "";
 
   if (!token) {
-    throw new ApiError(401, "مطلوب تسجيل الدخول", "UNAUTHORIZED");
+    throw new ApiError(401, "Login required", "UNAUTHORIZED");
   }
 
   try {
@@ -177,13 +177,13 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
     if (err instanceof ApiError) {
       throw err;
     }
-    throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "UNAUTHORIZED");
+    throw new ApiError(401, "Invalid or expired session", "UNAUTHORIZED");
   }
 });
 
 export function requireAccount(req: { account?: AuthAccount }): AuthAccount {
   if (!req.account) {
-    throw new ApiError(401, "مطلوب تسجيل الدخول", "UNAUTHORIZED");
+    throw new ApiError(401, "Login required", "UNAUTHORIZED");
   }
   return req.account;
 }
@@ -191,7 +191,7 @@ export function requireAccount(req: { account?: AuthAccount }): AuthAccount {
 export function requirePlatformAdmin(req: { account?: AuthAccount }): AuthAccount {
   const account = requireAccount(req);
   if (!account.isPlatformAdmin) {
-    throw new ApiError(403, "ليست لديك صلاحية إدارية", "FORBIDDEN");
+    throw new ApiError(403, "Administrator access required", "FORBIDDEN");
   }
   return account;
 }
@@ -216,7 +216,7 @@ export async function requireOrgAccess(
   });
 
   if (!organization || organization.status !== "ACTIVE") {
-    throw new ApiError(404, "المنظمة غير موجودة أو غير نشطة", "NOT_FOUND");
+    throw new ApiError(404, "Organization not found or inactive", "NOT_FOUND");
   }
 
   if (account.isPlatformAdmin) {
@@ -237,10 +237,10 @@ export async function requireOrgAccess(
   });
 
   if (!membership || membership.status !== "ACTIVE") {
-    throw new ApiError(403, "ليست لديك صلاحية على هذه المنظمة", "FORBIDDEN");
+    throw new ApiError(403, "You do not have access to this organization", "FORBIDDEN");
   }
   if (allowedRoles && !allowedRoles.includes(membership.role)) {
-    throw new ApiError(403, "الدور الحالي لا يملك هذه الصلاحية", "FORBIDDEN");
+    throw new ApiError(403, "Your current role does not have this permission", "FORBIDDEN");
   }
 
   return {

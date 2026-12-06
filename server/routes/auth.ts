@@ -54,7 +54,7 @@ authRouter.post(
       select: { id: true },
     });
     if (existing) {
-      throw new ApiError(409, "البريد الإلكتروني مستخدم بالفعل", "EMAIL_ALREADY_EXISTS");
+      throw new ApiError(409, "Email address already in use", "EMAIL_ALREADY_EXISTS");
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
@@ -116,10 +116,10 @@ authRouter.post(
       where: { email: input.email.trim().toLowerCase() },
     });
     if (!account || !(await bcrypt.compare(input.password, account.passwordHash))) {
-      throw new ApiError(401, "بيانات الدخول غير صحيحة", "INVALID_CREDENTIALS");
+      throw new ApiError(401, "Invalid credentials", "INVALID_CREDENTIALS");
     }
     if (account.status === "SUSPENDED") {
-      throw new ApiError(403, "تم تعليق هذا الحساب", "ACCOUNT_SUSPENDED");
+      throw new ApiError(403, "Account suspended", "ACCOUNT_SUSPENDED");
     }
 
     const session = await issueSession(account);

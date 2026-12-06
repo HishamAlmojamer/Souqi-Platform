@@ -56,10 +56,10 @@ export function createApp() {
           return;
         }
         if (config.allowedOrigins.length === 0) {
-          if (config.isProduction) {
-            callback(new ApiError(403, "النطاق غير مسموح. أضف النطاق إلى ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
+        if (config.isProduction) {
+            callback(new ApiError(403, "Origin not allowed. Add the origin to ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
             return;
-          }
+        }
           callback(null, true);
           return;
         }
@@ -67,7 +67,7 @@ export function createApp() {
           callback(null, true);
           return;
         }
-        callback(new ApiError(403, "النطاق غير مسموح. أضف النطاق إلى ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
+        callback(new ApiError(403, "Origin not allowed. Add the origin to ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
       },
     }),
   );
@@ -167,8 +167,8 @@ export function createApp() {
   app.use((_req, res) => {
     res.status(404).json({
       code: "NOT_FOUND",
-      error: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ·ط·آ¢ط¢آ¯ ط·آ·ط¢آ·ط·آ·أ¢â‚¬ط›ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ± ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¯",
-      message: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ·ط·آ¢ط¢آ¯ ط·آ·ط¢آ·ط·آ·أ¢â‚¬ط›ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ± ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¯",
+      error: "API endpoint not found",
+      message: "API endpoint not found",
     });
   });
   app.use(errorHandler);
@@ -182,9 +182,9 @@ if (require.main === module) {
   (async () => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      console.log("✓ Database connection verified");
+      console.log("Database connection verified");
     } catch {
-      console.error("✗ Database connection failed. Run: docker compose up -d database && npx prisma migrate deploy");
+      console.warn("Database connection unavailable. Set DATABASE_URL environment variable.");
     }
   })();
   const server = app.listen(config.port, () => {

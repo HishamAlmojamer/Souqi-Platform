@@ -1,5 +1,7 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 
+type PrismaClientConstructorOptions = ConstructorParameters<typeof PrismaClient>[0];
+
 function serverlessDatabaseUrl(): string | undefined {
   const raw = process.env.DATABASE_URL?.trim();
   if (!raw) return undefined;
@@ -22,7 +24,7 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 const databaseUrl = serverlessDatabaseUrl();
 
 export const prisma = globalForPrisma.prisma ?? new PrismaClient(
-  databaseUrl ? { datasourceUrl: databaseUrl } : undefined,
+  databaseUrl ? ({ datasourceUrl: databaseUrl } as PrismaClientConstructorOptions) : undefined,
 );
 
 if (process.env.NODE_ENV !== "production") {

@@ -1,12 +1,9 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-function requiredEnv(name: string): string {
+function requiredEnv(name: string): string | undefined {
   const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-  return value;
+  return value ? value : undefined;
 }
 
 function optionalEnv(name: string): string | undefined {
@@ -46,6 +43,7 @@ function collectAllowedOrigins(): string[] {
     process.env.VERCEL_BRANCH_URL,
     process.env.VERCEL_URL,
     "souqi-platform-8imq.vercel.app",
+    "souqi-platform-hcqr.vercel.app",
   ];
   return [
     ...new Set(
@@ -63,12 +61,12 @@ const allowedOrigins = collectAllowedOrigins();
 export const config = {
   nodeEnv,
   isProduction,
-  get databaseUrl() {
+  get databaseUrl(): string | undefined {
     return requiredEnv("DATABASE_URL");
   },
-  get jwtSecret() {
+  get jwtSecret(): string | undefined {
     const secret = requiredEnv("JWT_SECRET");
-    if (secret.length < 32) {
+    if (secret && secret.length < 32) {
       throw new Error("JWT_SECRET must be at least 32 characters");
     }
     return secret;
