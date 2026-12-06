@@ -45,6 +45,7 @@ function collectAllowedOrigins(): string[] {
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
     process.env.VERCEL_BRANCH_URL,
     process.env.VERCEL_URL,
+    "souqi-platform-8imq.vercel.app",
   ];
   return [
     ...new Set(

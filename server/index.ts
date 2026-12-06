@@ -57,7 +57,7 @@ export function createApp() {
         }
         if (config.allowedOrigins.length === 0) {
           if (config.isProduction) {
-            callback(new ApiError(403, "Origin not allowed", "CORS_ORIGIN_DENIED"));
+            callback(new ApiError(403, "النطاق غير مسموح. أضف النطاق إلى ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
             return;
           }
           callback(null, true);
@@ -67,7 +67,7 @@ export function createApp() {
           callback(null, true);
           return;
         }
-        callback(new ApiError(403, "Origin not allowed", "CORS_ORIGIN_DENIED"));
+        callback(new ApiError(403, "النطاق غير مسموح. أضف النطاق إلى ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
       },
     }),
   );
