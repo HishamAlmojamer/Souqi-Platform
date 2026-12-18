@@ -28,6 +28,7 @@ with the commands below.
 | API function | `api/index.ts` → `server-dist/server/index.js` | Express app inside Vercel; includeFiles covers `server-dist/**` |
 | Local API | `npm run api:dev` | Port `4100` by default (`API_PORT`) |
 | Local Expo web/mobile | `npm run web` / `npm start` | `EXPO_PUBLIC_API_URL` must point to the API origin |
+| Local full stack | `npm run dev` | Starts the API and Expo web together; avoids the `localhost:4100` connection error when the API is not running |
 | Native builds | `eas.json` profiles: `development`, `preview`, `production` | Run with `npx eas-cli@latest build --profile <name> --platform <ios|android>`; no native folders are committed (CNG) |
 | Scheduled job | `vercel.json` cron → `POST/GET /api/cron/outbox` | Daily 06:00; protected by `CRON_SECRET` in production |
 
@@ -73,8 +74,9 @@ npm run db:generate
 npm run db:migrate
 npm run seed:admin       # ADMIN_EMAIL + ADMIN_PASSWORD (>= 12 chars)
 npm run seed:demo
-npm run api:dev          # http://localhost:4100/api/health
-npm run web              # Expo web
+npm run dev              # API + Expo web together (recommended locally)
+npm run api:dev          # API only — http://localhost:4100/api/health
+npm run web              # Expo web only (requires the API to be running)
 npm run typecheck
 npm run lint
 npm test

@@ -145,7 +145,7 @@ function normalizeFetchError(error: unknown): Error {
   }
   return new Error(
     base
-      ? `تعذّر الاتصال بخادم API على ${base}. تأكد من تشغيل الخادم (npm run api:dev) ثم أعد المحاولة.`
+      ? `تعذّر الاتصال بخادم API على ${base}. شغّل npm run dev لتشغيل الخادم والواجهة معًا، أو npm run api:dev ثم أعد المحاولة.`
       : 'تعذّر الاتصال بخادم API. تأكد من تشغيل الخادم وإعداد EXPO_PUBLIC_API_URL ثم أعد المحاولة.',
   );
 }
