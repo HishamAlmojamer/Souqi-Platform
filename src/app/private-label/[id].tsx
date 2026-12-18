@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
@@ -8,7 +8,6 @@ import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { lifecycleStyles as s } from '@/components/b2b/lifecycleStyles';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { formatDate, formatMoney, formatNumber, useApiMutation, useApiQuery } from '@/data/api';
 import {
   inspectionKindLabels,
@@ -24,6 +23,8 @@ import {
   type QualityInspectionStatus,
 } from '@/data/manufacturing';
 import { useAuth } from '@/state/AuthContext';
+
+import { useTheme } from '@/state/ThemeContext';
 
 type ProjectPayload = { project: ApiManufacturingProject };
 type InspectionPayload = { inspection: ApiQualityInspection };
@@ -60,6 +61,8 @@ const inspectionTone: Record<QualityInspectionStatus, PillTone> = {
 };
 
 export default function PrivateLabelProjectScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { hasPermission, account, activeOrganization } = useAuth();
@@ -90,9 +93,9 @@ export default function PrivateLabelProjectScreen() {
         path: `/api/manufacturing/projects/${project.id}/status`,
         body: { status },
       });
-      setNotice(`طھظ… طھط­ط¯ظٹط« ط­ط§ظ„ط© ط§ظ„ظ…ط´ط±ظˆط¹ ط¥ظ„ظ‰ ${projectStatusLabels[status]}.`);
+      setNotice(`تم تحديث حالة المشروع إلى ${projectStatusLabels[status]}.`);
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : 'طھط¹ط°ط± طھط­ط¯ظٹط« ط­ط§ظ„ط© ط§ظ„ظ…ط´ط±ظˆط¹.');
+      setFormError(cause instanceof Error ? cause.message : 'تعذر تحديث حالة المشروع.');
     }
   };
 
@@ -104,7 +107,7 @@ export default function PrivateLabelProjectScreen() {
     if (scheduled.trim()) {
       const date = new Date(scheduled.trim());
       if (Number.isNaN(date.getTime())) {
-        setFormError('طµظٹط؛ط© ط§ظ„طھط§ط±ظٹط® ط؛ظٹط± طµط­ظٹط­ط©. ط§ط³طھط®ط¯ظ… YYYY-MM-DD.');
+        setFormError('صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD.');
         return;
       }
       scheduledAt = date.toISOString();
@@ -114,12 +117,12 @@ export default function PrivateLabelProjectScreen() {
         path: `/api/manufacturing/projects/${project.id}/inspections`,
         body: { kind, scheduledAt, notes: notes.trim() || null },
       });
-      setNotice('طھظ… ط¥ط±ط³ط§ظ„ ط·ظ„ط¨ ط§ظ„ظپط­طµ.');
+      setNotice('تم إرسال طلب الفحص.');
       setNotes('');
       setScheduled('');
       await projectQuery.refetch();
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : 'طھط¹ط°ط± ط·ظ„ط¨ ط§ظ„ظپط­طµ.');
+      setFormError(cause instanceof Error ? cause.message : 'تعذر طلب الفحص.');
     }
   };
 
@@ -128,7 +131,7 @@ export default function PrivateLabelProjectScreen() {
     setNotice('');
     const parsedScore = score.trim() ? Number(score) : null;
     if (parsedScore !== null && (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 100)) {
-      setFormError('ط§ظ„ظ†طھظٹط¬ط© ظٹط¬ط¨ ط£ظ† طھظƒظˆظ† ط¨ظٹظ† ظ  ظˆظ،ظ ظ .');
+      setFormError('النتيجة يجب أن تكون بين ٠ و١٠٠.');
       return;
     }
     try {
@@ -137,10 +140,10 @@ export default function PrivateLabelProjectScreen() {
         method: 'PATCH',
         body: { status, ...(parsedScore === null ? {} : { score: Math.round(parsedScore) }) },
       });
-      setNotice(`طھظ… طھط³ط¬ظٹظ„ ظ†طھظٹط¬ط© ط§ظ„ظپط­طµ: ${inspectionStatusLabels[status]}.`);
+      setNotice(`تم تسجيل نتيجة الفحص: ${inspectionStatusLabels[status]}.`);
       await projectQuery.refetch();
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : 'طھط¹ط°ط± طھط­ط¯ظٹط« ط§ظ„ظپط­طµ.');
+      setFormError(cause instanceof Error ? cause.message : 'تعذر تحديث الفحص.');
     }
   };
 
@@ -155,13 +158,13 @@ export default function PrivateLabelProjectScreen() {
           <View style={s.headingRow}>
             <View style={s.headingCopy}>
               <Text style={s.kicker}>Manufacturing workspace</Text>
-              <Text style={s.pageTitle}>{project?.title ?? 'ظ…ط´ط±ظˆط¹ ط§ظ„طھطµظ†ظٹط¹'}</Text>
+              <Text style={s.pageTitle}>{project?.title ?? 'مشروع التصنيع'}</Text>
               <Text style={s.pageSubtitle}>
-                {project ? `${projectTypeLabels[project.projectType]} آ· ${activeOrganization?.displayName ?? project.buyerOrg?.displayName ?? ''}` : 'ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط§ظ„ظ…ط´ط±ظˆط¹...'}
+                {project ? `${projectTypeLabels[project.projectType]} · ${activeOrganization?.displayName ?? project.buyerOrg?.displayName ?? ''}` : 'جارٍ تحميل المشروع...'}
               </Text>
             </View>
             <MotionPressable accessibilityRole="button" onPress={() => router.navigate('/private-label' as any)} style={s.returnButton}>
-              <Text style={s.returnButtonText}>ط§ظ„ط¹ظˆط¯ط© ط¥ظ„ظ‰ ط§ظ„ط§ط³طھظˆط¯ظٹظˆ</Text>
+              <Text style={s.returnButtonText}>العودة إلى الاستوديو</Text>
             </MotionPressable>
           </View>
 
@@ -169,8 +172,8 @@ export default function PrivateLabelProjectScreen() {
             loading={projectQuery.isLoading}
             error={projectQuery.error}
             empty={!projectQuery.isLoading && !project}
-            emptyTitle="ط§ظ„ظ…ط´ط±ظˆط¹ ط؛ظٹط± ظ…ظˆط¬ظˆط¯"
-            emptyBody="طھط­ظ‚ظ‚ ظ…ظ† ط§ظ„ط±ط§ط¨ط· ط£ظˆ ط¹ط¯ ط¥ظ„ظ‰ ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ط´ط§ط±ظٹط¹."
+            emptyTitle="المشروع غير موجود"
+            emptyBody="تحقق من الرابط أو عد إلى قائمة المشاريع."
             onRetry={() => { void projectQuery.refetch(); }}
           />
 
@@ -184,23 +187,23 @@ export default function PrivateLabelProjectScreen() {
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
                     <Text style={s.cardTitle}>{project.title}</Text>
                     <Text style={s.meta}>
-                      {formatNumber(project.targetQuantity)} {project.unit} آ· {project.currency}
+                      {formatNumber(project.targetQuantity)} {project.unit} · {project.currency}
                     </Text>
                   </View>
                   <StatusPill label={projectStatusLabels[project.status]} tone={statusTone[project.status]} small />
                 </View>
-                <View style={s.detailRow}><Text style={s.detailLabel}>ط§ظ„ظ…ظٹط²ط§ظ†ظٹط© ط§ظ„ظ…ط³طھظ‡ط¯ظپط©</Text><Text style={s.detailValue}>{project.targetBudgetCents ? formatMoney(project.targetBudgetCents, project.currency) : 'ط؛ظٹط± ظ…ط­ط¯ط¯ط©'}</Text></View>
-                <View style={s.detailRow}><Text style={s.detailLabel}>ظپط¦ط© ط§ظ„ظ…ظ†طھط¬</Text><Text style={s.detailValue}>{project.productCategory ?? 'â€”'}</Text></View>
-                <View style={s.detailRow}><Text style={s.detailLabel}>ط§ظ„ظ…طµظ†ط¹</Text><Text style={s.detailValue}>{project.factory?.name ?? 'ط؛ظٹط± ظ…ط¹ظٹظ‘ظ†'}</Text></View>
-                <View style={s.detailRow}><Text style={s.detailLabel}>ط§ظ„ظ…ظˆط±ظ‘ط¯</Text><Text style={s.detailValue}>{project.supplierOrg?.displayName ?? 'ط؛ظٹط± ظ…ط¹ظٹظ‘ظ†'}</Text></View>
-                <View style={s.detailRow}><Text style={s.detailLabel}>ط¢ط®ط± طھط­ط¯ظٹط«</Text><Text style={s.detailValue}>{formatDate(project.updatedAt)}</Text></View>
-                <Text style={s.body}>{project.description ?? 'ظ„ط§ ظٹظˆط¬ط¯ ظˆطµظپ ظ„ظ„ظ…ط´ط±ظˆط¹.'}</Text>
-                {project.brandingSpecs ? <Text style={s.meta}>ظ…طھط·ظ„ط¨ط§طھ ط§ظ„ط¹ظ„ط§ظ…ط©: {JSON.stringify(project.brandingSpecs)}</Text> : null}
-                {project.packagingSpecs ? <Text style={s.meta}>ظ…طھط·ظ„ط¨ط§طھ ط§ظ„طھط؛ظ„ظٹظپ: {JSON.stringify(project.packagingSpecs)}</Text> : null}
+                <View style={s.detailRow}><Text style={s.detailLabel}>الميزانية المستهدفة</Text><Text style={s.detailValue}>{project.targetBudgetCents ? formatMoney(project.targetBudgetCents, project.currency) : 'غير محددة'}</Text></View>
+                <View style={s.detailRow}><Text style={s.detailLabel}>فئة المنتج</Text><Text style={s.detailValue}>{project.productCategory ?? '—'}</Text></View>
+                <View style={s.detailRow}><Text style={s.detailLabel}>المصنع</Text><Text style={s.detailValue}>{project.factory?.name ?? 'غير معيّن'}</Text></View>
+                <View style={s.detailRow}><Text style={s.detailLabel}>المورّد</Text><Text style={s.detailValue}>{project.supplierOrg?.displayName ?? 'غير معيّن'}</Text></View>
+                <View style={s.detailRow}><Text style={s.detailLabel}>آخر تحديث</Text><Text style={s.detailValue}>{formatDate(project.updatedAt)}</Text></View>
+                <Text style={s.body}>{project.description ?? 'لا يوجد وصف للمشروع.'}</Text>
+                {project.brandingSpecs ? <Text style={s.meta}>متطلبات العلامة: {JSON.stringify(project.brandingSpecs)}</Text> : null}
+                {project.packagingSpecs ? <Text style={s.meta}>متطلبات التغليف: {JSON.stringify(project.packagingSpecs)}</Text> : null}
               </View>
 
               <View style={s.card}>
-                <Text style={s.panelTitle}>ظ…ط³ط§ط± ط§ظ„ظ…ط´ط±ظˆط¹</Text>
+                <Text style={s.panelTitle}>مسار المشروع</Text>
                 <View style={styles.stepRow}>
                   {MANUFACTURING_STEPS.map((step, index) => {
                     const reached = stepIndex >= index;
@@ -222,7 +225,7 @@ export default function PrivateLabelProjectScreen() {
                         style={[s.button, status === 'CANCELLED' && { backgroundColor: '#FBECE2' }]}
                       >
                         <Text style={[s.buttonText, status === 'CANCELLED' && { color: '#8A4A29' }]}>
-                          {status === 'CANCELLED' ? 'ط¥ظ„ط؛ط§ط، ط§ظ„ظ…ط´ط±ظˆط¹' : `ظ†ظ‚ظ„ ط¥ظ„ظ‰ ${projectStatusLabels[status]}`}
+                          {status === 'CANCELLED' ? 'إلغاء المشروع' : `نقل إلى ${projectStatusLabels[status]}`}
                         </Text>
                       </MotionPressable>
                     ))}
@@ -233,10 +236,10 @@ export default function PrivateLabelProjectScreen() {
               <View style={s.card}>
                 <View style={s.cardHeader}>
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                    <Text style={s.panelTitle}>ظپط­ظˆطµط§طھ ط§ظ„ط¬ظˆط¯ط©</Text>
-                    <Text style={s.meta}>ط·ظ„ط¨ط§طھ ط§ظ„ظپط­طµ ظˆظ†طھط§ط¦ط¬ظ‡ط§ ط§ظ„ظ…ط±طھط¨ط·ط© ط¨ط§ظ„ظ…ط´ط±ظˆط¹.</Text>
+                    <Text style={s.panelTitle}>فحوصات الجودة</Text>
+                    <Text style={s.meta}>طلبات الفحص ونتائجها المرتبطة بالمشروع.</Text>
                   </View>
-                  <StatusPill label={`${project.qualityInspections?.length ?? 0} ظپط­طµ`} tone="blue" small />
+                  <StatusPill label={`${project.qualityInspections?.length ?? 0} فحص`} tone="blue" small />
                 </View>
 
                 <View style={s.list}>
@@ -246,37 +249,37 @@ export default function PrivateLabelProjectScreen() {
                         <View style={{ flex: 1, alignItems: 'flex-end' }}>
                           <Text style={s.cardTitle}>{inspectionKindLabels[inspection.kind]}</Text>
                           <Text style={s.meta}>
-                            {inspection.scheduledAt ? formatDate(inspection.scheduledAt) : 'ط¨ط¯ظˆظ† ظ…ظˆط¹ط¯'} آ· {inspection.inspector?.fullName ?? 'ط¨ط¯ظˆظ† ظ…ظپطھط´'}
+                            {inspection.scheduledAt ? formatDate(inspection.scheduledAt) : 'بدون موعد'} · {inspection.inspector?.fullName ?? 'بدون مفتش'}
                           </Text>
                         </View>
                         <StatusPill label={inspectionStatusLabels[inspection.status]} tone={inspectionTone[inspection.status]} small />
                       </View>
                       {inspection.notes ? <Text style={s.body}>{inspection.notes}</Text> : null}
-                      {inspection.score !== null ? <Text style={s.meta}>ط§ظ„ظ†طھظٹط¬ط©: {inspection.score}/100</Text> : null}
+                      {inspection.score !== null ? <Text style={s.meta}>النتيجة: {inspection.score}/100</Text> : null}
                       {canDecide && inspection.status !== 'PASSED' && inspection.status !== 'FAILED' ? (
                         <View style={s.buttonRow}>
                           <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void decide(inspection, inspection.status === 'REQUESTED' ? 'ASSIGNED' : 'IN_PROGRESS'); }}>
-                            <Text style={s.buttonText}>{inspection.status === 'REQUESTED' ? 'طھط¹ظٹظٹظ†' : 'ط¨ط¯ط، ط§ظ„ظپط­طµ'}</Text>
+                            <Text style={s.buttonText}>{inspection.status === 'REQUESTED' ? 'تعيين' : 'بدء الفحص'}</Text>
                           </MotionPressable>
                           <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void decide(inspection, 'PASSED'); }}>
-                            <Text style={s.buttonText}>ظ†ط§ط¬ط­</Text>
+                            <Text style={s.buttonText}>ناجح</Text>
                           </MotionPressable>
                           <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void decide(inspection, 'FAILED'); }}>
-                            <Text style={[s.buttonText, { color: '#8A4A29' }]}>ظپط§ط´ظ„</Text>
+                            <Text style={[s.buttonText, { color: '#8A4A29' }]}>فاشل</Text>
                           </MotionPressable>
                           <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void decide(inspection, 'CONDITIONAL_PASS'); }}>
-                            <Text style={s.buttonText}>ظ†ط¬ط§ط­ ظ…ط´ط±ظˆط·</Text>
+                            <Text style={s.buttonText}>نجاح مشروط</Text>
                           </MotionPressable>
                         </View>
                       ) : null}
                     </View>
                   ))}
-                  {!project.qualityInspections?.length ? <Text style={s.empty}>ظ„ط§ طھظˆط¬ط¯ ظپط­ظˆطµط§طھ ظ…ط±طھط¨ط·ط© ط¨ظ‡ط°ط§ ط§ظ„ظ…ط´ط±ظˆط¹.</Text> : null}
+                  {!project.qualityInspections?.length ? <Text style={s.empty}>لا توجد فحوصات مرتبطة بهذا المشروع.</Text> : null}
                 </View>
 
                 {canInspect ? (
                   <View style={styles.inspectionForm}>
-                    <Text style={s.label}>ط·ظ„ط¨ ظپط­طµ ط¬ط¯ظٹط¯</Text>
+                    <Text style={s.label}>طلب فحص جديد</Text>
                     <View style={styles.chipRow}>
                       {QUALITY_INSPECTION_KINDS.map((option) => (
                         <MotionPressable
@@ -290,7 +293,7 @@ export default function PrivateLabelProjectScreen() {
                         </MotionPressable>
                       ))}
                     </View>
-                    <Text style={s.label}>ظ…ظˆط¹ط¯ ط§ظ„ظپط­طµ (YYYY-MM-DD)</Text>
+                    <Text style={s.label}>موعد الفحص (YYYY-MM-DD)</Text>
                     <TextInput
                       value={scheduled}
                       onChangeText={setScheduled}
@@ -298,16 +301,16 @@ export default function PrivateLabelProjectScreen() {
                       placeholderTextColor={colors.muted}
                       style={s.input}
                     />
-                    <Text style={s.label}>ظ…ظ„ط§ط­ط¸ط§طھ</Text>
+                    <Text style={s.label}>ملاحظات</Text>
                     <TextInput
                       value={notes}
                       onChangeText={setNotes}
-                      placeholder="طھط؛ط·ظٹط© ط§ظ„ظپط­طµ ظˆظ†ظ‚ط§ط· ط§ظ„طھط±ظƒظٹط²"
+                      placeholder="تغطية الفحص ونقاط التركيز"
                       placeholderTextColor={colors.muted}
                       multiline
                       style={s.inputMultiline}
                     />
-                    <Text style={s.label}>ط§ظ„ظ†طھظٹط¬ط© (ط¹ظ†ط¯ ط§ظ„ط¥ط؛ظ„ط§ظ‚)</Text>
+                    <Text style={s.label}>النتيجة (عند الإغلاق)</Text>
                     <TextInput
                       value={score}
                       onChangeText={setScore}
@@ -317,30 +320,30 @@ export default function PrivateLabelProjectScreen() {
                       style={s.input}
                     />
                     <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void submitInspection(); }}>
-                      <Text style={s.buttonText}>ط¥ط±ط³ط§ظ„ ط·ظ„ط¨ ط§ظ„ظپط­طµ</Text>
+                      <Text style={s.buttonText}>إرسال طلب الفحص</Text>
                     </MotionPressable>
                   </View>
                 ) : null}
               </View>
 
               <View style={s.card}>
-                <Text style={s.panelTitle}>ط±ظˆط§ط¨ط· ظ…ط±طھط¨ط·ط©</Text>
+                <Text style={s.panelTitle}>روابط مرتبطة</Text>
                 {project.rfq ? (
                   <Link href={{ pathname: '/rfq/[id]' as any, params: { id: project.rfq.id } } as any} asChild>
                     <MotionPressable accessibilityRole="link" style={s.button}>
-                      <Text style={s.buttonText}>ط·ظ„ط¨ ط¹ط±ط¶ ط§ظ„ط³ط¹ط±: {project.rfq.title}</Text>
+                      <Text style={s.buttonText}>طلب عرض السعر: {project.rfq.title}</Text>
                     </MotionPressable>
                   </Link>
                 ) : null}
                 {project.purchaseOrder ? (
                   <Link href={{ pathname: '/orders/[id]' as any, params: { id: project.purchaseOrder.id } } as any} asChild>
                     <MotionPressable accessibilityRole="link" style={s.button}>
-                      <Text style={s.buttonText}>ط£ظ…ط± ط§ظ„ط´ط±ط§ط، ط§ظ„ظ…ط±طھط¨ط·</Text>
+                      <Text style={s.buttonText}>أمر الشراء المرتبط</Text>
                     </MotionPressable>
                   </Link>
                 ) : null}
-                {!project.rfq && !project.purchaseOrder ? <Text style={s.empty}>ظ„ط§ طھظˆط¬ط¯ ظ…ط³طھظ†ط¯ط§طھ ظ…ط±طھط¨ط·ط© ط¨ط¹ط¯.</Text> : null}
-                {inspectorAccount ? <Text style={s.meta}>ط§ظ„ط­ط³ط§ط¨ ط§ظ„ط­ط§ظ„ظٹ: {inspectorAccount}</Text> : null}
+                {!project.rfq && !project.purchaseOrder ? <Text style={s.empty}>لا توجد مستندات مرتبطة بعد.</Text> : null}
+                {inspectorAccount ? <Text style={s.meta}>الحساب الحالي: {inspectorAccount}</Text> : null}
               </View>
             </>
           ) : null}
@@ -350,17 +353,19 @@ export default function PrivateLabelProjectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   stepRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  step: { flexGrow: 1, minWidth: 90, borderRadius: 8, borderWidth: 1, borderColor: colors.line, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', backgroundColor: '#FCFCFA' },
+  step: { flexGrow: 1, minWidth: 90, borderRadius: 8, borderWidth: 1, borderColor: colors.line, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', backgroundColor: colors.surfaceAlt },
   stepActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   stepText: { color: colors.muted, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
-  stepTextActive: { color: '#FFFFFF' },
-  inspectionCard: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, backgroundColor: '#FBFBF8', gap: 6 },
+  stepTextActive: { color: colors.onDark },
+  inspectionCard: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, backgroundColor: colors.surfaceAlt, gap: 6 },
   inspectionForm: { marginTop: 16, gap: 8 },
   chipRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   chipActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   chipText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: colors.onDark },
 });
+}

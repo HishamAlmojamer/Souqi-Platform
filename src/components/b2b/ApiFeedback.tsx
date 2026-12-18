@@ -1,9 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, Text, View } from '@/components/b2b/rn';
 
 import { LoadingDots, MotionPressable } from './motion';
-import { colors, radii, shadows, spacing } from './palette';
+import { gradients, radii, shadows, spacing, withAlpha } from './palette';
 import { fonts } from './typography';
 import { errorMessage } from '@/data/api';
+import { useLanguage } from '@/state/LanguageContext';
+import { useTheme } from '@/state/ThemeContext';
 
 type ApiFeedbackProps = {
   loading: boolean;
@@ -18,66 +21,114 @@ export function ApiFeedback({
   loading,
   error,
   empty = false,
-  emptyTitle = 'لا توجد بيانات بعد',
-  emptyBody = 'ستظهر البيانات هنا بعد إضافتها إلى المنصة.',
+  emptyTitle,
+  emptyBody,
   onRetry,
 }: ApiFeedbackProps) {
+  const { colors, mode } = useTheme();
+  const { t } = useLanguage();
+  const soft = gradients[mode].heroSoft;
+  const styles = makeStyles(colors);
+
   if (loading) {
     return (
-      <View style={styles.state}>
-        <LoadingDots color={colors.green} label="جارٍ تحميل البيانات من الخادم..." />
-      </View>
+      <LinearGradient colors={soft} style={[styles.state, styles.loadingState]}>
+        <View style={styles.loadingBadge}>
+          <LoadingDots color={colors.accent} label={t('feedback.loading')} />
+        </View>
+      </LinearGradient>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.state}>
-        <Text style={styles.stateTitle}>تعذر تحميل البيانات</Text>
+      <LinearGradient colors={gradients[mode].redSoft} style={[styles.state, styles.errorState]}>
+        <View style={[styles.iconWrap, styles.errorIconWrap]}>
+          <Text style={[styles.iconText, styles.errorIconText]}>!</Text>
+        </View>
+        <Text style={styles.stateTitle}>{t('feedback.errorTitle')}</Text>
         <Text style={styles.stateText}>{errorMessage(error)}</Text>
         {onRetry ? (
-          <MotionPressable accessibilityRole="button" onPress={onRetry} style={styles.retryButton}>
-            <Text style={styles.retryText}>إعادة المحاولة</Text>
+          <MotionPressable
+            accessibilityRole="button"
+            onPress={onRetry}
+            style={styles.retryButton}
+            pressedStyle={styles.retryButtonPressed}
+            hoverStyle={styles.retryButtonHover}
+          >
+            <Text style={styles.retryText}>{t('feedback.retry')}</Text>
           </MotionPressable>
         ) : null}
-      </View>
+      </LinearGradient>
     );
   }
 
   if (empty) {
     return (
-      <View style={styles.state}>
-        <Text style={styles.stateTitle}>{emptyTitle}</Text>
-        <Text style={styles.stateText}>{emptyBody}</Text>
-      </View>
+      <LinearGradient colors={soft} style={[styles.state, styles.emptyState]}>
+        <View style={[styles.iconWrap, styles.emptyIconWrap]}>
+          <Text style={styles.iconText}>☰</Text>
+        </View>
+        <Text style={styles.stateTitle}>{emptyTitle ?? t('feedback.emptyTitle')}</Text>
+        <Text style={styles.stateText}>{emptyBody ?? t('feedback.emptyBody')}</Text>
+      </LinearGradient>
     );
   }
 
   return null;
 }
 
-const styles = StyleSheet.create({
-  state: {
-    minHeight: 180,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    gap: spacing.md,
-    ...shadows.soft,
-  },
-  stateTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16, textAlign: 'center', writingDirection: 'rtl' },
-  stateText: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 12, lineHeight: 19, textAlign: 'center', writingDirection: 'rtl' },
-  retryButton: {
-    minHeight: 42,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.sm,
-    backgroundColor: colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  retryText: { color: colors.accent, fontFamily: fonts.semiBold, fontSize: 12, writingDirection: 'rtl' },
-});
+function makeStyles(colors: any) {
+  return StyleSheet.create({
+    state: {
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 28,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      marginVertical: spacing.sm,
+    },
+    loadingState: {
+      backgroundColor: withAlpha(colors.surface, 0.7),
+      borderColor: colors.border,
+      minHeight: 96,
+      justifyContent: 'center',
+    },
+    loadingBadge: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: radii.pill,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: withAlpha(colors.accent, 0.18),
+    },
+    errorState: {
+      backgroundColor: withAlpha(colors.danger, 0.06),
+      borderColor: withAlpha(colors.danger, 0.2),
+    },
+    emptyState: {
+      backgroundColor: withAlpha(colors.surface, 0.72),
+      borderColor: colors.border,
+      borderStyle: 'dashed',
+    },
+    iconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
+    },
+    errorIconWrap: { backgroundColor: withAlpha(colors.danger, 0.12) },
+    emptyIconWrap: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: withAlpha(colors.accent, 0.16) },
+    iconText: { color: colors.textSoft, fontSize: 16, fontFamily: fonts.bold },
+    errorIconText: { color: colors.danger, fontSize: 18 },
+    stateTitle: { color: colors.text, fontSize: 14, fontFamily: fonts.bold, textAlign: 'center', writingDirection: 'rtl' },
+    stateText: { color: colors.textSoft, fontSize: 11, fontFamily: fonts.medium, lineHeight: 19, textAlign: 'center', writingDirection: 'rtl', maxWidth: 520 },
+    retryButton: { marginTop: 6, minHeight: 44, paddingHorizontal: 18, borderRadius: radii.md, backgroundColor: colors.buttonPrimaryBg, justifyContent: 'center', ...shadows.soft },
+    retryButtonPressed: { opacity: 0.92 },
+    retryButtonHover: { opacity: 0.96 },
+    retryText: { color: colors.buttonPrimaryText, fontSize: 12, fontFamily: fonts.bold, writingDirection: 'rtl' },
+  });
+}

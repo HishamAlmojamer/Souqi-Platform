@@ -90,8 +90,8 @@ type AuthContextValue = {
   hasPermission: (permission: PermissionKey) => boolean;
   hasAnyPermission: (permissions: PermissionKey[]) => boolean;
   apiFetch: <T>(path: string, init?: RequestInit) => Promise<T>;
-  login: (email: string, password: string) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
+  login: (email: string, password: string) => Promise<MeResult>;
+  register: (input: RegisterInput) => Promise<MeResult>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -117,6 +117,37 @@ function apiBaseUrl() {
     return origin;
   }
   throw new Error('إعداد عنوان الخادم غير موجود. أضف EXPO_PUBLIC_API_URL إلى ملف البيئة وأعد تشغيل التطبيق.');
+}
+
+/** `fetch()` rejects with a TypeError (message varies per engine) when the
+ *  server is unreachable or a request is blocked by CORS/mixed content. */
+function isNetworkFetchError(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  if (error.name === 'TypeError') return true;
+  const message = error.message.toLowerCase();
+  return (
+    message.includes('failed to fetch') ||
+    message.includes('network request failed') ||
+    message.includes('load failed')
+  );
+}
+
+/** Turn a raw browser/network error into a clear, actionable Arabic message. */
+function normalizeFetchError(error: unknown): Error {
+  if (!isNetworkFetchError(error)) {
+    return error instanceof Error ? error : new Error('حدث خطأ غير متوقع أثناء الاتصال بالخادم.');
+  }
+  let base = '';
+  try {
+    base = apiBaseUrl();
+  } catch {
+    /* apiBaseUrl already produced a helpful message; keep a generic one here. */
+  }
+  return new Error(
+    base
+      ? `تعذّر الاتصال بخادم API على ${base}. تأكد من تشغيل الخادم (npm run api:dev) ثم أعد المحاولة.`
+      : 'تعذّر الاتصال بخادم API. تأكد من تشغيل الخادم وإعداد EXPO_PUBLIC_API_URL ثم أعد المحاولة.',
+  );
 }
 
 function fallbackOrganizationFor(account: AuthAccount): OrganizationSummary {
@@ -320,7 +351,7 @@ async function fetchMe(token: string, account?: AuthAccount): Promise<MeResult> 
     ensureJson(response);
   } catch (error) {
     if (!DEMO_MODE) {
-      throw error;
+      throw normalizeFetchError(error);
     }
     const role: AppRole = account?.isPlatformAdmin ? 'PLATFORM_ADMIN' : 'MEMBER';
     return {
@@ -432,7 +463,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [persist]);
 
-  const requestAuth = useCallback(async (path: string, body: unknown) => {
+  const requestAuth = useCallback(async (path: string, body: unknown): Promise<MeResult> => {
     let response: Response;
     try {
       response = await fetch(`${apiBaseUrl()}${path}`, {
@@ -443,7 +474,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ensureJson(response);
     } catch (error) {
       if (!DEMO_MODE) {
-        throw error;
+        throw normalizeFetchError(error);
       }
       const payload = body as RegisterInput & { email: string; password: string };
       const authResult = path.includes('register')
@@ -451,7 +482,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : await localLogin(payload.email, payload.password);
       const me = await fetchMe(authResult.token, authResult.account);
       await persist({ ...me, token: authResult.token, refreshToken: authResult.refreshToken });
-      return;
+      return me;
     }
 
     const result = await parseJson(response);
@@ -465,14 +496,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const authResult = result as unknown as AuthResult;
     const me = await fetchMe(authResult.token, authResult.account);
     await persist({ ...me, token: authResult.token, refreshToken: authResult.refreshToken });
+    return me;
   }, [persist]);
 
   const login = useCallback(async (email: string, password: string) => {
-    await requestAuth('/api/auth/login', { email, password });
+    return requestAuth('/api/auth/login', { email, password });
   }, [requestAuth]);
 
   const register = useCallback(async (input: RegisterInput) => {
-    await requestAuth('/api/auth/register', input);
+    return requestAuth('/api/auth/register', input);
   }, [requestAuth]);
 
   const logout = useCallback(async () => {
@@ -555,7 +587,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return staticFallbackForPath(path) as T;
         }
       }
-      throw error;
+      throw normalizeFetchError(error);
     }
   }, [persist, session]);
 

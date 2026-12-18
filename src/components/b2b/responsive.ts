@@ -1,4 +1,4 @@
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from '@/components/b2b/rn';
 
 export const breakpoints = {
   sm: 600,

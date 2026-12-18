@@ -1,12 +1,11 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import {
   errorMessage,
@@ -23,6 +22,8 @@ import {
 } from '@/data/api';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type RfqPayload = { rfq: ApiRfq };
 type SchemaPayload = { version: ApiSchemaVersion };
 type QuotePayload = { quote: ApiQuote };
@@ -34,6 +35,8 @@ function defaultValidUntil() {
 }
 
 export default function SupplierQuoteScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { gutter } = useResponsive();
   const { activeOrganization } = useAuth();
@@ -244,15 +247,20 @@ export default function SupplierQuoteScreen() {
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel}>{label}</Text>
       <Text style={styles.factValue}>{value}</Text>
-    </View>
+  
+  </View>
   );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -261,7 +269,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 32 },
   content: { ...containerStyle, paddingTop: 24 },
@@ -275,11 +284,11 @@ const styles = StyleSheet.create({
   statusText: { color: colors.greenDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   summary: { color: colors.muted, fontSize: 11, textAlign: 'right', writingDirection: 'rtl', marginTop: 12 },
   facts: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 15 },
-  fact: { flex: 1, minWidth: 95, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 9 },
+  fact: { flex: 1, minWidth: 95, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 9 },
   factLabel: { color: colors.muted, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
   factValue: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginTop: 5 },
   requirements: { marginTop: 18, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14 },
-  requirementRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#EEF0EC' },
+  requirementRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.surfaceAlt },
   requirementLabel: { flex: 1, minWidth: 100, color: colors.muted, fontSize: 10, textAlign: 'right', writingDirection: 'rtl' },
   requirementValue: { flex: 1.2, minWidth: 120, color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   formCard: { marginTop: 18, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16 },
@@ -287,7 +296,7 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12 },
   field: { flex: 1, minWidth: 140, marginBottom: 14 },
   fieldLabel: { color: colors.inkSoft, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginBottom: 7 },
-  input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10, color: colors.ink, fontSize: 12, textAlign: 'right', writingDirection: 'rtl' },
+  input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10, color: colors.ink, fontSize: 12, textAlign: 'right', writingDirection: 'rtl' },
   textArea: { minHeight: 90 },
   totalRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: colors.greenLight, borderRadius: 9, padding: 12, marginTop: 4 },
   totalLabel: { color: colors.greenDark, fontSize: 11, fontWeight: '800', writingDirection: 'rtl' },
@@ -298,5 +307,6 @@ const styles = StyleSheet.create({
   successLink: { color: colors.greenDark, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginTop: 7 },
   submit: { minHeight: 48, borderRadius: 9, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   submitDisabled: { opacity: 0.55 },
-  submitText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', writingDirection: 'rtl' },
+  submitText: { color: colors.onDark, fontSize: 12, fontWeight: '900', writingDirection: 'rtl' },
 });
+}

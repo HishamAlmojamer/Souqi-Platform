@@ -1,12 +1,11 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import {
   errorMessage,
@@ -17,6 +16,8 @@ import {
   type ApiSchemaVersion,
 } from '@/data/api';
 import { useAuth } from '@/state/AuthContext';
+
+import { useTheme } from '@/state/ThemeContext';
 
 type RfqPayload = { rfq: ApiRfq };
 type SchemaPayload = { version: ApiSchemaVersion };
@@ -29,6 +30,8 @@ function toDateInput(value: string | null) {
 }
 
 export default function EditDraftRfqScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { gutter } = useResponsive();
   const { hasPermission } = useAuth();
@@ -263,7 +266,8 @@ export default function EditDraftRfqScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 32 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -274,16 +278,16 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.muted, fontSize: 11, textAlign: 'right', writingDirection: 'rtl', marginTop: 6 },
   secondaryButton: { minHeight: 42, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.greenLight, alignItems: 'center', justifyContent: 'center' },
   secondaryButtonText: { color: colors.greenDark, fontSize: 11, fontWeight: '800', writingDirection: 'rtl' },
-  notice: { marginTop: 18, backgroundColor: '#F5F4EE', borderRadius: 9, padding: 12 },
+  notice: { marginTop: 18, backgroundColor: colors.surfaceAlt, borderRadius: 9, padding: 12 },
   noticeText: { color: colors.inkSoft, fontSize: 11, textAlign: 'right', writingDirection: 'rtl' },
   formCard: { marginTop: 18, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16 },
-  metaRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#EEF0EC' },
+  metaRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.surfaceAlt },
   metaLabel: { color: colors.muted, fontSize: 10, writingDirection: 'rtl' },
   metaValue: { color: colors.ink, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   field: { flex: 1, minWidth: 140, marginTop: 16 },
   fieldRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12 },
   fieldLabel: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginBottom: 7 },
-  input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10, color: colors.ink, fontSize: 12, textAlign: 'right', writingDirection: 'rtl' },
+  input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10, color: colors.ink, fontSize: 12, textAlign: 'right', writingDirection: 'rtl' },
   requirements: { marginTop: 20, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 4 },
   sectionTitle: { color: colors.ink, fontSize: 15, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl', marginTop: 12 },
   choiceList: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
@@ -295,5 +299,6 @@ const styles = StyleSheet.create({
   actions: { marginTop: 22 },
   primaryButton: { minHeight: 48, borderRadius: 9, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center' },
   buttonDisabled: { opacity: 0.55 },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', writingDirection: 'rtl' },
+  primaryButtonText: { color: colors.onDark, fontSize: 12, fontWeight: '900', writingDirection: 'rtl' },
 });
+}

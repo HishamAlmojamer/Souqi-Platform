@@ -1,12 +1,11 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance, useEntranceStyle } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import {
   errorMessage,
@@ -23,6 +22,8 @@ import {
 } from '@/data/api';
 import { usePlatformOverview } from '@/hooks/usePlatformOverview';
 import { useAuth } from '@/state/AuthContext';
+
+import { useTheme } from '@/state/ThemeContext';
 
 type SampleAction = { label: string; status: string };
 
@@ -42,6 +43,8 @@ function sampleActionsFor(status: string | null): SampleAction[] {
 }
 
 export default function ProductionScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { isDesktop, gutter } = useResponsive();
   const wide = isDesktop;
   const { hasPermission } = useAuth();
@@ -357,7 +360,7 @@ export default function ProductionScreen() {
                   <View style={styles.signalList}>
                     {supplierSignals.length > 0 ? supplierSignals.map((item) => (
                       <View key={item.id} style={styles.signalItem}>
-                        <View style={[styles.signalDot, dotStyle(item.status.tone)]} />
+                        <View style={[styles.signalDot, dotStyle(item.status.tone, styles)]} />
                         <View style={styles.signalCopy}>
                           <Text style={styles.signalName}>{item.name}</Text>
                           <Text style={styles.signalStatus}>{item.status.label}</Text>
@@ -416,17 +419,22 @@ export default function ProductionScreen() {
 }
 
 function MetricCard({ label, value, detail, delay = 0 }: { label: string; value: string; detail: string; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
     <Animated.View style={[styles.metricCard, entranceStyle]}>
       <Text style={styles.metricLabel}>{label}</Text>
       <Text style={styles.metricValue}>{value}</Text>
       <Text style={styles.metricDetail}>{detail}</Text>
-    </Animated.View>
+  
+  </Animated.View>
   );
 }
 
 function ToneBadge({ label, tone }: { label: string; tone: Tone }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const toneStyle = tone === 'green' ? styles.badgeGreen : tone === 'amber' ? styles.badgeAmber : tone === 'blue' ? styles.badgeBlue : styles.badgeMuted;
   return (
     <View style={[styles.badge, toneStyle]}>
@@ -435,11 +443,12 @@ function ToneBadge({ label, tone }: { label: string; tone: Tone }) {
   );
 }
 
-function dotStyle(tone: Tone) {
+function dotStyle(tone: Tone, styles: any) {
   return tone === 'green' ? styles.signalDotGreen : tone === 'amber' ? styles.signalDotAmber : tone === 'blue' ? styles.signalDotBlue : styles.signalDotMuted;
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 32 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -454,16 +463,16 @@ const styles = StyleSheet.create({
   metricCard: { flexGrow: 1, flexBasis: 180, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14 },
   metricLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl' },
   metricValue: { color: colors.ink, fontSize: 27, fontWeight: '900', marginTop: 10, textAlign: 'right' },
-  metricDetail: { color: '#88928A', fontSize: 9, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
+  metricDetail: { color: colors.text, fontSize: 9, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
   orderPicker: { marginTop: 20 },
   pickerLabel: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', marginBottom: 8, textAlign: 'right', writingDirection: 'rtl' },
   pickerList: { flexDirection: 'row-reverse', gap: 8, paddingVertical: 2 },
   pickerChip: { minWidth: 150, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8 },
   pickerChipActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   pickerChipName: { color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  pickerChipNameActive: { color: '#FFFFFF' },
+  pickerChipNameActive: { color: colors.onDark },
   pickerChipId: { color: colors.muted, fontSize: 8, marginTop: 4, textAlign: 'right' },
-  pickerChipIdActive: { color: '#DCE7DF' },
+  pickerChipIdActive: { color: colors.text },
   mainGrid: { marginTop: 20, flexDirection: 'column', gap: 18 },
   mainGridWide: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start' },
   primaryColumn: { flex: 1.3, minWidth: 280 },
@@ -479,7 +488,7 @@ const styles = StyleSheet.create({
   badgeGreen: { backgroundColor: colors.greenLight },
   badgeAmber: { backgroundColor: colors.amberLight },
   badgeBlue: { backgroundColor: colors.blueLight },
-  badgeMuted: { backgroundColor: '#EFF0EC' },
+  badgeMuted: { backgroundColor: colors.border },
   badgeText: { color: colors.inkSoft, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   panelIcon: { color: colors.green, fontSize: 18, fontWeight: '800' },
   orderCard: { marginTop: 16, backgroundColor: colors.cream, borderRadius: 10, padding: 14, borderRightWidth: 2, borderRightColor: colors.gold },
@@ -487,7 +496,7 @@ const styles = StyleSheet.create({
   orderTitle: { color: colors.ink, fontSize: 16, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl' },
   orderMeta: { color: colors.muted, fontSize: 9, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
   orderPercent: { color: colors.greenDark, fontSize: 18, fontWeight: '900' },
-  progressTrack: { height: 8, borderRadius: 6, backgroundColor: '#E7E9E2', marginTop: 14, overflow: 'hidden', flexDirection: 'row-reverse' },
+  progressTrack: { height: 8, borderRadius: 6, backgroundColor: colors.surfaceAlt, marginTop: 14, overflow: 'hidden', flexDirection: 'row-reverse' },
   progressFill: { height: '100%', borderRadius: 6, backgroundColor: colors.green },
   orderFacts: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, marginTop: 16 },
   factBlock: { flex: 1, minWidth: 90, alignItems: 'flex-end' },
@@ -496,31 +505,31 @@ const styles = StyleSheet.create({
   timelinePanel: { marginTop: 18 },
   timelineList: { marginTop: 16, marginRight: 4 },
   timelineItem: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 10, position: 'relative', paddingBottom: 14 },
-  timelineMarker: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#F0F1ED', borderWidth: 1, borderColor: '#CED5D0', alignItems: 'center', justifyContent: 'center' },
+  timelineMarker: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   timelineMarkerDone: { backgroundColor: colors.green, borderColor: colors.green },
-  timelineMarkerActive: { backgroundColor: colors.amberLight, borderColor: '#D9AE63' },
-  timelineMarkerBlocked: { backgroundColor: '#F4DFD7', borderColor: '#C5795F' },
-  timelineMarkerText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  timelineMarkerActive: { backgroundColor: colors.amberLight, borderColor: colors.surfaceAlt },
+  timelineMarkerBlocked: { backgroundColor: colors.surfaceAlt, borderColor: colors.surfaceAlt },
+  timelineMarkerText: { color: colors.onDark, fontSize: 11, fontWeight: '900' },
   timelineCopy: { flex: 1, alignItems: 'flex-end' },
   timelineTitle: { color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   timelineDate: { color: colors.muted, fontSize: 8, marginTop: 3, textAlign: 'right', writingDirection: 'rtl' },
   timelineNote: { color: colors.inkSoft, fontSize: 8, lineHeight: 13, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
-  timelineLine: { position: 'absolute', right: 9, top: 22, width: 1, height: 26, backgroundColor: '#D7DBD2' },
-  actionRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, borderTopWidth: 1, borderTopColor: '#EFF0EB', marginTop: 4, paddingTop: 12 },
+  timelineLine: { position: 'absolute', right: 9, top: 22, width: 1, height: 26, backgroundColor: colors.surfaceAlt },
+  actionRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, borderTopWidth: 1, borderTopColor: colors.surfaceAlt, marginTop: 4, paddingTop: 12 },
   actionButton: { minHeight: 34, backgroundColor: colors.greenDark, borderRadius: 7, paddingHorizontal: 12, justifyContent: 'center' },
-  actionButtonText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
-  secondaryActionButton: { minHeight: 34, backgroundColor: '#F1E7DF', borderRadius: 7, paddingHorizontal: 12, justifyContent: 'center' },
-  secondaryActionText: { color: '#9C5B3E', fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
+  actionButtonText: { color: colors.onDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
+  secondaryActionButton: { minHeight: 34, backgroundColor: colors.surfaceAlt, borderRadius: 7, paddingHorizontal: 12, justifyContent: 'center' },
+  secondaryActionText: { color: colors.text, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   checkList: { marginTop: 14 },
   checkRow: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 9, marginBottom: 10 },
-  checkMark: { width: 20, height: 20, borderRadius: 6, backgroundColor: '#F0F2EE', alignItems: 'center', justifyContent: 'center' },
+  checkMark: { width: 20, height: 20, borderRadius: 6, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   checkMarkActive: { backgroundColor: colors.greenLight },
   checkMarkText: { color: colors.green, fontSize: 10, fontWeight: '900' },
   checkCopy: { flex: 1, alignItems: 'flex-end' },
   checkText: { color: colors.ink, fontSize: 9, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   checkDate: { color: colors.muted, fontSize: 8, marginTop: 3, textAlign: 'right', writingDirection: 'rtl' },
   checkNote: { color: colors.inkSoft, fontSize: 8, lineHeight: 13, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
-  sampleActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, borderTopWidth: 1, borderTopColor: '#EFF0EB', marginTop: 6, paddingTop: 11 },
+  sampleActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, borderTopWidth: 1, borderTopColor: colors.surfaceAlt, marginTop: 6, paddingTop: 11 },
   sampleActionButton: { minHeight: 32, backgroundColor: colors.goldLight, borderRadius: 7, paddingHorizontal: 10, justifyContent: 'center' },
   sampleActionText: { color: colors.goldDeep, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   sidePanel: { marginTop: 0 },
@@ -530,7 +539,7 @@ const styles = StyleSheet.create({
   signalDotGreen: { backgroundColor: colors.green },
   signalDotBlue: { backgroundColor: colors.blue },
   signalDotAmber: { backgroundColor: colors.amber },
-  signalDotMuted: { backgroundColor: '#97A19A' },
+  signalDotMuted: { backgroundColor: colors.surfaceAlt },
   signalCopy: { flex: 1, alignItems: 'flex-end' },
   signalName: { color: colors.ink, fontSize: 9, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   signalStatus: { color: colors.muted, fontSize: 8, marginTop: 3, textAlign: 'right', writingDirection: 'rtl' },
@@ -541,7 +550,7 @@ const styles = StyleSheet.create({
   emptyBody: { color: colors.muted, fontSize: 10, marginTop: 6, textAlign: 'center', writingDirection: 'rtl' },
   emptyButton: { backgroundColor: colors.gold, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 7, marginTop: 13 },
   emptyButtonText: { color: colors.obsidian, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
-  actionError: { color: '#A33E35', backgroundColor: '#F8E9E5', borderRadius: 7, padding: 10, marginTop: 12, fontSize: 9, textAlign: 'right', writingDirection: 'rtl' },
+  actionError: { color: colors.surfaceAlt, backgroundColor: colors.surfaceAlt, borderRadius: 7, padding: 10, marginTop: 12, fontSize: 9, textAlign: 'right', writingDirection: 'rtl' },
   bottomPanel: { marginTop: 22, backgroundColor: colors.stone, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 16 },
   bottomPanelWide: { marginBottom: 0 },
   bottomHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -553,3 +562,4 @@ const styles = StyleSheet.create({
   bottomCardValue: { color: colors.ink, fontSize: 21, fontWeight: '900', marginTop: 8, textAlign: 'right', writingDirection: 'rtl' },
   bottomCardText: { color: colors.inkSoft, fontSize: 8, lineHeight: 14, marginTop: 6, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

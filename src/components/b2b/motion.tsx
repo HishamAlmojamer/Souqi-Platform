@@ -14,8 +14,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radii, spacing, withAlpha } from './palette';
+import { radii, spacing, withAlpha } from './palette';
 import { fonts } from './typography';
+import { useTheme } from '@/state/ThemeContext';
 
 type EntranceOptions = {
   delay?: number;
@@ -152,7 +153,7 @@ type AmbientGlowProps = ViewProps & BreathingOptions & {
 };
 
 export function AmbientGlow({
-  color = colors.gold,
+  color,
   size = 240,
   duration,
   min,
@@ -161,14 +162,16 @@ export function AmbientGlow({
   style,
   ...rest
 }: AmbientGlowProps) {
+  const { colors } = useTheme();
   const opacity = useBreathing({ duration, min, max, paused });
+  const glowColor = color ?? colors.gold;
   return (
     <Animated.View
       {...rest}
       pointerEvents="none"
       style={[
         styles.ambientGlow,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: glowColor, opacity },
         style,
       ]}
     />
@@ -250,6 +253,7 @@ export function MotionPressable({
   ...rest
 }: MotionPressableProps) {
   const reducedMotion = useReducedMotion();
+  const { colors } = useTheme();
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [scale] = useState(() => new Animated.Value(1));
@@ -317,7 +321,7 @@ export function MotionPressable({
           pointerEvents="none"
           style={[
             styles.pressGlow,
-            { borderRadius: glowRadius, backgroundColor: withAlpha(colors.highlight, 0.6), opacity: glowOpacity },
+            { borderRadius: glowRadius, backgroundColor: withAlpha(colors.accent, 0.35), opacity: glowOpacity },
           ]}
         />
       ) : null}
@@ -376,8 +380,10 @@ type TabIndicatorProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function TabIndicator({ active, color = colors.accent, style }: TabIndicatorProps) {
+export function TabIndicator({ active, color, style }: TabIndicatorProps) {
   const reducedMotion = useReducedMotion();
+  const { colors } = useTheme();
+  const indicatorColor = color ?? colors.accent;
   const [progress] = useState(() => new Animated.Value(active ? 1 : 0));
 
   useEffect(() => {
@@ -401,7 +407,7 @@ export function TabIndicator({ active, color = colors.accent, style }: TabIndica
         styles.tabIndicator,
         style,
         {
-          backgroundColor: color,
+          backgroundColor: indicatorColor,
           opacity: progress,
           transform: [{ scaleX: progress }],
         },
@@ -416,8 +422,10 @@ type LoadingDotsProps = ViewProps & {
   labelStyle?: StyleProp<TextStyle>;
 };
 
-export function LoadingDots({ label, color = colors.primary, style, labelStyle, ...rest }: LoadingDotsProps) {
+export function LoadingDots({ label, color, style, labelStyle, ...rest }: LoadingDotsProps) {
   const reducedMotion = useReducedMotion();
+  const { colors } = useTheme();
+  const dotColor = color ?? colors.accent;
   const [dots] = useState(() => [new Animated.Value(0.35), new Animated.Value(0.35), new Animated.Value(0.35)]);
 
   useEffect(() => {
@@ -452,10 +460,10 @@ export function LoadingDots({ label, color = colors.primary, style, labelStyle, 
     <View {...rest} style={[styles.loadingWrap, style]}>
       <View style={styles.dotsRow}>
         {dots.map((opacity, index) => (
-          <Animated.View key={index} style={[styles.dot, { backgroundColor: color, opacity }]} />
+          <Animated.View key={index} style={[styles.dot, { backgroundColor: dotColor, opacity }]} />
         ))}
       </View>
-      {label ? <Text style={[styles.loadingLabel, labelStyle]}>{label}</Text> : null}
+      {label ? <Text style={[styles.loadingLabel, { color: colors.textMuted }, labelStyle]}>{label}</Text> : null}
     </View>
   );
 }
@@ -466,16 +474,12 @@ type FeedbackBannerProps = ViewProps & {
 };
 
 export function FeedbackBanner({ text, tone = 'info', style, ...rest }: FeedbackBannerProps) {
-  const paletteStyle = tone === 'error'
-    ? styles.feedbackError
+  const { colors } = useTheme();
+  const dynamic = tone === 'error'
+    ? { backgroundColor: colors.redLight, borderColor: withAlpha(colors.danger, 0.24), color: colors.danger }
     : tone === 'success'
-      ? styles.feedbackSuccess
-      : styles.feedbackInfo;
-  const paletteText = tone === 'error'
-    ? styles.feedbackErrorText
-    : tone === 'success'
-      ? styles.feedbackSuccessText
-      : styles.feedbackInfoText;
+      ? { backgroundColor: colors.greenLight, borderColor: withAlpha(colors.success, 0.24), color: colors.success }
+      : { backgroundColor: colors.blueLight, borderColor: withAlpha(colors.info, 0.24), color: colors.info };
 
   return (
     <ScreenEntrance
@@ -484,9 +488,9 @@ export function FeedbackBanner({ text, tone = 'info', style, ...rest }: Feedback
       accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
       translateY={6}
       duration={260}
-      style={[styles.feedbackBanner, paletteStyle, style]}
+      style={[styles.feedbackBanner, { backgroundColor: dynamic.backgroundColor, borderColor: dynamic.borderColor }, style]}
     >
-      <Text style={[styles.feedbackText, paletteText]}>{text}</Text>
+      <Text style={[styles.feedbackText, { color: dynamic.color }]}>{text}</Text>
     </ScreenEntrance>
   );
 }
@@ -530,7 +534,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   loadingLabel: {
-    color: colors.textMuted,
     fontFamily: fonts.medium,
     fontSize: 12,
     lineHeight: 19,
@@ -546,18 +549,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     justifyContent: 'center',
   },
-  feedbackInfo: {
-    backgroundColor: colors.blueLight,
-    borderColor: withAlpha(colors.info, 0.24),
-  },
-  feedbackSuccess: {
-    backgroundColor: colors.greenLight,
-    borderColor: withAlpha(colors.success, 0.24),
-  },
-  feedbackError: {
-    backgroundColor: colors.redLight,
-    borderColor: withAlpha(colors.danger, 0.24),
-  },
   feedbackText: {
     fontFamily: fonts.medium,
     fontSize: 11,
@@ -565,7 +556,4 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     writingDirection: 'rtl',
   },
-  feedbackInfoText: { color: '#2C5A6A' },
-  feedbackSuccessText: { color: colors.primaryDark },
-  feedbackErrorText: { color: colors.danger },
 });

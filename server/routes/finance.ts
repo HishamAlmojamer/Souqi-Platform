@@ -1,5 +1,7 @@
 import { Router } from "express";
 
+import { LoyaltyTier, Prisma } from "@prisma/client";
+
 import { authenticate, requireAccount, requireOrgAccess, requirePlatformAdmin } from "../auth";
 import { prisma } from "../db";
 import { writeAudit } from "../domain/events";
@@ -13,12 +15,20 @@ import {
   financialServiceRequestSchema,
   logisticsProviderQuerySchema,
   logisticsProviderSchema,
+  loyaltyEarnSchema,
   loyaltyRedeemSchema,
 } from "../validation";
 
 export const financeRouter = Router();
 
 financeRouter.use(authenticate);
+
+function loyaltyTierFor(lifetimePoints: number): LoyaltyTier {
+  if (lifetimePoints >= 10000) return LoyaltyTier.PLATINUM;
+  if (lifetimePoints >= 5000) return LoyaltyTier.GOLD;
+  if (lifetimePoints >= 1000) return LoyaltyTier.SILVER;
+  return LoyaltyTier.BRONZE;
+}
 
 async function activeOrganizationIds(accountId: string): Promise<string[]> {
   const memberships = await prisma.membership.findMany({
@@ -125,7 +135,7 @@ financeRouter.post(
     const actor = requirePlatformAdmin(req);
     const input = createFinancialServiceSchema.parse(req.body);
     if (input.minAmountCents && input.maxAmountCents && input.maxAmountCents < input.minAmountCents) {
-      throw new ApiError(400, "ط§ظ„ط­ط¯ ط§ظ„ط£ط¹ظ„ظ‰ ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ط£ظƒط¨ط± ظ…ظ† ط§ظ„ط­ط¯ ط§ظ„ط£ط¯ظ†ظ‰.", "INVALID_AMOUNT_RANGE");
+      throw new ApiError(400, "الحد الأعلى يجب أن يكون أكبر من الحد الأدنى.", "INVALID_AMOUNT_RANGE");
     }
     const service = await prisma.financialService.create({
       data: {
@@ -163,13 +173,13 @@ financeRouter.post(
     const context = await requireOrgAccess(req, input.organizationId, ROLE_SETS.manageOrder);
     assertPermission(context, "financialService.request");
     const service = await prisma.financialService.findUnique({ where: { id: input.serviceId } });
-    if (!service || !service.active) throw new ApiError(400, "ط§ظ„ط®ط¯ظ…ط© ط§ظ„ظ…ط§ظ„ظٹط© ط؛ظٹط± ظ…طھط§ط­ط©.", "INVALID_SERVICE");
+    if (!service || !service.active) throw new ApiError(400, "الخدمة المالية غير متاحة.", "INVALID_SERVICE");
     const amount = BigInt(input.requestedAmountCents);
     if (service.minAmountCents !== null && amount < service.minAmountCents) {
-      throw new ApiError(400, "ط§ظ„ظ…ط¨ظ„ط؛ ط£ظ‚ظ„ ظ…ظ† ط§ظ„ط­ط¯ ط§ظ„ط£ط¯ظ†ظ‰ ظ„ظ„ط®ط¯ظ…ط©.", "AMOUNT_TOO_LOW");
+      throw new ApiError(400, "المبلغ أقل من الحد الأدنى للخدمة.", "AMOUNT_TOO_LOW");
     }
     if (service.maxAmountCents !== null && amount > service.maxAmountCents) {
-      throw new ApiError(400, "ط§ظ„ظ…ط¨ظ„ط؛ ط£ط¹ظ„ظ‰ ظ…ظ† ط§ظ„ط­ط¯ ط§ظ„ط£ط¹ظ„ظ‰ ظ„ظ„ط®ط¯ظ…ط©.", "AMOUNT_TOO_HIGH");
+      throw new ApiError(400, "المبلغ أعلى من الحد الأعلى للخدمة.", "AMOUNT_TOO_HIGH");
     }
     const request = await prisma.financialServiceRequest.create({
       data: {
@@ -282,6 +292,112 @@ financeRouter.get(
 );
 
 financeRouter.post(
+  "/admin/loyalty/earn",
+  asyncRoute(async (req, res) => {
+    const actor = requirePlatformAdmin(req);
+    const input = loyaltyEarnSchema.parse(req.body);
+    const account = await prisma.platformAccount.findUnique({
+      where: { id: input.accountId },
+      select: { id: true, fullName: true },
+    });
+    if (!account) throw new ApiError(404, "الحساب غير موجود.", "ACCOUNT_NOT_FOUND");
+
+    const idempotencyKey = input.idempotencyKey ?? `earn:${account.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+    const include = { transactions: { orderBy: { createdAt: "desc" as const }, take: 50 } };
+    const matchesRequest = (transaction: {
+      loyaltyAccountId: string;
+      points: number;
+      reason: string;
+      referenceType: string | null;
+      referenceId: string | null;
+    }, loyaltyAccountId: string) =>
+      transaction.loyaltyAccountId === loyaltyAccountId &&
+      transaction.points === input.points &&
+      transaction.reason === input.reason &&
+      (transaction.referenceType ?? null) === (input.referenceType ?? null) &&
+      (transaction.referenceId ?? null) === (input.referenceId ?? null);
+    const conflict = () => new ApiError(409, "مفتاح التكرار مستخدم لعملية مختلفة.", "IDEMPOTENCY_KEY_CONFLICT");
+    const isDuplicateKeyError = (error: unknown) =>
+      error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+
+    type LoyaltyWithTransactions = NonNullable<Awaited<ReturnType<typeof prisma.loyaltyAccount.findUnique>>>;
+    type EarnResult = { loyalty: LoyaltyWithTransactions; created: boolean };
+    let result: EarnResult;
+
+    try {
+      result = await prisma.$transaction(async (tx) => {
+        // Serialize point mutations per account so concurrent earns cannot lose updates.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'loyalty-earn:' + account.id}))`;
+
+        const existing = await tx.rewardTransaction.findUnique({ where: { idempotencyKey } });
+        if (existing) {
+          const current = await tx.loyaltyAccount.findUnique({ where: { accountId: account.id }, include });
+          if (!current || !matchesRequest(existing, current.id)) throw conflict();
+          return { loyalty: current, created: false };
+        }
+
+        const record = await tx.loyaltyAccount.upsert({
+          where: { accountId: account.id },
+          create: { accountId: account.id },
+          update: {},
+        });
+        await tx.loyaltyAccount.update({
+          where: { id: record.id },
+          data: {
+            pointsBalance: { increment: input.points },
+            lifetimePoints: { increment: input.points },
+          },
+        });
+        const incremented = await tx.loyaltyAccount.findUnique({ where: { accountId: account.id }, include });
+        if (!incremented) throw new ApiError(500, "تعذر تحديث حساب الولاء.", "LOYALTY_ACCOUNT_MISSING");
+        await tx.loyaltyAccount.update({
+          where: { id: record.id },
+          data: { tier: loyaltyTierFor(incremented.lifetimePoints) },
+        });
+        await tx.rewardTransaction.create({
+          data: {
+            loyaltyAccountId: record.id,
+            type: "EARNED",
+            points: input.points,
+            reason: input.reason,
+            referenceType: input.referenceType ?? null,
+            referenceId: input.referenceId ?? null,
+            idempotencyKey,
+          },
+        });
+        const final = await tx.loyaltyAccount.findUnique({ where: { accountId: account.id }, include });
+        if (!final) throw new ApiError(500, "تعذر تحميل حساب الولاء.", "LOYALTY_ACCOUNT_MISSING");
+        return { loyalty: final, created: true };
+      });
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+      // A concurrent request with the same key committed first; replay its result.
+      const transaction = await prisma.rewardTransaction.findUnique({
+        where: { idempotencyKey },
+        include: { loyaltyAccount: true },
+      });
+      if (!transaction || transaction.loyaltyAccount.accountId !== account.id || !matchesRequest(transaction, transaction.loyaltyAccountId)) {
+        throw conflict();
+      }
+      const loyalty = await prisma.loyaltyAccount.findUnique({ where: { accountId: account.id }, include });
+      if (!loyalty) throw error;
+      result = { loyalty, created: false };
+    }
+
+    if (result.created) {
+      await writeAudit({
+        actorAccountId: actor.id,
+        action: "LOYALTY_POINTS_EARNED",
+        resourceType: "LoyaltyAccount",
+        resourceId: result.loyalty.id,
+        metadata: { accountId: account.id, points: input.points, reason: input.reason },
+      });
+    }
+    res.json({ loyalty: result.loyalty });
+  }),
+);
+
+financeRouter.post(
   "/loyalty/redeem",
   asyncRoute(async (req, res) => {
     const account = requireAccount(req);
@@ -292,7 +408,7 @@ financeRouter.post(
       update: {},
     });
     if (loyalty.pointsBalance < input.points) {
-      throw new ApiError(400, "ط±طµظٹط¯ ط§ظ„ظ†ظ‚ط§ط· ط؛ظٹط± ظƒط§ظپظچ.", "INSUFFICIENT_POINTS");
+      throw new ApiError(400, "رصيد النقاط غير كافٍ.", "INSUFFICIENT_POINTS");
     }
     const updated = await prisma.$transaction(async (tx) => {
       await tx.rewardTransaction.create({

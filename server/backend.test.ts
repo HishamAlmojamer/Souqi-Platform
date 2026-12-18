@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { AccessContext } from "./auth.js";
+import { requirePlatformAdmin, type AccessContext, type AuthAccount } from "./auth.js";
 import {
   assertPermission,
   assertRole,
@@ -48,6 +48,7 @@ import {
   createPaymentIntentSchema,
   financialServiceRequestSchema,
   logisticsProviderSchema,
+  loyaltyEarnSchema,
   loyaltyRedeemSchema,
   createQualityInspectionSchema,
   createReviewSchema,
@@ -452,7 +453,7 @@ describe("factory and certificate validation", () => {
   });
 
   it("updates factories partially and validates documents", () => {
-    assert.doesNotThrow(() => updateFactorySchema.parse({ city: "ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ·ط·آ¢ط¢آ©" }));
+    assert.doesNotThrow(() => updateFactorySchema.parse({ city: "جدة" }));
     const document = createFactoryDocumentSchema.parse({
       kind: "COMMERCIAL_REGISTER",
       title: "Commercial register",
@@ -488,7 +489,7 @@ describe("marketplace, reviews and entrepreneur validation", () => {
       targetType: "FACTORY",
       targetId: "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       rating: 5,
-      comment: "ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ·ط·آ¢ط¢آ© ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ²ط·آ·ط¢آ·ط·آ¢ط¢آ©",
+      comment: "جودة ممتازة",
     });
     assert.equal(review.rating, 5);
     assert.throws(() =>
@@ -515,7 +516,7 @@ describe("marketplace, reviews and entrepreneur validation", () => {
       estimatedBudgetCents: 5000000,
     });
     assert.equal(plan.estimatedBudgetCents, 5000000);
-    assert.doesNotThrow(() => updateEntrepreneurPlanSchema.parse({ title: "ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ«" }));
+    assert.doesNotThrow(() => updateEntrepreneurPlanSchema.parse({ title: "تحديث" }));
     assert.throws(() => entrepreneurPlanSchema.parse({ title: "x" }));
   });
 
@@ -525,7 +526,7 @@ describe("marketplace, reviews and entrepreneur validation", () => {
       category: "guides",
       titleAr: "خزانة ملفات",
       titleEn: "Factory setup guide",
-      summaryAr: "ط·آ·ط¢آ·ط·آ¢ط¢آ®ط·آ·ط¢آ·ط·آ¢ط¢آ·ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¹ط¢آ¾ ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ£ط·آ·ط¢آ·ط·آ¢ط¢آ³ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ³ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¢ط¢آµط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ¹ ط·آ·ط¢آ·ط·آ¢ط¢آµط·آ·ط¢آ·ط·آ·أ¢â‚¬ط›ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ±.",
+      summaryAr: "خطوات تأسيس مصنع صغير.",
       summaryEn: "Steps to launch a small factory.",
     });
     assert.equal(resource.slug, "factory-setup-guide");
@@ -533,9 +534,9 @@ describe("marketplace, reviews and entrepreneur validation", () => {
       createEntrepreneurResourceSchema.parse({
         slug: "Bad Slug",
         category: "guides",
-        titleAr: "ط·آ·ط¢آ·ط·آ¢ط¢آ¹ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ",
+        titleAr: "عنوان",
         titleEn: "Title",
-        summaryAr: "ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ®ط·آ·ط¢آ·ط·آ¢ط¢آµ",
+        summaryAr: "ملخص",
         summaryEn: "Summary",
       }),
     );
@@ -546,20 +547,20 @@ describe("marketplace, reviews and entrepreneur validation", () => {
     assert.equal(query.limit, 10);
     const entry = createMarketObservatorySchema.parse({
       industryCode: "home",
-      region: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ¶",
+      region: "الرياض",
       periodLabel: "2026-Q1",
       avgLeadTimeDays: 21,
       avgMoq: 500,
       priceIndex: 102.4,
       demandChangePct: 3.2,
-      summaryAr: "ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ  ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ·ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ¨ ط·آ·ط¢آ·ط·آ¢ط¢آ¹ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ° ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ£ط·آ·ط¢آ·ط·آ¢ط¢آ«ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ« ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ²ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط·آ¸ط¢آ¹.",
+      summaryAr: "نمو الطلب على الأثاث المنزلي.",
       summaryEn: "Demand growth in home furniture.",
     });
     assert.equal(entry.avgLeadTimeDays, 21);
     assert.throws(() =>
       createMarketObservatorySchema.parse({
         industryCode: "home",
-        region: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ¶",
+        region: "الرياض",
         periodLabel: "2026-Q1",
         summaryAr: "x",
         summaryEn: "y",
@@ -594,7 +595,7 @@ describe("wholesale validation", () => {
   });
 
   it("validates wholesale product queries", () => {
-    const query = wholesaleProductQuerySchema.parse({ q: "ط·آ¸ط¦â€™ط·آ·ط¢آ±ط·آ·ط¢آ³ط·آ¸ط¸آ¹", minQuantity: "100" });
+    const query = wholesaleProductQuerySchema.parse({ q: "كرسي", minQuantity: "100" });
     assert.equal(query.minQuantity, 100);
   });
 
@@ -626,16 +627,16 @@ describe("manufacturing and quality inspection validation", () => {
     const project = createManufacturingProjectSchema.parse({
       buyerOrgId: "11111111-1111-4111-8111-111111111111",
       projectType: "PRIVATE_LABEL",
-      title: "ط·آ®ط·آ· ط·آ¥ط¸â€ ط·ع¾ط·آ§ط·آ¬ ط·آ§ط¸â€‍ط·آ¹ط¸â€‍ط·آ§ط¸â€¦ط·آ© ط·آ§ط¸â€‍ط·آ®ط·آ§ط·آµط·آ©",
+      title: "خط إنتاج العلامة الخاصة",
       targetQuantity: 5000,
-      unit: "ط¸â€ڑط·آ·ط·آ¹ط·آ©",
+      unit: "قطعة",
       currency: "sar",
       targetBudgetCents: 7500000,
       brandingSpecs: { logo: "souqi-mark.svg", colors: ["#1F5C4A"] },
     });
     assert.equal(project.currency, "SAR");
     assert.equal(project.targetQuantity, 5000);
-    assert.doesNotThrow(() => updateManufacturingProjectSchema.parse({ title: "ط·ع¾ط·آ­ط·آ¯ط¸ظ¹ط·آ« ط·آ§ط¸â€‍ط·آ¹ط¸â€ ط¸ث†ط·آ§ط¸â€ " }));
+    assert.doesNotThrow(() => updateManufacturingProjectSchema.parse({ title: "تحديث العنوان" }));
     assert.throws(() => createManufacturingProjectSchema.parse({
       buyerOrgId: "not-a-uuid",
       projectType: "OEM",
@@ -652,10 +653,10 @@ describe("manufacturing and quality inspection validation", () => {
     assert.equal(manufacturingStatusSchema.parse({ status: "IN_PRODUCTION" }).status, "IN_PRODUCTION");
     assert.throws(() => manufacturingStatusSchema.parse({ status: "UNKNOWN" }));
     assert.doesNotThrow(() =>
-      assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, "SCOPING", "SAMPLING", "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹"),
+      assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, "SCOPING", "SAMPLING", "مشروع"),
     );
     assert.throws(() =>
-      assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, "COMPLETED", "DRAFT", "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹"),
+      assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, "COMPLETED", "DRAFT", "مشروع"),
     );
   });
 
@@ -663,7 +664,7 @@ describe("manufacturing and quality inspection validation", () => {
     const request = createQualityInspectionSchema.parse({
       kind: "PRE_SHIPMENT",
       scheduledAt: "2026-03-10T09:00:00.000Z",
-      notes: "ط¸ظ¾ط·آ­ط·آµ ط¸â€ڑط·آ¨ط¸â€‍ ط·آ§ط¸â€‍ط·آ´ط·آ­ط¸â€ ",
+      notes: "فحص قبل الشحن",
     });
     assert.equal(request.kind, "PRE_SHIPMENT");
     const decision = qualityInspectionDecisionSchema.parse({
@@ -675,10 +676,10 @@ describe("manufacturing and quality inspection validation", () => {
     assert.equal(decision.score, 94);
     assert.equal(qualityInspectionQuerySchema.parse({ mine: "true" }).mine, "true");
     assert.throws(() =>
-      assertTransition(QUALITY_INSPECTION_TRANSITIONS, "REQUESTED", "PASSED", "ط¸ظ¾ط·آ­ط·آµ"),
+      assertTransition(QUALITY_INSPECTION_TRANSITIONS, "REQUESTED", "PASSED", "فحص"),
     );
     assert.doesNotThrow(() =>
-      assertTransition(QUALITY_INSPECTION_TRANSITIONS, "IN_PROGRESS", "CONDITIONAL_PASS", "ط¸ظ¾ط·آ­ط·آµ"),
+      assertTransition(QUALITY_INSPECTION_TRANSITIONS, "IN_PROGRESS", "CONDITIONAL_PASS", "فحص"),
     );
   });
 });
@@ -690,8 +691,8 @@ describe("business orders, payments, finance and loyalty validation", () => {
       currency: "sar",
       shippingCents: 2500,
       items: [
-        { title: "ط¹ط¨ظˆط© ط²ط¬ط§ط¬ظٹط©", quantity: 100, unitPriceCents: 1250 },
-        { title: "ط¹ظ„ط¨ط© ظƒط±طھظˆظ†ظٹط©", quantity: 100, unitPriceCents: 350 },
+        { title: "عبوة زجاجية", quantity: 100, unitPriceCents: 1250 },
+        { title: "علبة كرتونية", quantity: 100, unitPriceCents: 350 },
       ],
     });
     assert.equal(order.currency, "SAR");
@@ -706,10 +707,10 @@ describe("business orders, payments, finance and loyalty validation", () => {
 
   it("validates order status transitions and payments", () => {
     assert.doesNotThrow(() =>
-      assertTransition(BUSINESS_ORDER_TRANSITIONS, "PENDING_PAYMENT", "CONFIRMED", "ط£ظ…ط±"),
+      assertTransition(BUSINESS_ORDER_TRANSITIONS, "PENDING_PAYMENT", "CONFIRMED", "أمر"),
     );
     assert.throws(() =>
-      assertTransition(BUSINESS_ORDER_TRANSITIONS, "COMPLETED", "CONFIRMED", "ط£ظ…ط±"),
+      assertTransition(BUSINESS_ORDER_TRANSITIONS, "COMPLETED", "CONFIRMED", "أمر"),
     );
     const intent = createPaymentIntentSchema.parse({ provider: "DEMO" });
     assert.equal(intent.provider, "DEMO");
@@ -718,18 +719,18 @@ describe("business orders, payments, finance and loyalty validation", () => {
 
   it("validates logistics and financial service payloads", () => {
     const provider = logisticsProviderSchema.parse({
-      name: "ظ†ط¬ظ… ط§ظ„ط®ظ„ظٹط¬ ظ„ظ„ط´ط­ظ†",
+      name: "نجم الخليج للشحن",
       modes: ["SEA", "AIR"],
       regions: ["SA", "AE"],
       customsClearance: true,
     });
     assert.deepEqual(provider.modes, ["SEA", "AIR"]);
     const service = createFinancialServiceSchema.parse({
-      providerName: "ط¨ظ†ظƒ ط§ظ„طھظ…ظˆظٹظ„",
+      providerName: "بنك التمويل",
       serviceType: "INVOICE_FINANCING",
-      titleAr: "طھظ…ظˆظٹظ„ ط§ظ„ظپظˆط§طھظٹط±",
+      titleAr: "تمويل الفواتير",
       titleEn: "Invoice financing",
-      descriptionAr: "طھظ…ظˆظٹظ„ ظپظˆط§طھظٹط± ط§ظ„ظ…ط´طھط±ظٹط§طھ ط§ظ„طھط¬ط§ط±ظٹط©",
+      descriptionAr: "تمويل فواتير المشتريات التجارية",
       descriptionEn: "Finance your trade invoices",
       currency: "SAR",
       minAmountCents: 100000,
@@ -740,14 +741,51 @@ describe("business orders, payments, finance and loyalty validation", () => {
       serviceId: "22222222-2222-4222-8222-222222222222",
       organizationId: "33333333-3333-4333-8333-333333333333",
       requestedAmountCents: 250000,
-      purpose: "طھظ…ظˆظٹظ„ ط¯ظپط¹ط© ظ…ظˆط±ط¯",
+      purpose: "تمويل دفعة مورد",
     });
     assert.equal(request.requestedAmountCents, 250000);
   });
 
   it("validates loyalty redemption bounds", () => {
-    assert.equal(loyaltyRedeemSchema.parse({ points: 50, reason: "ط®طµظ… ط¹ظ„ظ‰ ط§ظ„ط·ظ„ط¨" }).points, 50);
+    assert.equal(loyaltyRedeemSchema.parse({ points: 50, reason: "خصم على الطلب" }).points, 50);
     assert.throws(() => loyaltyRedeemSchema.parse({ points: 0, reason: "x" }));
+  });
+
+  it("validates admin loyalty earning payloads", () => {
+    const accountId = "11111111-1111-4111-8111-111111111111";
+    const earned = loyaltyEarnSchema.parse({
+      accountId,
+      points: 250,
+      reason: "اكتمال أمر تصنيع",
+      referenceType: "PURCHASE_ORDER",
+      idempotencyKey: "order-111-completion",
+    });
+    assert.equal(earned.points, 250);
+    assert.equal(earned.idempotencyKey, "order-111-completion");
+    assert.throws(() => loyaltyEarnSchema.parse({ accountId: "not-a-uuid", points: 10, reason: "مكافأة" }));
+    assert.throws(() => loyaltyEarnSchema.parse({ accountId, points: 0, reason: "مكافأة" }));
+    assert.throws(() => loyaltyEarnSchema.parse({ accountId, points: 10, reason: "x" }));
+  });
+
+  it("restricts loyalty point earning to platform admins", () => {
+    const admin: AuthAccount = {
+      id: "admin-account",
+      accountType: "BUYER",
+      isPlatformAdmin: true,
+      status: "ACTIVE",
+      platformRole: null,
+      primaryRole: "CUSTOMER",
+      preferredLocale: "ar",
+    };
+    assert.equal(requirePlatformAdmin({ account: admin }).id, admin.id);
+    assert.throws(
+      () => requirePlatformAdmin({ account: { ...admin, isPlatformAdmin: false } }),
+      (error: unknown) => error instanceof ApiError && error.status === 403,
+    );
+    assert.throws(
+      () => requirePlatformAdmin({}),
+      (error: unknown) => error instanceof ApiError && error.status === 401,
+    );
   });
 });
 describe("AI assistant, search and recommendation validation", () => {

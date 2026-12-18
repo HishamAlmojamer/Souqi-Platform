@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import {
+  formatDate as formatLocalizedDate,
+  formatMoney as formatLocalizedMoney,
+  formatNumber as formatLocalizedNumber,
+  formatShortDate,
+} from '@/i18n/locale';
 import { useAuth } from '@/state/AuthContext';
 
 export type Tone = 'green' | 'amber' | 'blue' | 'muted';
@@ -441,27 +447,24 @@ export function useApiMutation<TResult = unknown>() {
   });
 }
 
-const numberFormatter = new Intl.NumberFormat('ar-SA');
-const dateFormatter = new Intl.DateTimeFormat('ar-SA', { dateStyle: 'medium' });
-
 export function formatNumber(value: number) {
-  return numberFormatter.format(value);
+  return formatLocalizedNumber(value);
 }
 
 export function formatDate(value: string | null | undefined) {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return dateFormatter.format(date);
+  return formatLocalizedDate(date);
 }
 
 export function formatMoney(cents: string | number | undefined, currency: string) {
   const amount = Number(cents ?? 0) / 100;
   if (!Number.isFinite(amount)) return '—';
   try {
-    return new Intl.NumberFormat('ar-SA', { style: 'currency', currency }).format(amount);
+    return formatLocalizedMoney(amount, currency);
   } catch {
-    return `${numberFormatter.format(amount)} ${currency}`;
+    return `${formatLocalizedNumber(amount)} ${currency}`;
   }
 }
 
@@ -633,6 +636,6 @@ export function activityFromData(
     .slice(0, 6)
     .map((item) => ({
       ...item,
-      time: new Intl.DateTimeFormat('ar-SA', { day: 'numeric', month: 'short' }).format(new Date(item.time)),
+      time: formatShortDate(new Date(item.time)),
     }));
 }

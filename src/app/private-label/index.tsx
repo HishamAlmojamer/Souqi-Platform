@@ -1,11 +1,10 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, formatNumber, useApiMutation, useApiQuery } from '@/data/api';
 import {
@@ -19,10 +18,14 @@ import {
 } from '@/data/manufacturing';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type ProjectsPayload = { projects: ApiManufacturingProject[] };
 type ProjectPayload = { project: ApiManufacturingProject };
 
 export default function PrivateLabelScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { activeOrganization, hasPermission } = useAuth();
   const { gutter } = useResponsive();
   const organizationId = activeOrganization?.id;
@@ -246,6 +249,8 @@ function Field({
   keyboardType?: 'default' | 'numeric';
   multiline?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -262,7 +267,8 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 40 },
   content: { ...containerStyle, paddingTop: 28, gap: 18 },
@@ -272,7 +278,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 28, fontWeight: '900', color: colors.ink, marginTop: 6, textAlign: 'right', writingDirection: 'rtl' },
   pageSubtitle: { fontSize: 12, color: colors.muted, marginTop: 8, textAlign: 'right', writingDirection: 'rtl', lineHeight: 20 },
   primaryButton: { minHeight: 42, paddingHorizontal: 16, borderRadius: 8, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center' },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', writingDirection: 'rtl' },
+  primaryButtonText: { color: colors.onDark, fontSize: 11, fontWeight: '800', writingDirection: 'rtl' },
   secondaryButton: { marginTop: 12, minHeight: 36, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   secondaryButtonText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   submitButton: { marginTop: 14 },
@@ -283,19 +289,20 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   chipActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   chipText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: colors.onDark },
   field: { gap: 6, marginTop: 6, flexGrow: 1 },
   fieldLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl', marginTop: 8 },
-  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, color: colors.ink, textAlign: 'right', writingDirection: 'rtl', backgroundColor: '#FCFCFA' },
+  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, color: colors.ink, textAlign: 'right', writingDirection: 'rtl', backgroundColor: colors.surfaceAlt },
   inputMultiline: { minHeight: 80, paddingTop: 10, textAlignVertical: 'top' },
   inlineFields: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
   inlineField: { minWidth: 130, flexGrow: 1 },
   listHeader: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   projectGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12, marginTop: 12 },
-  projectCard: { minWidth: 250, flexGrow: 1, flexBasis: 280, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, backgroundColor: '#FBFBF8' },
+  projectCard: { minWidth: 250, flexGrow: 1, flexBasis: 280, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, backgroundColor: colors.surfaceAlt },
   projectHeader: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   projectTitle: { flexShrink: 1, color: colors.ink, fontSize: 14, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl' },
   projectMeta: { color: colors.muted, fontSize: 10, marginTop: 6, textAlign: 'right', writingDirection: 'rtl' },
   badge: { backgroundColor: colors.greenLight, borderRadius: 7, paddingHorizontal: 10, paddingVertical: 5 },
   badgeText: { color: colors.greenDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
 });
+}

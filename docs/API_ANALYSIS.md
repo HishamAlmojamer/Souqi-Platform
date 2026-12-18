@@ -1,13 +1,13 @@
-# Souqi Platform â€” API Analysis
+# Souqi Platform — API Analysis
 
-**Evidence Source:** `server/index.ts`, `server/routes/*.ts` (22 routers), `server/validation.ts`, `server/http.ts`, `api/index.ts`, `api/ping.js`
+**Evidence Source:** `server/index.ts`, `server/routes/*.ts` (23 routers), `server/validation.ts`, `server/http.ts`, `server/services/integrations.ts`, `api/index.ts`, `api/ping.js`
 
 ---
 
 ## 1. API Design & Conventions
 
 - **Base Prefix:** `/api` (plus `/api/ping.js` static Vercel probe).
-- **Versioning Status:** Currently **unversioned** (`/api/*`). New industrial/wholesale/AI/payment modules should expose versioned routes (`/api/v1/*`) while keeping all existing `/api/*` endpoints backward-compatible.
+- **Versioning Status:** Every domain router is mounted at both `/api/*` (backward-compatible) and `/api/v1/*` (preferred public surface) by `mountApiRoutes()` in `server/index.ts`. Both prefixes share the same handlers, validation and rate limits; clients can migrate gradually.
 - **Serialization:** `BigInt` values converted to strings globally via `app.set("json replacer", ...)` in `server/index.ts`.
 - **Pagination:** `getPagination(req)` defaults `page=1`, `pageSize=20` (max `100`).
 - **Validation:** Zod v4 schemas in `server/validation.ts` (`zod ^4.6.5`).
@@ -21,6 +21,7 @@
 | Method & Path | Auth | Handler | Purpose |
 |---|---|---|---|
 | `GET /api/health` | Public | `server/index.ts` | Checks DB connectivity (`SELECT 1`), returns `env`, `database`, `commit` |
+| `GET /api/v1/health` | Public | `server/index.ts` | Versioned alias of `/api/health` |
 | `GET /api/ping` | Public | `api/ping.js` | Vercel JS function readiness probe |
 | `GET / POST /api/cron/outbox` | `CRON_SECRET` Bearer (required in prod) | `server/routes/jobs.ts` | Processes pending `OutboxEvent` batch |
 
@@ -59,7 +60,7 @@
 | `PATCH /api/factories/:id` | Supplier (`factory.manage`) | `server/routes/factories.ts` | Update factory profile |
 | `POST /api/factories/:id/documents` | Supplier (`factory.manage`) | `server/routes/factories.ts` | Register a factory document (org-scoped `objectKey`) |
 | `DELETE /api/factories/:id/documents/:documentId` | Supplier (`factory.manage`) | `server/routes/factories.ts` | Remove a factory document |
-| `POST /api/factories/:id/verification` | Supplier (`factory.manage`) | `server/routes/factories.ts` | Submit verification request (requires â‰¥ 1 document) |
+| `POST /api/factories/:id/verification` | Supplier (`factory.manage`) | `server/routes/factories.ts` | Submit verification request (requires ≥ 1 document) |
 | `GET /api/admin/factories/verifications` | `PLATFORM_ADMIN` | `server/routes/factories.ts` | Verification review queue |
 | `PATCH /api/admin/factories/verifications/:id` | `PLATFORM_ADMIN` | `server/routes/factories.ts` | Decide `IN_REVIEW`/`PENDING_AUDIT`/`APPROVED`/`REJECTED`; syncs factory status |
 | `GET /api/certificates` | `authenticate` | `server/routes/factories.ts` | Certificate directory (verified by default; owning org/admin see all statuses) |
@@ -71,7 +72,7 @@
 | Method & Path | Auth | Handler | Purpose |
 |---|---|---|---|
 | `GET /api/reviews/:targetType/:targetId` | `authenticate` | `server/routes/marketplace.ts` | Published reviews for a target (`FACTORY`, `PRODUCT`, `ORGANIZATION`, `LOGISTICS_PROVIDER`) + summary (average, count, distribution) |
-| `POST /api/reviews` | `authenticate` | `server/routes/marketplace.ts` | Create review (1â€“5); blocks self-review and duplicates; verifies purchase ownership when `purchaseOrderId`/`businessOrderId` is supplied |
+| `POST /api/reviews` | `authenticate` | `server/routes/marketplace.ts` | Create review (1–5); blocks self-review and duplicates; verifies purchase ownership when `purchaseOrderId`/`businessOrderId` is supplied |
 | `DELETE /api/reviews/:id` | Reviewer or `PLATFORM_ADMIN` | `server/routes/marketplace.ts` | Delete review and refresh factory reputation |
 | `GET /api/entrepreneur/resources` | `authenticate` | `server/routes/marketplace.ts` | Published entrepreneur resources (optional `category`) |
 | `POST /api/entrepreneur/resources` | `PLATFORM_ADMIN` | `server/routes/marketplace.ts` | Create resource |
@@ -128,6 +129,7 @@
 | `GET /api/admin/financial-services/requests` | `PLATFORM_ADMIN` | `server/routes/finance.ts` | Global financing review queue (paginated) |
 | `PATCH /api/admin/financial-services/requests/:id` | `PLATFORM_ADMIN` | `server/routes/finance.ts` | Move request to `IN_REVIEW`/`APPROVED`/`DECLINED` |
 | `GET /api/loyalty` | active member | `server/routes/finance.ts` | Loyalty account with recent reward transactions |
+| `POST /api/admin/loyalty/earn` | `PLATFORM_ADMIN` | `server/routes/finance.ts` | Award points with idempotency key, tier recalculation, balance update, audit event, and transaction ledger entry |
 | `POST /api/loyalty/redeem` | active member | `server/routes/finance.ts` | Redeem points with balance guard |
 
 ### AI Assistant, Search & Recommendations (Phase 9)
@@ -189,19 +191,22 @@
 ### Messaging, Escrow, Shipments, Notifications, Uploads, Admin
 | Method & Path | Auth | Handler | Purpose |
 |---|---|---|---|
-| `GET / POST /api/message-threads*`, `GET / POST /api/message-threads/:id/messages`, `/read`, `/status` | Thread participant orgs | `server/routes/messages.ts` | Negotiation threads & offer cards |
+| `GET / POST /api/message-threads*`, `GET / POST /api/message-threads/:id/messages`, `POST /api/message-threads/:id/read`, `POST /api/message-threads/:id/status` | Thread participant orgs | `server/routes/messages.ts` | Negotiation threads & offer cards; `GET .../messages` is the polling cursor (REST only, no WebSocket) |
 | `GET / POST /api/purchase-orders/:id/escrow`, `POST /api/escrow/:id/{fund,conditions/:cid/met,release}`, `GET /api/escrow/:id/ledger` | PO parties (`DEMO` mode enforced) | `server/routes/escrow.ts` | Demo escrow ledger |
 | `GET / POST /api/purchase-orders/:id/shipments`, `POST /api/shipments/:id/{events,deliver}` | PO parties | `server/routes/shipments.ts` | Shipment tracking & delivery confirmation |
 | `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all` | `authenticate` | `server/routes/notifications.ts` | Account notifications |
 | `GET /api/uploads/config`, `POST /api/uploads/presign` | `config` public; `presign` `authenticate` + purpose permission | `server/routes/uploads.ts` | R2 upload config & presigned URLs (purposes: rfq-attachments, evidence, product-media, inspection-reports, factory-documents) |
+| `GET /api/integrations/status` | `authenticate` | `server/routes/integrations.ts` | Declares demo/sandbox/live/internal mode for payments, storage, email, AI, messaging and logistics |
 | `GET / POST / PATCH / DELETE /api/admin/*` | `PLATFORM_ADMIN` | `server/routes/admin.ts`, `inspections.ts` | Overview, accounts, orgs, members, verification, industries, audit, outbox, inspection queue |
 
 ---
 
 ## 3. Observed API Defects / Friction Points
 
-1. ~~**`GET /api/uploads/config` gated by `authenticate`**~~ â€” **Resolved in Phase 3**: config is now public.
-2. ~~**Quote revisions blocked after 1st quote**~~ â€” **Resolved in Phase 3**: revisions accept `PENDING` and `ACCEPTED` invitations.
-3. ~~**Permission check executed after DB mutation**~~ â€” **Resolved in Phase 3**: permission is checked before mutation.
-4. ~~**Supplier verification check excludes `AUDITED_SUPPLIER`**~~ â€” **Resolved in Phase 3**.
-5. **No `/api/v1` router namespace yet** â€” new modules currently mount under `/api` for mobile-client compatibility; a `/api/v1` alias can be added without breaking existing routes.
+1. ~~**`GET /api/uploads/config` gated by `authenticate`**~~ — **Resolved in Phase 3**: config is now public.
+2. ~~**Quote revisions blocked after 1st quote**~~ — **Resolved in Phase 3**: revisions accept `PENDING` and `ACCEPTED` invitations.
+3. ~~**Permission check executed after DB mutation**~~ — **Resolved in Phase 3**: permission is checked before mutation.
+4. ~~**Supplier verification check excludes `AUDITED_SUPPLIER`**~~ — **Resolved in Phase 3**.
+5. ~~**No `/api/v1` router namespace yet**~~ — **Resolved in Phase 15**: all domain routers are mounted at both `/api/v1/*` and `/api/*`; the unversioned prefix remains for backward compatibility.
+6. **Negotiation messaging is REST + short polling, not real-time** — the RFQ thread screen polls `GET /api/message-threads` every 8s and `GET /api/message-threads/:id/messages` every 4s; unread state is updated via `POST /api/message-threads/:id/read`. A WebSocket/SSE transport is still a future enhancement.
+7. **External providers remain documented demo/sandbox paths** — `GET /api/integrations/status` reports the active mode; Stripe, R2, Resend and Gemini are only used when their credentials are configured.

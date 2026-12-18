@@ -1,18 +1,20 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from './ApiFeedback';
 import { AppHeader } from './AppHeader';
 import { LoadingDots, MotionPressable, ScreenEntrance, useEntranceStyle } from './motion';
-import { colors, radii, shadows, spacing, withAlpha } from './palette';
+import { radii, shadows, spacing, withAlpha } from './palette';
 import { containerStyle, useResponsive } from './responsive';
 import { StatusPill } from './StatusPill';
 import { fonts } from './typography';
 import { formatNumber, RFQ_STATUS, statusInfo } from '@/data/api';
 import { usePlatformOverview } from '@/hooks/usePlatformOverview';
 import { useAuth } from '@/state/AuthContext';
+import { useTheme } from '@/state/ThemeContext';
+
 import {
   dashboardCopy,
   permissionLabel,
@@ -29,6 +31,8 @@ type QuickAction = {
 };
 
 export function RoleDashboard() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { isDesktop, isCompact, gutter } = useResponsive();
   const wide = isDesktop;
   const {
@@ -106,7 +110,7 @@ export function RoleDashboard() {
               onPress={() => { void handleLogout(); }}
               style={styles.logoutButton}
             >
-              {loggingOut ? <LoadingDots color={colors.goldLight} label="جارٍ الخروج…" /> : <Text style={styles.logoutText}>تسجيل الخروج</Text>}
+              {loggingOut ? <LoadingDots color={colors.highlight} label="جارٍ الخروج…" /> : <Text style={styles.logoutText}>تسجيل الخروج</Text>}
             </MotionPressable>
           </View>
 
@@ -238,6 +242,8 @@ export function RoleDashboard() {
 }
 
 function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string; value: string; detail: string; accent: 'green' | 'amber' | 'blue' | 'ink'; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const accentColor = accent === 'green' ? colors.green : accent === 'amber' ? colors.amber : accent === 'blue' ? colors.blue : colors.inkSoft;
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
@@ -252,7 +258,8 @@ function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surfaceAlt },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: spacing.xl + 4 },
@@ -264,7 +271,7 @@ const styles = StyleSheet.create({
   pageDescription: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 13, lineHeight: 22, marginTop: spacing.sm, textAlign: 'right', writingDirection: 'rtl' },
   identityRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, marginTop: spacing.md },
   roleBadge: { backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm - 1, borderRadius: radii.sm },
-  roleBadgeText: { color: colors.primaryDark, fontFamily: fonts.semiBold, fontSize: 11, writingDirection: 'rtl' },
+  roleBadgeText: { color: colors.accentDark, fontFamily: fonts.semiBold, fontSize: 11, writingDirection: 'rtl' },
   organizationName: { color: colors.textSoft, fontFamily: fonts.medium, fontSize: 11, writingDirection: 'rtl' },
   adminBadge: { backgroundColor: colors.accentSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm - 1, borderRadius: radii.sm },
   adminBadgeText: { color: colors.accentDark, fontFamily: fonts.semiBold, fontSize: 10, writingDirection: 'rtl' },
@@ -391,3 +398,4 @@ const styles = StyleSheet.create({
   activityTime: { color: colors.textMuted, fontFamily: fonts.regular, fontSize: 9, writingDirection: 'rtl' },
   footer: { color: colors.textMuted, fontFamily: fonts.regular, fontSize: 10, marginTop: spacing.xl, textAlign: 'center', writingDirection: 'rtl' },
 });
+}

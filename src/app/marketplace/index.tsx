@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
@@ -8,9 +8,11 @@ import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { lifecycleStyles as s } from '@/components/b2b/lifecycleStyles';
 import { MotionPressable, ScreenEntrance, Stagger } from '@/components/b2b/motion';
-import { colors, radii, spacing } from '@/components/b2b/palette';
+import { radii, spacing } from '@/components/b2b/palette';
 import { formatDate, formatMoney, formatNumber, statusInfo, useApiQuery, PRODUCT_STATUS, type ApiProduct } from '@/data/api';
 import { factoryCountryLabel, type ApiFactory } from '@/data/factories';
+import { useTheme } from '@/state/ThemeContext';
+
 import {
   formatIndex,
   formatPercent,
@@ -29,6 +31,8 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 export default function MarketplaceScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [tab, setTab] = useState<Tab>('products');
   const [search, setSearch] = useState('');
   const productsQuery = useApiQuery<ProductsPayload>('/api/products?pageSize=100');
@@ -165,7 +169,7 @@ export default function MarketplaceScreen() {
                     {factory.description ? <Text style={s.body} numberOfLines={2}>{factory.description}</Text> : null}
                     <View style={s.detailRow}>
                       <Text style={s.detailLabel}>الحد الأدنى / المهلة</Text>
-                      <Text style={s.detailValue}>{factory.minOrderQuantity ? formatNumber(factory.minOrderQuantity) : '�'} / {factory.leadTimeDays ? `${factory.leadTimeDays} يوم` : '—'}</Text>
+                      <Text style={s.detailValue}>{factory.minOrderQuantity ? formatNumber(factory.minOrderQuantity) : '—'} / {factory.leadTimeDays ? `${factory.leadTimeDays} يوم` : '—'}</Text>
                     </View>
                     <View style={s.detailRow}>
                       <Text style={s.detailLabel}>الخدمات</Text>
@@ -224,6 +228,8 @@ export default function MarketplaceScreen() {
 }
 
 function StatCard({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.statCard}>
       <Text style={styles.statValue}>{value}</Text>
@@ -233,7 +239,8 @@ function StatCard({ label, value }: { label: string; value: string }) {
 }
 
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   statGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xl },
   statCard: {
     flexGrow: 1,
@@ -248,3 +255,4 @@ const styles = StyleSheet.create({
   statValue: { color: colors.ink, fontSize: 20, fontWeight: '900', writingDirection: 'rtl' },
   statLabel: { color: colors.muted, fontSize: 10, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

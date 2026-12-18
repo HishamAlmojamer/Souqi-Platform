@@ -1,12 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, useApiMutation, useApiQuery } from '@/data/api';
 import {
@@ -21,6 +20,8 @@ import {
 } from '@/data/ai';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type Mode = 'assistant' | 'search';
 
 const quickPrompts = [
@@ -30,6 +31,8 @@ const quickPrompts = [
 ];
 
 export default function AssistantScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const { activeOrganization } = useAuth();
   const { gutter } = useResponsive();
@@ -347,7 +350,8 @@ export default function AssistantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surfaceAlt },
   flex: { flex: 1 },
   page: { paddingVertical: 28 },
@@ -413,3 +417,4 @@ const styles = StyleSheet.create({
   primaryButtonDisabled: { opacity: 0.5 },
   primaryButtonText: { color: colors.surface, fontSize: 12, fontWeight: '700', writingDirection: 'rtl' },
 });
+}

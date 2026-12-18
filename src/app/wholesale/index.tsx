@@ -1,11 +1,10 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatMoney, formatNumber, useApiMutation, useApiQuery } from '@/data/api';
 import {
@@ -20,10 +19,14 @@ import {
 } from '@/data/wholesale';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type AccountPayload = { account: ApiWholesaleAccount | null };
 type ProductsPayload = { products: ApiWholesaleProduct[] };
 
 export default function WholesaleScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { activeOrganization, hasPermission } = useAuth();
   const { gutter } = useResponsive();
   const organizationId = activeOrganization?.id;
@@ -208,6 +211,8 @@ export default function WholesaleScreen() {
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.stat}>
       <Text style={styles.statLabel}>{label}</Text>
@@ -229,6 +234,8 @@ function Field({
   placeholder?: string;
   keyboardType?: 'default' | 'numeric';
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -244,7 +251,8 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 40 },
   content: { ...containerStyle, paddingTop: 28, gap: 18 },
@@ -254,7 +262,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 28, fontWeight: '900', color: colors.ink, marginTop: 6, textAlign: 'right', writingDirection: 'rtl' },
   pageSubtitle: { fontSize: 12, color: colors.muted, marginTop: 8, textAlign: 'right', writingDirection: 'rtl', lineHeight: 20 },
   primaryButton: { minHeight: 42, paddingHorizontal: 16, borderRadius: 8, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center' },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', writingDirection: 'rtl' },
+  primaryButtonText: { color: colors.onDark, fontSize: 11, fontWeight: '800', writingDirection: 'rtl' },
   secondaryButton: { marginTop: 12, minHeight: 36, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   secondaryButtonText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   submitButton: { marginTop: 14 },
@@ -264,7 +272,7 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: colors.greenLight, borderRadius: 7, paddingHorizontal: 10, paddingVertical: 5 },
   badgeText: { color: colors.greenDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   statGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
-  stat: { minWidth: 130, flexGrow: 1, backgroundColor: '#F7F8F5', borderWidth: 1, borderColor: colors.line, borderRadius: 9, padding: 12 },
+  stat: { minWidth: 130, flexGrow: 1, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.line, borderRadius: 9, padding: 12 },
   statLabel: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl' },
   statValue: { color: colors.ink, fontSize: 13, fontWeight: '800', marginTop: 6, textAlign: 'right', writingDirection: 'rtl' },
   panel: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 18, gap: 10 },
@@ -274,18 +282,19 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   chipActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   chipText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: colors.onDark },
   field: { gap: 6, marginTop: 6 },
   fieldLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl' },
-  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, color: colors.ink, textAlign: 'right', writingDirection: 'rtl', backgroundColor: '#FCFCFA' },
+  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, color: colors.ink, textAlign: 'right', writingDirection: 'rtl', backgroundColor: colors.surfaceAlt },
   listHeader: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   search: { minWidth: 180, flexGrow: 1, maxWidth: 320, minHeight: 40, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, color: colors.ink, textAlign: 'right', writingDirection: 'rtl' },
   productGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12, marginTop: 12 },
-  productCard: { minWidth: 240, flexGrow: 1, flexBasis: 260, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, backgroundColor: '#FBFBF8' },
+  productCard: { minWidth: 240, flexGrow: 1, flexBasis: 260, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, backgroundColor: colors.surfaceAlt },
   productTitle: { color: colors.ink, fontSize: 14, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl' },
   productMeta: { color: colors.muted, fontSize: 10, marginTop: 6, textAlign: 'right', writingDirection: 'rtl' },
   tierList: { marginTop: 12, gap: 6 },
-  tierRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 8, backgroundColor: '#F1F3EE', borderRadius: 7, paddingHorizontal: 10, paddingVertical: 8 },
+  tierRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: 7, paddingHorizontal: 10, paddingVertical: 8 },
   tierQty: { color: colors.inkSoft, fontSize: 10, fontWeight: '700', writingDirection: 'rtl' },
   tierPrice: { color: colors.greenDark, fontSize: 11, fontWeight: '900', writingDirection: 'rtl' },
 });
+}

@@ -1,25 +1,36 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BrandMark } from './BrandMark';
+import { LanguageSwitch } from './LanguageSwitch';
+import { ThemeSwitch } from './ThemeSwitch';
+import { Text } from './Text';
 import { MotionPressable, PulseBadge, ScreenEntrance, TabIndicator } from './motion';
-import { colors, radii, shadows, spacing, withAlpha } from './palette';
+import { radii, shadows, spacing, withAlpha } from './palette';
 import { containerStyle, useResponsive } from './responsive';
 import { fonts } from './typography';
 import { useApiQuery } from '@/data/api';
+import { homeDestination } from '@/data/navigation';
 import { useAuth } from '@/state/AuthContext';
+import { useLanguage } from '@/state/LanguageContext';
 import { roleLabel } from '@/state/permissions';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type AppHeaderProps = {
-  active?: 'home' | 'dashboard' | 'admin' | 'workspace' | 'request' | 'suppliers' | 'factories' | 'marketplace' | 'entrepreneur' | 'wholesale' | 'privateLabel' | 'business' | 'finance' | 'production' | 'orders' | 'supplier' | 'notifications' | 'assistant';
+  active?: 'home' | 'dashboard' | 'admin' | 'workspace' | 'request' | 'suppliers' | 'factories' | 'marketplace' | 'entrepreneur' | 'wholesale' | 'privateLabel' | 'business' | 'finance' | 'rewards' | 'production' | 'orders' | 'supplier' | 'notifications' | 'assistant';
 };
 
 export function AppHeader({ active }: AppHeaderProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
-  const { token, role, account, hasPermission, logout } = useAuth();
+  const { token, role, account, isPlatformAdmin, permissions, hasPermission, logout } = useAuth();
   const { isDesktop, gutter } = useResponsive();
+  const { isRTL, t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const isAdmin = hasPermission('platform.admin');
   const overviewQuery = useApiQuery<{ overview: { pendingSupplierVerifications: number } }>(
     token && isAdmin ? '/api/admin/overview' : null,
@@ -31,73 +42,103 @@ export function AppHeader({ active }: AppHeaderProps) {
     30_000,
   );
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
-  const links = [
-    { href: '/business', label: 'أوامر الأعمال', visible: Boolean(token), active: active === 'business', badge: 0 },
-    { href: '/finance', label: 'التمويل واللوجستيات', visible: Boolean(token), active: active === 'finance', badge: 0 },
-    { href: '/assistant', label: 'المساعد الذكي', visible: Boolean(token), active: active === 'assistant', badge: 0 },
-    { href: '/', label: 'ط§ظ„ط±ط¦ظٹط³ظٹط©', visible: true, active: active === 'home', badge: 0 },
-    { href: '/dashboard', label: 'ظ„ظˆط­طھظٹ', visible: Boolean(token), active: active === 'dashboard', badge: 0 },
-    { href: '/admin', label: 'ط§ظ„ط¥ط¯ط§ط±ط©', visible: isAdmin, active: active === 'admin', badge: pendingApprovals },
-    { href: '/rfq/new', label: 'ط·ظ„ط¨ ط¹ط±ظˆط¶ ط¬ط¯ظٹط¯', visible: hasPermission('rfq.create'), active: active === 'request', badge: 0 },
-    { href: '/orders', label: 'ط§ظ„ط·ظ„ط¨ط§طھ', visible: hasPermission('rfq.view') || hasPermission('purchaseOrder.view'), active: active === 'orders', badge: 0 },
-    { href: '/production', label: 'ط§ظ„طھظ†ظپظٹط°', visible: hasPermission('milestone.manage') || hasPermission('purchaseOrder.view'), active: active === 'production', badge: 0 },
-    { href: '/suppliers', label: 'ط§ظ„ظ…ظˆط±ط¯ظˆظ†', visible: Boolean(account?.accountType === 'buyer' || hasPermission('supplierProfile.manage')), active: active === 'suppliers', badge: 0 },
-    { href: '/factories', label: 'ط§ظ„ظ…طµط§ظ†ط¹', visible: Boolean(token), active: active === 'factories', badge: 0 },
-    { href: '/marketplace', label: 'ط§ظ„ط³ظˆظ‚', visible: Boolean(token), active: active === 'marketplace', badge: 0 },
-    { href: '/entrepreneur', label: 'ط±ظٹط§ط¯ط© ط§ظ„ط£ط¹ظ…ط§ظ„', visible: Boolean(token), active: active === 'entrepreneur', badge: 0 },
-    { href: '/wholesale', label: 'سوق الجملة', visible: Boolean(token), active: active === 'wholesale', badge: 0 },
-    { href: '/private-label', label: 'العلامة الخاصة', visible: Boolean(token), active: active === 'privateLabel', badge: 0 },
-    { href: '/supplier', label: 'ط¨ظˆط§ط¨ط© ط§ظ„ظ…ظˆط±ط¯', visible: Boolean(account?.accountType === 'supplier' || hasPermission('quote.create')), active: active === 'supplier', badge: 0 },
-    { href: '/notifications', label: 'ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ', visible: Boolean(token), active: active === 'notifications', badge: unreadCount },
-  ].filter((link) => link.visible);
+  type HeaderItem = {
+    key: string;
+    href: string;
+    label: string;
+    group: 'primary' | 'more';
+    visible: boolean;
+    active: boolean;
+    badge: number;
+  };
+
+  const links = ([
+    { key: 'home', href: '/', label: t('nav.home'), group: 'primary', visible: true, active: active === 'home', badge: 0 },
+    { key: 'dashboard', href: '/dashboard', label: t('nav.dashboard'), group: 'primary', visible: Boolean(token), active: active === 'dashboard', badge: 0 },
+    { key: 'rfq', href: '/rfq/new', label: t('nav.rfqNew'), group: 'primary', visible: hasPermission('rfq.create'), active: active === 'request', badge: 0 },
+    { key: 'orders', href: '/orders', label: t('nav.orders'), group: 'primary', visible: hasPermission('rfq.view') || hasPermission('purchaseOrder.view'), active: active === 'orders', badge: 0 },
+    { key: 'supplier', href: '/supplier', label: t('nav.supplierPortal'), group: 'primary', visible: Boolean(account?.accountType === 'supplier' || hasPermission('quote.create')), active: active === 'supplier', badge: 0 },
+    { key: 'admin', href: '/admin', label: t('nav.admin'), group: 'primary', visible: isAdmin, active: active === 'admin', badge: pendingApprovals },
+    { key: 'notifications', href: '/notifications', label: t('nav.notifications'), group: 'primary', visible: Boolean(token), active: active === 'notifications', badge: unreadCount },
+    { key: 'marketplace', href: '/marketplace', label: t('nav.marketplace'), group: 'more', visible: Boolean(token), active: active === 'marketplace', badge: 0 },
+    { key: 'suppliers', href: '/suppliers', label: t('nav.suppliers'), group: 'more', visible: Boolean(account?.accountType === 'buyer' || hasPermission('supplierProfile.manage')), active: active === 'suppliers', badge: 0 },
+    { key: 'factories', href: '/factories', label: t('nav.factories'), group: 'more', visible: Boolean(token), active: active === 'factories', badge: 0 },
+    { key: 'production', href: '/production', label: t('nav.production'), group: 'more', visible: hasPermission('milestone.manage') || hasPermission('purchaseOrder.view'), active: active === 'production', badge: 0 },
+    { key: 'wholesale', href: '/wholesale', label: t('nav.wholesale'), group: 'more', visible: Boolean(token), active: active === 'wholesale', badge: 0 },
+    { key: 'private-label', href: '/private-label', label: t('nav.privateLabel'), group: 'more', visible: Boolean(token), active: active === 'privateLabel', badge: 0 },
+    { key: 'business', href: '/business', label: t('nav.business'), group: 'more', visible: Boolean(token), active: active === 'business', badge: 0 },
+    { key: 'finance', href: '/finance', label: t('nav.finance'), group: 'more', visible: Boolean(token), active: active === 'finance', badge: 0 },
+    { key: 'entrepreneur', href: '/entrepreneur', label: t('nav.entrepreneur'), group: 'more', visible: Boolean(token), active: active === 'entrepreneur', badge: 0 },
+    { key: 'rewards', href: '/rewards', label: t('nav.rewards'), group: 'more', visible: Boolean(token), active: active === 'rewards', badge: 0 },
+    { key: 'assistant', href: '/assistant', label: t('nav.assistant'), group: 'more', visible: Boolean(token), active: active === 'assistant', badge: 0 },
+  ] as HeaderItem[]).filter((link) => link.visible);
+  const primaryLinks = links.filter((link) => link.group === 'primary');
+  const moreLinks = links.filter((link) => link.group === 'more');
   const closeMenu = () => setMenuOpen(false);
 
   return (
     <View style={styles.header}>
-      <View style={[styles.inner, { paddingHorizontal: gutter }]}>
+      <View style={[styles.inner, { paddingHorizontal: gutter, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="ط§ظ„ط¹ظˆط¯ط© ط¥ظ„ظ‰ ط§ظ„ط±ط¦ظٹط³ظٹط©"
+          accessibilityLabel={t('nav.homeA11y')}
           onPress={() => router.navigate('/')}
-          style={styles.brand}
+          style={[styles.brand, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
           pressedStyle={styles.brandPressed}
           hoverStyle={styles.brandHover}
         >
           <BrandMark size={isDesktop ? 44 : 38} />
-          <View style={styles.brandCopy}>
-            <Text style={styles.brandName}>ط³ظˆظ‚ظٹ</Text>
-            <Text style={styles.brandSub}>ظ„ظ„طھطµظ†ظٹط¹ ظˆط§ظ„طھظˆط±ظٹط¯</Text>
+          <View style={[styles.brandCopy, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+            <Text style={styles.brandName}>سوقي</Text>
+            <Text style={styles.brandSub}>للتصنيع والتوريد</Text>
           </View>
         </MotionPressable>
         {isDesktop ? (
-          <View style={styles.nav}>
-            {links.map((link) => (
-              <HeaderLink key={link.href} href={link.href} label={link.label} active={link.active} badge={link.badge} />
+          <View style={[styles.nav, { flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: isRTL ? 'flex-end' : 'flex-start' }]}>
+            {primaryLinks.map((link) => (
+              <HeaderLink key={link.key} href={link.href} label={link.label} active={link.active} badge={link.badge} />
             ))}
+            {moreLinks.length > 0 ? (
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: moreOpen }}
+                onPress={() => setMoreOpen((open) => !open)}
+                style={[styles.navLink, moreOpen && styles.navLinkActive]}
+                pressedStyle={styles.navLinkPressed}
+                hoverStyle={styles.navLinkHover}
+              >
+                <Text style={[styles.navText, moreOpen && styles.navTextActive]}>{t('nav.more')}</Text>
+              </MotionPressable>
+            ) : null}
           </View>
         ) : (
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel={menuOpen ? 'ط¥ط؛ظ„ط§ظ‚ ط§ظ„ظ‚ط§ط¦ظ…ط©' : 'ظپطھط­ ط§ظ„ظ‚ط§ط¦ظ…ط©'}
+            accessibilityLabel={menuOpen ? t('nav.close') : t('nav.menu')}
+            accessibilityState={{ expanded: menuOpen }}
             onPress={() => setMenuOpen((open) => !open)}
             style={styles.mobileMenuButton}
             pressedStyle={styles.mobileButtonPressed}
             hoverStyle={styles.mobileMenuHover}
           >
-            <Text style={styles.mobileButtonText}>{menuOpen ? 'ط¥ط؛ظ„ط§ظ‚' : 'ط§ظ„ظ‚ط§ط¦ظ…ط©'}</Text>
+            <Text style={styles.mobileButtonText}>{menuOpen ? t('nav.close') : t('nav.menu')}</Text>
           </MotionPressable>
         )}
+        <View style={[styles.languageSlot, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <ThemeSwitch compact={!isDesktop} />
+          <LanguageSwitch compact={!isDesktop} />
+        </View>
         {isDesktop ? token ? (
-          <View style={styles.accountCluster}>
+          <View style={[styles.accountCluster, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <Text style={styles.accountRole}>{roleLabel(role)}</Text>
             <MotionPressable
               accessibilityRole="button"
-              onPress={() => router.navigate('/dashboard' as any)}
+              onPress={() => router.navigate(homeDestination({ account, role, isPlatformAdmin, permissions }) as any)}
               style={styles.accountButton}
               pressedStyle={styles.accountButtonPressed}
               hoverStyle={styles.accountButtonHover}
             >
-              <Text style={styles.accountButtonText}>ظ„ظˆط­طھظٹ</Text>
+              <Text style={styles.accountButtonText}>{t('nav.dashboard')}</Text>
             </MotionPressable>
             <MotionPressable
               accessibilityRole="button"
@@ -106,7 +147,7 @@ export function AppHeader({ active }: AppHeaderProps) {
               pressedStyle={styles.accountButtonPressed}
               hoverStyle={styles.logoutHover}
             >
-              <Text style={styles.logoutText}>ط®ط±ظˆط¬</Text>
+              <Text style={styles.logoutText}>{t('nav.logout')}</Text>
             </MotionPressable>
           </View>
         ) : (
@@ -117,36 +158,69 @@ export function AppHeader({ active }: AppHeaderProps) {
             pressedStyle={styles.accountButtonPressed}
             hoverStyle={styles.accountButtonHover}
           >
-            <Text style={styles.accountButtonText}>طھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„</Text>
+            <Text style={styles.accountButtonText}>{t('nav.login')}</Text>
           </MotionPressable>
         ) : null}
         {!isDesktop && menuOpen ? (
           <ScreenEntrance style={styles.mobileNav} duration={240} translateY={-8}>
-            {links.map((link) => (
-              <HeaderLink
-                key={link.href}
-                href={link.href}
-                label={link.label}
-                active={link.active}
-                badge={link.badge}
-                onPress={closeMenu}
-              />
-            ))}
-            <View style={styles.mobileAccountRow}>
+            <ScrollView contentContainerStyle={styles.mobileNavContent} showsVerticalScrollIndicator={false}>
+              {primaryLinks.map((link) => (
+                <HeaderLink
+                  key={link.key}
+                  href={link.href}
+                  label={link.label}
+                  active={link.active}
+                  badge={link.badge}
+                  onPress={closeMenu}
+                />
+              ))}
+              {moreLinks.length > 0 ? (
+                <>
+                  <MotionPressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: moreOpen }}
+                    onPress={() => setMoreOpen((open) => !open)}
+                    style={[styles.navLink, moreOpen && styles.navLinkActive]}
+                    pressedStyle={styles.navLinkPressed}
+                    hoverStyle={styles.navLinkHover}
+                  >
+                    <Text style={[styles.navText, moreOpen && styles.navTextActive]}>{t('nav.more')}</Text>
+                  </MotionPressable>
+                  {moreOpen ? moreLinks.map((link) => (
+                    <HeaderLink
+                      key={link.key}
+                      href={link.href}
+                      label={link.label}
+                      active={link.active}
+                      badge={link.badge}
+                      onPress={closeMenu}
+                    />
+                  )) : null}
+                </>
+              ) : null}
+            </ScrollView>
+            <View style={[styles.mobileAccountRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               {token ? (
                 <>
                   <MotionPressable accessibilityRole="button" onPress={() => { closeMenu(); void logout(); }} style={styles.mobileAccountButton} pressedStyle={styles.accountButtonPressed} hoverStyle={styles.accountButtonHover}>
-                    <Text style={styles.mobileAccountText}>طھط³ط¬ظٹظ„ ط§ظ„ط®ط±ظˆط¬</Text>
+                    <Text style={styles.mobileAccountText}>{t('nav.logout')}</Text>
                   </MotionPressable>
                   <Text style={styles.mobileRole}>{roleLabel(role)}</Text>
                 </>
               ) : (
                 <MotionPressable accessibilityRole="button" onPress={() => { closeMenu(); router.navigate('/login' as any); }} style={styles.mobileAccountButton} pressedStyle={styles.accountButtonPressed} hoverStyle={styles.accountButtonHover}>
-                  <Text style={styles.mobileAccountText}>طھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„</Text>
+                  <Text style={styles.mobileAccountText}>{t('nav.login')}</Text>
                 </MotionPressable>
               )}
             </View>
           </ScreenEntrance>
+        ) : null}
+        {isDesktop && moreOpen && moreLinks.length > 0 ? (
+          <View style={[styles.mobileNav, styles.desktopMoreRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {moreLinks.map((link) => (
+              <HeaderLink key={link.key} href={link.href} label={link.label} active={link.active} badge={link.badge} />
+            ))}
+          </View>
         ) : null}
       </View>
     </View>
@@ -154,12 +228,15 @@ export function AppHeader({ active }: AppHeaderProps) {
 }
 
 function HeaderLink({ href, label, active, badge = 0, onPress }: { href: string; label: string; active: boolean; badge?: number; onPress?: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
+  const { language, t } = useLanguage();
 
   return (
     <MotionPressable
       accessibilityRole="link"
-      accessibilityLabel={badge > 0 ? `${label}طŒ ${badge} ط¥ط´ط¹ط§ط±ط§طھ ط؛ظٹط± ظ…ظ‚ط±ظˆط،ط©` : label}
+      accessibilityLabel={badge > 0 ? `${label}، ${badge} ${t('nav.unread')}` : label}
       accessibilityState={{ selected: active }}
       onPress={() => {
         onPress?.();
@@ -172,7 +249,7 @@ function HeaderLink({ href, label, active, badge = 0, onPress }: { href: string;
       <Text style={[styles.navText, active && styles.navTextActive]}>{label}</Text>
       {badge > 0 ? (
         <PulseBadge style={styles.navBadge}>
-          <Text style={styles.navBadgeText}>{badge > 9 ? 'ظ©+' : badge}</Text>
+          <Text style={styles.navBadgeText}>{badge > 9 ? (language === 'ar' ? '٩+' : '9+') : badge}</Text>
         </PulseBadge>
       ) : null}
       <TabIndicator active={active} color={colors.accent} />
@@ -180,8 +257,12 @@ function HeaderLink({ href, label, active, badge = 0, onPress }: { href: string;
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   header: {
+    // Keep the header (and its dropdown menus) above screen content on web and native.
+    position: 'relative',
+    zIndex: 50,
     backgroundColor: withAlpha(colors.surface, 0.97),
     borderTopWidth: 2,
     borderTopColor: colors.accent,
@@ -284,6 +365,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   accountCluster: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm - 1 },
+  languageSlot: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   accountRole: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 10, writingDirection: 'rtl' },
   adminAccountButton: {
     minHeight: 42,
@@ -315,17 +397,19 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   mobileMenuButton: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.buttonPrimaryBg,
     paddingHorizontal: spacing.lg,
     minHeight: 42,
     borderRadius: radii.sm,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: withAlpha(colors.accent, 0.25),
   },
-  mobileButtonPressed: { backgroundColor: colors.highlight, opacity: 0.94 },
-  mobileMenuHover: { backgroundColor: colors.goldDeep },
+  mobileButtonPressed: { opacity: 0.9 },
+  mobileMenuHover: { opacity: 0.95 },
   mobileButtonText: {
-    color: colors.obsidian,
+    color: colors.buttonPrimaryText,
     fontFamily: fonts.semiBold,
     fontSize: 12,
     lineHeight: 18,
@@ -340,6 +424,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  mobileNavContent: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: spacing.xs,
+    maxHeight: 260,
+  },
+  desktopMoreRow: {
+    paddingTop: spacing.xs,
+    marginTop: -spacing.xs,
+    borderTopWidth: 0,
   },
   mobileAccountRow: {
     width: '100%',
@@ -366,3 +463,4 @@ const styles = StyleSheet.create({
   },
   mobileRole: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 11, writingDirection: 'rtl' },
 });
+}

@@ -62,7 +62,7 @@ async function main() {
       data: { organizationId: organization.id, accountId: account.id, role: "OWNER" },
     });
     return { account, organization };
-  });
+  }, { timeout: 20000 });
 
   await prisma.auditEvent.create({
     data: {

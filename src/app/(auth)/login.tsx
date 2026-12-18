@@ -1,15 +1,17 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from '@/components/b2b/rn';
 
-import { AuthLayout, authStyles } from '@/components/b2b/AuthLayout';
+import { AuthLayout, useThemedAuthStyles } from '@/components/b2b/AuthLayout';
 import { MotionPressable } from '@/components/b2b/motion';
 import { colors } from '@/components/b2b/palette';
 import { useResponsive } from '@/components/b2b/responsive';
-import { safeDestination, withNext } from '@/data/navigation';
+import { homeDestination, safeDestination, withNext } from '@/data/navigation';
 import { useAuth } from '@/state/AuthContext';
+import { useLanguage } from '@/state/LanguageContext';
 
 export default function LoginScreen() {
+  const authStyles = useThemedAuthStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -18,27 +20,31 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
   const router = useRouter();
-  const params = useLocalSearchParams<{ next?: string }>();
+  const params = useLocalSearchParams<{ next?: string | string[] }>();
+  const next = Array.isArray(params.next) ? params.next[0] : params.next;
   const { isCompact } = useResponsive();
+  const { t } = useLanguage();
 
   async function handleSubmit() {
+    setError('');
     setMessage('');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError('أدخل بريدًا إلكترونيًا صحيحًا.');
+    const normalizedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError(t('auth.emailInvalid'));
       return;
     }
     if (!password) {
-      setError('أدخل كلمة المرور للمتابعة.');
+      setError(t('auth.passwordRequired'));
       return;
     }
-    setError('');
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      setMessage('تم تسجيل الدخول بنجاح.');
-      router.replace(safeDestination(params.next) as any);
+      const session = await login(normalizedEmail, password);
+      setMessage(t('auth.loginSuccess'));
+      const dest = safeDestination(next, homeDestination(session));
+      router.replace(dest as any);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'تعذر تسجيل الدخول.');
+      setError(requestError instanceof Error ? requestError.message : t('auth.loginFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -46,63 +52,74 @@ export default function LoginScreen() {
 
   return (
     <AuthLayout
-      title="مرحبًا بعودتك"
-      subtitle="سجّل الدخول لمتابعة طلبات التوريد والعروض والعينات."
-      asideTitle="قرارات التوريد تبدأ من صورة واضحة."
-      asideText="مساحة واحدة لمراجعة احتياجك، مقارنة عروض الموردين، ومتابعة مراحل التصنيع."
+      title={t('auth.loginTitle')}
+      subtitle={t('auth.loginSubtitle')}
+      asideTitle={t('auth.loginAsideTitle')}
+      asideText={t('auth.loginAsideText')}
     >
       <View style={[authStyles.card, isCompact && authStyles.cardCompact]}>
+        {error ? <View style={[authStyles.message, authStyles.error]}><Text style={authStyles.errorText}>{error}</Text></View> : null}
+        {message ? <View style={[authStyles.message, authStyles.success]}><Text style={authStyles.successText}>{message}</Text></View> : null}
+
         <View style={authStyles.field}>
-          <Text style={authStyles.label}>البريد الإلكتروني</Text>
+          <Text style={authStyles.label}>{t('auth.email')}</Text>
           <TextInput
-            accessibilityLabel="البريد الإلكتروني"
+            style={authStyles.input}
             value={email}
             onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
             placeholder="name@company.com"
             placeholderTextColor={colors.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            style={authStyles.input}
             textAlign="right"
+            autoCorrect={false}
+            editable={!submitting}
+            returnKeyType="next"
+            autoComplete="email"
+            textContentType="emailAddress"
+            accessibilityLabel={t('auth.email')}
           />
         </View>
 
         <View style={authStyles.field}>
-          <Text style={authStyles.label}>كلمة المرور</Text>
-          <View style={authStyles.passwordWrap}>
+          <Text style={authStyles.label}>{t('auth.password')}</Text>
+          <View style={[authStyles.passwordWrap, isCompact && authStyles.passwordWrapCompact]}>
             <TextInput
-              accessibilityLabel="كلمة المرور"
+              style={[authStyles.input, authStyles.passwordInput]}
               value={password}
               onChangeText={setPassword}
-              placeholder="أدخل كلمة المرور"
-              placeholderTextColor={colors.textMuted}
               secureTextEntry={!passwordVisible}
-              autoComplete="current-password"
-              style={authStyles.inputWithAction}
+              placeholder={t('auth.passwordPlaceholder')}
+              placeholderTextColor={colors.textMuted}
               textAlign="right"
+              editable={!submitting}
+              returnKeyType="done"
+              onSubmitEditing={() => void handleSubmit()}
+              autoComplete="password"
+              textContentType="password"
+              accessibilityLabel={t('auth.password')}
             />
-            <MotionPressable accessibilityRole="button" accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onPress={() => setPasswordVisible(!passwordVisible)} style={authStyles.visibilityButton} glow={false}>
-              <Text style={authStyles.visibilityText}>{passwordVisible ? 'إخفاء' : 'إظهار'}</Text>
+            <MotionPressable
+              onPress={() => setPasswordVisible((v) => !v)}
+              style={[authStyles.toggleBtn, isCompact && authStyles.toggleBtnCompact]}
+              hitSlop={8}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityLabel={passwordVisible ? t('auth.hidePassword') : t('auth.showPassword')}
+            >
+              <Text style={authStyles.toggleText}>{passwordVisible ? t('auth.hide') : t('auth.show')}</Text>
             </MotionPressable>
           </View>
         </View>
 
-        <MotionPressable accessibilityRole="button" accessibilityState={{ disabled: submitting }} disabled={submitting} onPress={handleSubmit} style={authStyles.primaryButton} pressedStyle={authStyles.primaryButtonPressed} hoverStyle={authStyles.primaryButtonHover}>
-          <Text style={authStyles.primaryButtonText}>{submitting ? 'جارٍ التحقق…' : 'تسجيل الدخول'}</Text>
+        <MotionPressable onPress={() => void handleSubmit()} disabled={submitting} style={[authStyles.primaryBtn, submitting && authStyles.primaryBtnDisabled]}>
+          <Text style={authStyles.primaryBtnText}>{submitting ? t('auth.loggingIn') : t('nav.login')}</Text>
         </MotionPressable>
-        {error ? <Text accessibilityRole="alert" style={authStyles.feedback}>{error}</Text> : null}
-        {message ? <Text accessibilityLiveRegion="polite" style={authStyles.success}>{message}</Text> : null}
 
-        <View style={authStyles.separator}>
-          <View style={authStyles.separatorLine} />
-          <Text style={authStyles.separatorText}>مستخدم جديد؟</Text>
-          <View style={authStyles.separatorLine} />
+        <View style={authStyles.footerRow}>
+          <Text style={authStyles.footerText}>{t('auth.noAccount')}</Text>
+          <Link href={withNext('/register', next) as any} style={authStyles.footerLink}>{t('auth.createAccount')}</Link>
         </View>
-        <Text style={authStyles.switchText}>
-          أنشئ مساحة شركتك عبر{' '}
-          <Link href={withNext('/register', params.next) as any} asChild><MotionPressable accessibilityRole="link" glow={false}><Text style={authStyles.switchLink}>إنشاء حساب جديد</Text></MotionPressable></Link>
-        </Text>
       </View>
     </AuthLayout>
   );

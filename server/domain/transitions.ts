@@ -153,7 +153,7 @@ export function assertTransition<T extends string>(
   if (!map[from]?.includes(to)) {
     throw new ApiError(
       409,
-      `ظ„ط§ ظٹظ…ظƒظ† طھط؛ظٹظٹط± ط­ط§ظ„ط© ${label} ظ…ظ† ${from} ط¥ظ„ظ‰ ${to}`,
+      `لا يمكن تغيير حالة ${label} من ${from} إلى ${to}`,
       "INVALID_TRANSITION",
     );
   }

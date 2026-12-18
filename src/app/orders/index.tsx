@@ -1,15 +1,17 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, TabIndicator, useEntranceStyle } from '@/components/b2b/motion';
-import { colors, radii, shadows, spacing } from '@/components/b2b/palette';
+import { radii, shadows, spacing } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { fonts } from '@/components/b2b/typography';
+import { useTheme } from '@/state/ThemeContext';
+
 import {
   formatDate,
   formatNumber,
@@ -30,6 +32,8 @@ type OrderFilter = typeof filters[number]['id'];
 type RfqsPayload = { rfqs: ApiRfq[] };
 
 export default function OrdersScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width, gutter } = useResponsive();
   const wide = width >= 820;
   const [activeFilter, setActiveFilter] = useState<OrderFilter>('all');
@@ -188,6 +192,8 @@ export default function OrdersScreen() {
 }
 
 function SummaryMetric({ label, value, tone, delay = 0 }: { label: string; value: string; tone: 'green' | 'amber' | 'blue' | 'muted'; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const toneStyle = tone === 'green' ? styles.metricGreen : tone === 'amber' ? styles.metricAmber : tone === 'blue' ? styles.metricBlue : styles.metricMuted;
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
@@ -199,7 +205,8 @@ function SummaryMetric({ label, value, tone, delay = 0 }: { label: string; value
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -214,8 +221,8 @@ const styles = StyleSheet.create({
   secondaryHeaderButtonText: { color: colors.inkSoft, fontFamily: fonts.semiBold, fontSize: 11, writingDirection: 'rtl' },
   newButton: { minHeight: 44, borderRadius: radii.sm, backgroundColor: colors.primaryDark, paddingHorizontal: spacing.lg, justifyContent: 'center' },
   newButtonText: { color: colors.accent, fontFamily: fonts.semiBold, fontSize: 12, writingDirection: 'rtl' },
-  notice: { marginTop: 19, minHeight: 40, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: '#EFF1E9', borderWidth: 1, borderColor: '#E1E5DC', borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
-  noticeMark: { color: colors.green, width: 18, height: 18, borderRadius: 9, backgroundColor: '#DDE8DD', textAlign: 'center', textAlignVertical: 'center', fontSize: 10, fontWeight: '900' },
+  notice: { marginTop: 19, minHeight: 40, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.surfaceAlt, borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
+  noticeMark: { color: colors.green, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.surfaceAlt, textAlign: 'center', textAlignVertical: 'center', fontSize: 10, fontWeight: '900' },
   noticeText: { flex: 1, color: colors.inkSoft, fontSize: 9, lineHeight: 15, textAlign: 'right', writingDirection: 'rtl' },
   metrics: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 16 },
   metricCard: { flexGrow: 1, flexBasis: 145, minHeight: 92, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.md, alignItems: 'flex-end', ...shadows.soft },
@@ -223,7 +230,7 @@ const styles = StyleSheet.create({
   metricGreen: { backgroundColor: colors.green },
   metricAmber: { backgroundColor: colors.amber },
   metricBlue: { backgroundColor: colors.blue },
-  metricMuted: { backgroundColor: '#97A19A' },
+  metricMuted: { backgroundColor: colors.surfaceAlt },
   metricLabel: { color: colors.muted, fontSize: 9, fontWeight: '700', marginTop: 5, writingDirection: 'rtl' },
   metricValue: { color: colors.ink, fontSize: 21, fontWeight: '900', marginTop: 4 },
   toolbar: { marginTop: 19, gap: 11 },
@@ -234,14 +241,14 @@ const styles = StyleSheet.create({
   filterButton: { position: 'relative', overflow: 'hidden', minHeight: 34, borderWidth: 1, borderColor: colors.line, borderRadius: 7, backgroundColor: colors.paper, paddingHorizontal: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 7 },
   filterButtonActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   filterText: { color: colors.inkSoft, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
-  filterTextActive: { color: '#FFFFFF' },
+  filterTextActive: { color: colors.onDark },
   filterCount: { color: colors.muted, fontSize: 8, fontWeight: '800' },
-  filterCountActive: { color: '#D6E4DC' },
+  filterCountActive: { color: colors.text },
   listHeader: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: 18, marginBottom: 9 },
   listTitle: { color: colors.ink, fontSize: 14, fontWeight: '900', writingDirection: 'rtl' },
   resultCount: { color: colors.muted, fontSize: 9, writingDirection: 'rtl' },
   orderRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md, padding: spacing.lg, marginBottom: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, ...shadows.soft },
-  orderRowPressed: { borderColor: colors.green, backgroundColor: '#F8FBF7' },
+  orderRowPressed: { borderColor: colors.green, backgroundColor: colors.surfaceAlt },
   rowArrow: { width: 28, height: 28, borderRadius: 7, backgroundColor: colors.greenLight, alignItems: 'center', justifyContent: 'center' },
   rowArrowText: { color: colors.green, fontSize: 14, fontWeight: '900' },
   rowContent: { flex: 1, minWidth: 0 },
@@ -252,10 +259,11 @@ const styles = StyleSheet.create({
   orderSummary: { color: colors.muted, fontSize: 9, lineHeight: 15, marginTop: 7, textAlign: 'right', writingDirection: 'rtl' },
   orderMetaRow: { flexDirection: 'row-reverse', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   metaText: { color: colors.inkSoft, fontSize: 8, writingDirection: 'rtl' },
-  metaDivider: { color: '#AAB3AB', fontSize: 9 },
-  rowFooter: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 7, borderTopWidth: 1, borderTopColor: '#EFF0EB', marginTop: 9, paddingTop: 8 },
+  metaDivider: { color: colors.text, fontSize: 9 },
+  rowFooter: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 7, borderTopWidth: 1, borderTopColor: colors.surfaceAlt, marginTop: 9, paddingTop: 8 },
   dueDate: { color: colors.muted, fontSize: 8, writingDirection: 'rtl' },
   selectedOffer: { color: colors.green, fontSize: 8, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   offerHint: { color: colors.amber, fontSize: 8, fontWeight: '800', writingDirection: 'rtl' },
-  footer: { color: '#89948D', fontSize: 8, marginTop: 19, textAlign: 'center', writingDirection: 'rtl' },
+  footer: { color: colors.textMuted, fontSize: 8, marginTop: 19, textAlign: 'center', writingDirection: 'rtl' },
 });
+}

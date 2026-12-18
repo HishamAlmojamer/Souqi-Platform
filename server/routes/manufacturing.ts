@@ -53,14 +53,14 @@ async function findProjectForAccount(accountId: string, isPlatformAdmin: boolean
     include: manufacturingInclude(),
   });
   if (!project) {
-    throw new ApiError(404, "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹ ط·آ§ط¸â€‍ط·ع¾ط·آµط¸â€ ط¸ظ¹ط·آ¹ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "NOT_FOUND");
+    throw new ApiError(404, "مشروع التصنيع غير موجود", "NOT_FOUND");
   }
   if (isPlatformAdmin) return project;
   const organizationIds = await activeOrganizationIds(accountId);
   const allowed = organizationIds.includes(project.buyerOrgId)
     || (project.supplierOrgId ? organizationIds.includes(project.supplierOrgId) : false);
   if (!allowed) {
-    throw new ApiError(403, "ط¸â€‍ط·آ§ ط·ع¾ط¸â€¦ط¸â€‍ط¸ئ’ ط·آµط¸â€‍ط·آ§ط·آ­ط¸ظ¹ط·آ© ط·آ§ط¸â€‍ط¸ث†ط·آµط¸ث†ط¸â€‍ ط·آ¥ط¸â€‍ط¸â€° ط¸â€،ط·آ°ط·آ§ ط·آ§ط¸â€‍ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹", "FORBIDDEN");
+    throw new ApiError(403, "لا تملك صلاحية الوصول إلى هذا المشروع", "FORBIDDEN");
   }
   return project;
 }
@@ -105,15 +105,15 @@ manufacturingRouter.post(
     const context = await requireOrgAccess(req, input.buyerOrgId, ROLE_SETS.manageManufacturing);
     assertPermission(context, "manufacturing.manage");
     if (context.organization.type !== "BUYER") {
-      throw new ApiError(400, "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹ ط·آ§ط¸â€‍ط·ع¾ط·آµط¸â€ ط¸ظ¹ط·آ¹ ط¸ظ¹ط¸عˆط¸â€ ط·آ´ط·آ£ ط¸â€¦ط¸â€  ط¸â€¦ط·آ¤ط·آ³ط·آ³ط·آ© ط¸â€¦ط·آ´ط·ع¾ط·آ±ط¸ظ¹ط·آ©", "INVALID_ORGANIZATION_TYPE");
+      throw new ApiError(400, "مشروع التصنيع يُنشأ من مؤسسة مشترية", "INVALID_ORGANIZATION_TYPE");
     }
     if (input.factoryId) {
       const factory = await prisma.factory.findUnique({ where: { id: input.factoryId }, select: { id: true } });
-      if (!factory) throw new ApiError(400, "ط·آ§ط¸â€‍ط¸â€¦ط·آµط¸â€ ط·آ¹ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "INVALID_FACTORY");
+      if (!factory) throw new ApiError(400, "المصنع غير موجود", "INVALID_FACTORY");
     }
     if (input.supplierOrgId) {
       const supplier = await prisma.organization.findUnique({ where: { id: input.supplierOrgId }, select: { id: true } });
-      if (!supplier) throw new ApiError(400, "ط·آ§ط¸â€‍ط¸â€¦ط¸ث†ط·آ±ط·آ¯ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "INVALID_SUPPLIER");
+      if (!supplier) throw new ApiError(400, "المورد غير موجود", "INVALID_SUPPLIER");
     }
     const project = await prisma.manufacturingProject.create({
       data: {
@@ -170,7 +170,7 @@ manufacturingRouter.patch(
       where: { id: projectId },
       select: { id: true, buyerOrgId: true },
     });
-    if (!existing) throw new ApiError(404, "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹ ط·آ§ط¸â€‍ط·ع¾ط·آµط¸â€ ط¸ظ¹ط·آ¹ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "NOT_FOUND");
+    if (!existing) throw new ApiError(404, "مشروع التصنيع غير موجود", "NOT_FOUND");
     const context = await requireOrgAccess(req, existing.buyerOrgId, ROLE_SETS.manageManufacturing);
     assertPermission(context, "manufacturing.manage");
     const project = await prisma.manufacturingProject.update({
@@ -222,17 +222,17 @@ manufacturingRouter.post(
       where: { id: projectId },
       select: { id: true, buyerOrgId: true, supplierOrgId: true, status: true },
     });
-    if (!project) throw new ApiError(404, "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹ ط·آ§ط¸â€‍ط·ع¾ط·آµط¸â€ ط¸ظ¹ط·آ¹ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "NOT_FOUND");
+    if (!project) throw new ApiError(404, "مشروع التصنيع غير موجود", "NOT_FOUND");
     const organizationIds = await activeOrganizationIds(account.id);
     const isBuyer = organizationIds.includes(project.buyerOrgId);
     const isSupplier = project.supplierOrgId ? organizationIds.includes(project.supplierOrgId) : false;
     if (!account.isPlatformAdmin && !isBuyer && !isSupplier) {
-      throw new ApiError(403, "ط¸â€‍ط·آ§ ط·ع¾ط¸â€¦ط¸â€‍ط¸ئ’ ط·آµط¸â€‍ط·آ§ط·آ­ط¸ظ¹ط·آ© ط·ع¾ط·آ­ط·آ¯ط¸ظ¹ط·آ« ط¸â€،ط·آ°ط·آ§ ط·آ§ط¸â€‍ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹", "FORBIDDEN");
+      throw new ApiError(403, "لا تملك صلاحية تحديث هذا المشروع", "FORBIDDEN");
     }
     const orgId = isSupplier && !isBuyer ? project.supplierOrgId! : project.buyerOrgId;
     const context = await requireOrgAccess(req, orgId, ROLE_SETS.manageManufacturing);
     assertPermission(context, "manufacturing.manage");
-    assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, project.status, input.status, "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹ ط·آ§ط¸â€‍ط·ع¾ط·آµط¸â€ ط¸ظ¹ط·آ¹");
+    assertTransition(MANUFACTURING_PROJECT_TRANSITIONS, project.status, input.status, "مشروع التصنيع");
     const updated = await prisma.manufacturingProject.update({
       where: { id: projectId },
       data: { status: input.status },
@@ -260,12 +260,12 @@ manufacturingRouter.post(
       where: { id: projectId },
       select: { id: true, buyerOrgId: true, supplierOrgId: true, factoryId: true, purchaseOrderId: true, title: true },
     });
-    if (!project) throw new ApiError(404, "ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹ ط·آ§ط¸â€‍ط·ع¾ط·آµط¸â€ ط¸ظ¹ط·آ¹ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "NOT_FOUND");
+    if (!project) throw new ApiError(404, "مشروع التصنيع غير موجود", "NOT_FOUND");
     const organizationIds = await activeOrganizationIds(account.id);
     const isBuyer = organizationIds.includes(project.buyerOrgId);
     const isSupplier = project.supplierOrgId ? organizationIds.includes(project.supplierOrgId) : false;
     if (!account.isPlatformAdmin && !isBuyer && !isSupplier) {
-      throw new ApiError(403, "ط¸â€‍ط·آ§ ط·ع¾ط¸â€¦ط¸â€‍ط¸ئ’ ط·آµط¸â€‍ط·آ§ط·آ­ط¸ظ¹ط·آ© ط·آ·ط¸â€‍ط·آ¨ ط¸ظ¾ط·آ­ط·آµ ط¸â€‍ط¸â€،ط·آ°ط·آ§ ط·آ§ط¸â€‍ط¸â€¦ط·آ´ط·آ±ط¸ث†ط·آ¹", "FORBIDDEN");
+      throw new ApiError(403, "لا تملك صلاحية طلب فحص لهذا المشروع", "FORBIDDEN");
     }
     const orgId = isSupplier && !isBuyer ? project.supplierOrgId! : project.buyerOrgId;
     const context = await requireOrgAccess(req, orgId, ROLE_SETS.manageInspection);
@@ -360,16 +360,16 @@ manufacturingRouter.patch(
         manufacturingProjectId: true,
       },
     });
-    if (!inspection) throw new ApiError(404, "ط·آ·ط¸â€‍ط·آ¨ ط·آ§ط¸â€‍ط¸ظ¾ط·آ­ط·آµ ط·ط›ط¸ظ¹ط·آ± ط¸â€¦ط¸ث†ط·آ¬ط¸ث†ط·آ¯", "NOT_FOUND");
+    if (!inspection) throw new ApiError(404, "طلب الفحص غير موجود", "NOT_FOUND");
     if (!account.isPlatformAdmin) {
       const isAssignedInspector = inspection.inspectorAccountId === account.id;
       const context = await requireOrgAccess(req, inspection.organizationId, ROLE_SETS.manageInspection);
       assertPermission(context, "qualityInspection.inspect");
       if (!isAssignedInspector && !input.inspectorAccountId) {
-        throw new ApiError(403, "ط¸â€‍ط·آ§ ط·ع¾ط¸â€¦ط¸â€‍ط¸ئ’ ط·آµط¸â€‍ط·آ§ط·آ­ط¸ظ¹ط·آ© ط·آ¥ط·آ¯ط·آ§ط·آ±ط·آ© ط¸â€،ط·آ°ط·آ§ ط·آ§ط¸â€‍ط¸ظ¾ط·آ­ط·آµ", "FORBIDDEN");
+        throw new ApiError(403, "لا تملك صلاحية إدارة هذا الفحص", "FORBIDDEN");
       }
     }
-    assertTransition(QUALITY_INSPECTION_TRANSITIONS, inspection.status, input.status, "ط·آ·ط¸â€‍ط·آ¨ ط·آ§ط¸â€‍ط¸ظ¾ط·آ­ط·آµ");
+    assertTransition(QUALITY_INSPECTION_TRANSITIONS, inspection.status, input.status, "طلب الفحص");
     const terminal = input.status === "PASSED" || input.status === "FAILED" || input.status === "CONDITIONAL_PASS";
     const updated = await prisma.qualityInspection.update({
       where: { id: inspectionId },

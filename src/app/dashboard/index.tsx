@@ -1,19 +1,9 @@
-import { Redirect } from 'expo-router';
-
 import { RoleDashboard } from '@/components/b2b/RoleDashboard';
-import { withNext } from '@/data/navigation';
-import { useAuth } from '@/state/AuthContext';
 
+/**
+ * Authentication and redirect handling is centralized in `RouteGuard` at the
+ * root layout. This screen is always rendered for a signed-in account.
+ */
 export default function DashboardScreen() {
-  const { token, ready } = useAuth();
-
-  if (!ready) {
-    return null;
-  }
-
-  if (!token) {
-    return <Redirect href={withNext('/login', '/dashboard') as any} />;
-  }
-
   return <RoleDashboard />;
 }

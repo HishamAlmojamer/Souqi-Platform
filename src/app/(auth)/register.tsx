@@ -1,17 +1,22 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 
-import { AuthLayout, authStyles } from '@/components/b2b/AuthLayout';
+import { AuthLayout, useThemedAuthStyles } from '@/components/b2b/AuthLayout';
 import { MotionPressable } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { useResponsive } from '@/components/b2b/responsive';
-import { safeDestination, withNext } from '@/data/navigation';
+import { homeDestination, safeDestination, withNext } from '@/data/navigation';
 import { isEmailAlreadyExistsError, useAuth } from '@/state/AuthContext';
+import { useLanguage } from '@/state/LanguageContext';
+
+import { useTheme } from '@/state/ThemeContext';
 
 type AccountRole = 'buyer' | 'supplier';
 
 export default function RegisterScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const authStyles = useThemedAuthStyles();
   const [fullName, setFullName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
@@ -25,36 +30,38 @@ export default function RegisterScreen() {
   const [submitting, setSubmitting] = useState(false);
   const { register } = useAuth();
   const router = useRouter();
-  const params = useLocalSearchParams<{ next?: string }>();
+  const params = useLocalSearchParams<{ next?: string | string[] }>();
+  const next = Array.isArray(params.next) ? params.next[0] : params.next;
   const { isCompact } = useResponsive();
+  const { t } = useLanguage();
 
   async function handleSubmit() {
     setMessage('');
     setDuplicateEmail(false);
     if (!fullName.trim() || !company.trim()) {
-      setError('أدخل الاسم واسم المنشأة.');
+      setError(t('auth.nameAndCompanyRequired'));
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError('أدخل بريدًا إلكترونيًا صحيحًا.');
+      setError(t('auth.emailInvalid'));
       return;
     }
     if (password.length < 12) {
-      setError('يجب ألا تقل كلمة المرور عن ١٢ حرفًا.');
+      setError(t('auth.passwordShort'));
       return;
     }
     if (!acceptedTerms) {
-      setError('وافق على الشروط للمتابعة.');
+      setError(t('auth.termsRequired'));
       return;
     }
     setError('');
     setSubmitting(true);
     try {
-      await register({ fullName: fullName.trim(), companyName: company.trim(), email: email.trim().toLowerCase(), password, accountType: role });
-      setMessage('تم إنشاء الحساب وتسجيل الدخول.');
-      router.replace(safeDestination(params.next) as any);
+      const session = await register({ fullName: fullName.trim(), companyName: company.trim(), email: email.trim().toLowerCase(), password, accountType: role });
+      setMessage(t('auth.registerSuccess'));
+      router.replace(safeDestination(next, homeDestination(session)) as any);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'تعذر إنشاء الحساب.');
+      setError(requestError instanceof Error ? requestError.message : t('auth.registerFailed'));
       setDuplicateEmail(isEmailAlreadyExistsError(requestError));
     } finally {
       setSubmitting(false);
@@ -63,20 +70,20 @@ export default function RegisterScreen() {
 
   return (
     <AuthLayout
-      title="أنشئ حسابك في سوقي"
-      subtitle="جهّز مساحة عمل شركتك لإدارة التوريد والتصنيع."
-      asideTitle="ابدأ بملف واضح لشركتك."
-      asideText="اختر نوع حسابك الآن. يمكن إضافة التحقق وإدارة الصلاحيات عند ربط المنصة بخدمة مصادقة فعلية."
+      title={t('auth.registerTitle')}
+      subtitle={t('auth.registerSubtitle')}
+      asideTitle={t('auth.registerAsideTitle')}
+      asideText={t('auth.registerAsideText')}
     >
       <View style={[authStyles.card, isCompact && authStyles.cardCompact]}>
         <View style={styles.twoFields}>
           <View style={[authStyles.field, styles.halfField]}>
-            <Text style={authStyles.label}>الاسم الكامل</Text>
+            <Text style={authStyles.label}>{t('auth.fullName')}</Text>
             <TextInput
-              accessibilityLabel="الاسم الكامل"
+              accessibilityLabel={t('auth.fullName')}
               value={fullName}
               onChangeText={setFullName}
-              placeholder="الاسم"
+              placeholder={t('auth.fullNamePlaceholder')}
               placeholderTextColor={colors.textMuted}
               autoComplete="name"
               style={authStyles.input}
@@ -84,12 +91,12 @@ export default function RegisterScreen() {
             />
           </View>
           <View style={[authStyles.field, styles.halfField]}>
-            <Text style={authStyles.label}>اسم المنشأة</Text>
+            <Text style={authStyles.label}>{t('auth.company')}</Text>
             <TextInput
-              accessibilityLabel="اسم المنشأة"
+              accessibilityLabel={t('auth.company')}
               value={company}
               onChangeText={setCompany}
-              placeholder="اسم الشركة"
+              placeholder={t('auth.companyPlaceholder')}
               placeholderTextColor={colors.textMuted}
               autoComplete="organization"
               style={authStyles.input}
@@ -99,9 +106,9 @@ export default function RegisterScreen() {
         </View>
 
         <View style={authStyles.field}>
-          <Text style={authStyles.label}>البريد الإلكتروني للعمل</Text>
+          <Text style={authStyles.label}>{t('auth.workEmail')}</Text>
           <TextInput
-            accessibilityLabel="البريد الإلكتروني للعمل"
+            accessibilityLabel={t('auth.workEmail')}
             value={email}
             onChangeText={setEmail}
             placeholder="name@company.com"
@@ -114,32 +121,32 @@ export default function RegisterScreen() {
           />
         </View>
 
-        <Text style={authStyles.roleLabel}>نوع الحساب</Text>
+        <Text style={authStyles.roleLabel}>{t('auth.accountType')}</Text>
         <View style={authStyles.roleRow}>
           <MotionPressable accessibilityRole="radio" accessibilityState={{ selected: role === 'buyer' }} onPress={() => setRole('buyer')} style={[authStyles.roleButton, role === 'buyer' && authStyles.roleButtonActive]} pressedStyle={authStyles.roleButtonActive} hoverStyle={authStyles.roleButtonHover}>
-            <Text style={[authStyles.roleButtonText, role === 'buyer' && authStyles.roleButtonTextActive]}>مشتري / علامة تجارية</Text>
+            <Text style={[authStyles.roleButtonText, role === 'buyer' && authStyles.roleButtonTextActive]}>{t('auth.roleBuyer')}</Text>
           </MotionPressable>
           <MotionPressable accessibilityRole="radio" accessibilityState={{ selected: role === 'supplier' }} onPress={() => setRole('supplier')} style={[authStyles.roleButton, role === 'supplier' && authStyles.roleButtonActive]} pressedStyle={authStyles.roleButtonActive} hoverStyle={authStyles.roleButtonHover}>
-            <Text style={[authStyles.roleButtonText, role === 'supplier' && authStyles.roleButtonTextActive]}>مورد / مصنع</Text>
+            <Text style={[authStyles.roleButtonText, role === 'supplier' && authStyles.roleButtonTextActive]}>{t('auth.roleSupplier')}</Text>
           </MotionPressable>
         </View>
 
         <View style={authStyles.field}>
-          <Text style={authStyles.label}>كلمة المرور</Text>
+          <Text style={authStyles.label}>{t('auth.password')}</Text>
           <View style={authStyles.passwordWrap}>
             <TextInput
-              accessibilityLabel="كلمة المرور"
+              accessibilityLabel={t('auth.password')}
               value={password}
               onChangeText={setPassword}
-              placeholder="١٢ حرفًا على الأقل"
+              placeholder={t('auth.passwordHint')}
               placeholderTextColor={colors.textMuted}
               secureTextEntry={!passwordVisible}
               autoComplete="new-password"
               style={authStyles.inputWithAction}
               textAlign="right"
             />
-            <MotionPressable accessibilityRole="button" accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onPress={() => setPasswordVisible(!passwordVisible)} style={authStyles.visibilityButton}>
-              <Text style={authStyles.visibilityText}>{passwordVisible ? 'إخفاء' : 'إظهار'}</Text>
+            <MotionPressable accessibilityRole="button" accessibilityLabel={passwordVisible ? t('auth.hidePassword') : t('auth.showPassword')} onPress={() => setPasswordVisible(!passwordVisible)} style={authStyles.visibilityButton}>
+              <Text style={authStyles.visibilityText}>{passwordVisible ? t('auth.hide') : t('auth.show')}</Text>
             </MotionPressable>
           </View>
         </View>
@@ -148,34 +155,36 @@ export default function RegisterScreen() {
           <View style={[authStyles.checkbox, acceptedTerms && authStyles.checkboxActive]}>
             <Text style={authStyles.checkboxText}>{acceptedTerms ? '✓' : ''}</Text>
           </View>
-          <Text style={authStyles.termsText}>أوافق على شروط الاستخدام وسياسة الخصوصية التجريبية.</Text>
+          <Text style={authStyles.termsText}>{t('auth.terms')}</Text>
         </MotionPressable>
 
         <MotionPressable accessibilityRole="button" accessibilityState={{ disabled: submitting }} disabled={submitting} onPress={handleSubmit} style={authStyles.primaryButton} pressedStyle={authStyles.primaryButtonPressed} hoverStyle={authStyles.primaryButtonHover}>
-          <Text style={authStyles.primaryButtonText}>{submitting ? 'جارٍ إنشاء الحساب…' : 'إنشاء حساب'}</Text>
+          <Text style={authStyles.primaryButtonText}>{submitting ? t('auth.registering') : t('auth.register')}</Text>
         </MotionPressable>
         {error ? (
           <View style={styles.feedbackBox}>
             <Text accessibilityRole="alert" style={authStyles.feedback}>{error}</Text>
             {duplicateEmail ? (
-              <Link href={withNext('/login', params.next) as any} asChild><MotionPressable accessibilityRole="link" glow={false}><Text style={[authStyles.switchLink, styles.feedbackLink]}>سجّل الدخول بدلاً من ذلك</Text></MotionPressable></Link>
+              <Link href={withNext('/login', next) as any} asChild><MotionPressable accessibilityRole="link" glow={false}><Text style={[authStyles.switchLink, styles.feedbackLink]}>{t('auth.emailExistsLink')}</Text></MotionPressable></Link>
             ) : null}
           </View>
         ) : null}
         {message ? <Text accessibilityLiveRegion="polite" style={authStyles.success}>{message}</Text> : null}
 
         <Text style={authStyles.switchText}>
-          لديك حساب بالفعل؟{' '}
-          <Link href={withNext('/login', params.next) as any} asChild><MotionPressable accessibilityRole="link" glow={false}><Text style={authStyles.switchLink}>تسجيل الدخول</Text></MotionPressable></Link>
+          {t('auth.haveAccount')}{' '}
+          <Link href={withNext('/login', next) as any} asChild><MotionPressable accessibilityRole="link" glow={false}><Text style={authStyles.switchLink}>{t('nav.login')}</Text></MotionPressable></Link>
         </Text>
       </View>
     </AuthLayout>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   twoFields: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 9 },
   halfField: { flex: 1, minWidth: 150 },
   feedbackBox: { marginTop: 10, gap: 4 },
   feedbackLink: { fontSize: 9, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

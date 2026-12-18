@@ -14,6 +14,7 @@ import { authRouter } from "./routes/auth.js";
 import { escrowRouter } from "./routes/escrow.js";
 import { factoriesRouter } from "./routes/factories.js";
 import { industriesRouter } from "./routes/industries.js";
+import { integrationsRouter } from "./routes/integrations.js";
 import { manufacturingRouter } from "./routes/manufacturing.js";
 import { marketplaceRouter } from "./routes/marketplace.js";
 import { wholesaleRouter } from "./routes/wholesale.js";
@@ -108,8 +109,8 @@ export function createApp() {
     legacyHeaders: false,
     message: {
       code: "RATE_LIMITED",
-      error: "ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ² ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ¯ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¥أ¢â‚¬â„¢ ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع† ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¹â€کط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ§",
-      message: "ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ² ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ¯ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¥أ¢â‚¬â„¢ ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع† ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ­ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¹â€کط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ§",
+      error: "تم تجاوز حد المحاولات، حاول لاحقًا",
+      message: "تم تجاوز حد المحاولات، حاول لاحقًا",
     },
   });
 
@@ -118,51 +119,57 @@ export function createApp() {
     next();
   });
 
-  app.get(
-    "/api/health",
-    asyncRoute(async (_req, res) => {
-      let database: "ok" | "unavailable" = "ok";
-      try {
-        await prisma.$queryRaw`SELECT 1`;
-      } catch {
-        database = "unavailable";
-      }
-      res.status(database === "ok" ? 200 : 503).json({
-        status: database === "ok" ? "ok" : "degraded",
-        timestamp: new Date().toISOString(),
-        env: config.nodeEnv,
-        database,
-        commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
-      });
-    }),
-  );
+  const healthHandler = asyncRoute(async (_req, res) => {
+    let database: "ok" | "unavailable" = "ok";
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch {
+      database = "unavailable";
+    }
+    res.status(database === "ok" ? 200 : 503).json({
+      status: database === "ok" ? "ok" : "degraded",
+      timestamp: new Date().toISOString(),
+      env: config.nodeEnv,
+      database,
+      commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+    });
+  });
+  // Unversioned routes stay for backward compatibility; /api/v1 is the stable public surface.
+  app.get("/api/health", healthHandler);
+  app.get("/api/v1/health", healthHandler);
 
   app.use("/api", apiLimiter);
   app.use("/api/auth", authLimiter);
+  app.use("/api/v1/auth", authLimiter);
 
-  app.use("/api/auth", authRouter);
-  app.use("/api", jobsRouter);
-  app.use("/api/organizations", organizationsRouter);
-  app.use("/api", industriesRouter);
-  app.use("/api", rfqsRouter);
-  app.use("/api", quotesRouter);
-  app.use("/api", purchaseOrdersRouter);
-  app.use("/api", suppliersRouter);
-  app.use("/api", factoriesRouter);
-  app.use("/api", marketplaceRouter);
-  app.use("/api", wholesaleRouter);
-  app.use("/api", manufacturingRouter);
-  app.use("/api", businessRouter);
-  app.use("/api", financeRouter);
-  app.use("/api", aiRouter);
-  app.use("/api", productsRouter);
-  app.use("/api", inspectionsRouter);
-  app.use("/api", messagesRouter);
-  app.use("/api", escrowRouter);
-  app.use("/api", shipmentsRouter);
-  app.use("/api", notificationsRouter);
-  app.use("/api", uploadsRouter);
-  app.use("/api", adminRouter);
+  const mountApiRoutes = (prefix: string) => {
+    app.use(`${prefix}/auth`, authRouter);
+    app.use(prefix, jobsRouter);
+    app.use(`${prefix}/organizations`, organizationsRouter);
+    app.use(prefix, industriesRouter);
+    app.use(prefix, integrationsRouter);
+    app.use(prefix, rfqsRouter);
+    app.use(prefix, quotesRouter);
+    app.use(prefix, purchaseOrdersRouter);
+    app.use(prefix, suppliersRouter);
+    app.use(prefix, factoriesRouter);
+    app.use(prefix, marketplaceRouter);
+    app.use(prefix, wholesaleRouter);
+    app.use(prefix, manufacturingRouter);
+    app.use(prefix, businessRouter);
+    app.use(prefix, financeRouter);
+    app.use(prefix, aiRouter);
+    app.use(prefix, productsRouter);
+    app.use(prefix, inspectionsRouter);
+    app.use(prefix, messagesRouter);
+    app.use(prefix, escrowRouter);
+    app.use(prefix, shipmentsRouter);
+    app.use(prefix, notificationsRouter);
+    app.use(prefix, uploadsRouter);
+    app.use(prefix, adminRouter);
+  };
+  mountApiRoutes("/api");
+  mountApiRoutes("/api/v1");
 
   app.use((_req, res) => {
     res.status(404).json({

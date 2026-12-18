@@ -5,21 +5,40 @@ import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/components/b2b/palette';
+import { RouteGuard } from '@/components/b2b/RouteGuard';
 import { fonts } from '@/components/b2b/typography';
 import { AuthProvider } from '@/state/AuthContext';
+import { LanguageProvider } from '@/state/LanguageContext';
+import { ThemeProvider, useTheme } from '@/state/ThemeContext';
+
+function AppStack() {
+  const { colors, isDark } = useTheme();
+
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.pageBg },
+        }}
+      />
+    </>
+  );
+}
 
 export default function RootLayout() {
   const [queryClient] = useState(
-    () => new QueryClient({
-      defaultOptions: {
-        queries: {
-          staleTime: 30_000,
-          retry: 2,
-          refetchOnWindowFocus: false,
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            retry: 2,
+            refetchOnWindowFocus: false,
+          },
         },
-      },
-    }),
+      }),
   );
 
   const [fontsLoaded, fontError] = useFonts({
@@ -47,17 +66,17 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.cream },
-            }}
-          />
-        </QueryClientProvider>
-      </AuthProvider>
+      <LanguageProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <QueryClientProvider client={queryClient}>
+              <RouteGuard>
+                <AppStack />
+              </RouteGuard>
+            </QueryClientProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

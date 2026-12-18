@@ -1,13 +1,14 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance, Stagger, TabIndicator } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
+import { useTheme } from '@/state/ThemeContext';
+
 import {
   errorMessage,
   formatDate,
@@ -29,6 +30,8 @@ const kindLabels: Record<ApiNotification['kind'], string> = {
 };
 
 export default function NotificationsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { gutter } = useResponsive();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [actionError, setActionError] = useState('');
@@ -174,7 +177,8 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 32 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -185,7 +189,7 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.muted, fontSize: 11, textAlign: 'right', writingDirection: 'rtl', marginTop: 6 },
   markAll: { minHeight: 42, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center' },
   markAllDisabled: { opacity: 0.5 },
-  markAllText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
+  markAllText: { color: colors.onDark, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   stats: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 18 },
   stat: { flex: 1, minWidth: 140, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14 },
   statLabel: { color: colors.muted, fontSize: 10, textAlign: 'right', writingDirection: 'rtl' },
@@ -195,7 +199,7 @@ const styles = StyleSheet.create({
   filter: { position: 'relative', overflow: 'hidden', minHeight: 36, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   filterActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   filterText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
-  filterTextActive: { color: '#FFFFFF' },
+  filterTextActive: { color: colors.onDark },
   error: { color: colors.red, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginBottom: 10 },
   list: { gap: 12 },
   notification: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 15 },
@@ -207,10 +211,11 @@ const styles = StyleSheet.create({
   date: { color: colors.muted, fontSize: 8, writingDirection: 'rtl' },
   notificationTitle: { color: colors.ink, fontSize: 13, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl', marginTop: 12 },
   notificationBody: { color: colors.muted, fontSize: 10, lineHeight: 18, textAlign: 'right', writingDirection: 'rtl', marginTop: 7 },
-  actions: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, borderTopWidth: 1, borderTopColor: '#EEF0EC', paddingTop: 11 },
+  actions: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, borderTopWidth: 1, borderTopColor: colors.surfaceAlt, paddingTop: 11 },
   readButton: { minHeight: 32, paddingHorizontal: 10, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   readButtonText: { color: colors.inkSoft, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   readLabel: { color: colors.muted, fontSize: 9, writingDirection: 'rtl' },
   openButton: { minHeight: 32, paddingHorizontal: 10, borderRadius: 7, backgroundColor: colors.greenLight, alignItems: 'center', justifyContent: 'center' },
   openButtonText: { color: colors.greenDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
 });
+}

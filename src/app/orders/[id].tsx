@@ -1,13 +1,12 @@
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState, type ReactNode, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
 import { StatusPill } from '@/components/b2b/StatusPill';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import {
   errorMessage,
@@ -25,6 +24,8 @@ import {
 import { pickEvidenceFile, type EvidenceUploadCandidate } from '@/data/uploads';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type OrderPayload = { purchaseOrder: ApiPurchaseOrder };
 
 type PresignResponse = {
@@ -39,6 +40,8 @@ type PresignResponse = {
 };
 
 export default function PurchaseOrderDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { gutter } = useResponsive();
   const { activeOrganization, apiFetch, hasPermission } = useAuth();
@@ -317,15 +320,20 @@ export default function PurchaseOrderDetailScreen() {
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel}>{label}</Text>
       <Text style={styles.factValue}>{value}</Text>
-    </View>
+  
+  </View>
   );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -334,7 +342,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 32 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -350,7 +359,7 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 21, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl' },
   subtitle: { color: colors.muted, fontSize: 11, textAlign: 'right', writingDirection: 'rtl', marginTop: 7 },
   facts: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 16 },
-  fact: { flex: 1, minWidth: 120, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 10 },
+  fact: { flex: 1, minWidth: 120, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 10 },
   factLabel: { color: colors.muted, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
   factValue: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginTop: 5 },
   partyRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12, marginTop: 14 },
@@ -358,12 +367,12 @@ const styles = StyleSheet.create({
   grid: { marginTop: 18, gap: 18 },
   card: { marginTop: 18, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16 },
   sectionTitle: { color: colors.ink, fontSize: 15, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl', marginBottom: 12 },
-  row: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#EEF0EC' },
+  row: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.surfaceAlt },
   rowCopy: { flex: 1, minWidth: 140, alignItems: 'flex-end' },
   rowTitle: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   rowMeta: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl', marginTop: 5 },
   emptyDetail: { color: colors.muted, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 8 },
-  evidenceRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#EEF0EC' },
+  evidenceRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.surfaceAlt },
   evidenceBadge: { backgroundColor: colors.greenLight, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5 },
   evidenceBadgeText: { color: colors.greenDark, fontSize: 8, fontWeight: '800', writingDirection: 'rtl' },
   evidenceForm: { marginTop: 20, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 16 },
@@ -371,15 +380,15 @@ const styles = StyleSheet.create({
   formGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12 },
   field: { flex: 1, minWidth: 140, marginBottom: 12 },
   fieldLabel: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginBottom: 6 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9, color: colors.ink, fontSize: 11, textAlign: 'right', writingDirection: 'rtl' },
-  filePicker: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.greenDark, backgroundColor: '#F7F9F5', alignItems: 'center', justifyContent: 'center' },
+  input: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9, color: colors.ink, fontSize: 11, textAlign: 'right', writingDirection: 'rtl' },
+  filePicker: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.greenDark, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   filePickerText: { color: colors.greenDark, fontSize: 11, fontWeight: '900', writingDirection: 'rtl' },
   fileHint: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl', marginTop: 6 },
-  fileMeta: { marginTop: 8, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 10, alignItems: 'flex-end' },
+  fileMeta: { marginTop: 8, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 10, alignItems: 'flex-end' },
   fileMetaName: { color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   fileMetaDetail: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl', marginTop: 4 },
   chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   chipActive: { backgroundColor: colors.greenLight, borderColor: colors.greenDark },
   chipText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   chipTextActive: { color: colors.greenDark },
@@ -387,5 +396,6 @@ const styles = StyleSheet.create({
   success: { color: colors.greenDark, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 10, fontWeight: '800' },
   submit: { minHeight: 44, borderRadius: 8, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   submitDisabled: { opacity: 0.55 },
-  submitText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900', writingDirection: 'rtl' },
+  submitText: { color: colors.onDark, fontSize: 11, fontWeight: '900', writingDirection: 'rtl' },
 });
+}

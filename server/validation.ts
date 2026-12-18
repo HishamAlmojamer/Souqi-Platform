@@ -70,14 +70,14 @@ export const registerSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["fullName"],
-        message: "ط§ظ„ط§ط³ظ… ط§ظ„ظƒط§ظ…ظ„ ظ…ط·ظ„ظˆط¨",
+        message: "الاسم الكامل مطلوب",
       });
     }
     if (!normalizeAccountType(value.accountType ?? value.role)) {
       ctx.addIssue({
         code: "custom",
         path: ["accountType"],
-        message: "ظ†ظˆط¹ ط§ظ„ط­ط³ط§ط¨ ظ…ط·ظ„ظˆط¨",
+        message: "نوع الحساب مطلوب",
       });
     }
   })
@@ -239,7 +239,7 @@ export const createQuoteSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["validUntil"],
-        message: "طھط§ط±ظٹط® طµظ„ط§ط­ظٹط© ط§ظ„ط¹ط±ط¶ ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ظپظٹ ط§ظ„ظ…ط³طھظ‚ط¨ظ„",
+        message: "تاريخ صلاحية العرض يجب أن يكون في المستقبل",
       });
     }
   });
@@ -390,7 +390,7 @@ export const uploadRequestSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["mimeType"],
-        message: "ظ†ظˆط¹ ط§ظ„ظ…ظ„ظپ ط؛ظٹط± ظ…ط³ظ…ظˆط­ ظ„ظ‡ط°ط§ ط§ظ„ط؛ط±ط¶",
+        message: "نوع الملف غير مسموح لهذا الغرض",
       });
     }
 
@@ -398,7 +398,7 @@ export const uploadRequestSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["fileName"],
-        message: "ط§ظ…طھط¯ط§ط¯ ط§ظ„ظ…ظ„ظپ ط؛ظٹط± ظ…ط³ظ…ظˆط­",
+        message: "امتداد الملف غير مسموح",
       });
     }
   });
@@ -1021,6 +1021,15 @@ export const financialServiceRequestQuerySchema = z.object({
 export const loyaltyRedeemSchema = z.object({
   points: z.number().int().positive(),
   reason: z.string().trim().min(3).max(200),
+});
+
+export const loyaltyEarnSchema = z.object({
+  accountId: uuid,
+  points: z.number().int().positive().max(100000),
+  reason: z.string().trim().min(3).max(200),
+  referenceType: z.string().trim().max(40).optional().nullable(),
+  referenceId: uuid.optional().nullable(),
+  idempotencyKey: z.string().trim().min(3).max(120).optional(),
 });
 
 export const aiConversationSchema = z.object({

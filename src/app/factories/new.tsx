@@ -1,19 +1,22 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { errorMessage, useApiMutation } from '@/data/api';
 import { FACTORY_COUNTRIES, type ApiFactory } from '@/data/factories';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type CreateFactoryResult = { factory: ApiFactory };
 
 export default function NewFactoryScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const { gutter } = useResponsive();
   const { activeOrganization, hasPermission } = useAuth();
@@ -197,6 +200,8 @@ function Field({
   keyboardType?: 'default' | 'number-pad';
   maxLength?: number;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -204,7 +209,7 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#8A948D"
+        placeholderTextColor={colors.textMuted}
         style={[styles.input, multiline && styles.inputMultiline]}
         textAlign="right"
         multiline={multiline}
@@ -216,6 +221,8 @@ function Field({
 }
 
 function Toggle({ active, onPress, label }: { active: boolean; onPress: () => void; label: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -228,7 +235,8 @@ function Toggle({ active, onPress, label }: { active: boolean; onPress: () => vo
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: 28, maxWidth: 760 },
@@ -238,7 +246,7 @@ const styles = StyleSheet.create({
   formCard: { marginTop: 18, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16, gap: 12 },
   field: { gap: 6, flex: 1 },
   fieldLabel: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: '#FBFBF9', paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, fontSize: 12, writingDirection: 'rtl' },
+  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.surfaceAlt, paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, fontSize: 12, writingDirection: 'rtl' },
   inputMultiline: { minHeight: 88, textAlignVertical: 'top' },
   row: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
   rowItem: { flex: 1, minWidth: 180 },
@@ -248,7 +256,7 @@ const styles = StyleSheet.create({
   toggleActive: { backgroundColor: colors.greenLight, borderColor: colors.green },
   toggleText: { color: colors.inkSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   toggleTextActive: { color: colors.greenDark },
-  error: { color: '#B42318', fontSize: 10, textAlign: 'right', writingDirection: 'rtl' },
+  error: { color: colors.danger, fontSize: 10, textAlign: 'right', writingDirection: 'rtl' },
   actions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 6 },
   primaryButton: { minHeight: 44, paddingHorizontal: 20, borderRadius: 9, backgroundColor: colors.gold, justifyContent: 'center' },
   primaryButtonText: { color: colors.obsidian, fontSize: 12, fontWeight: '900', writingDirection: 'rtl' },
@@ -259,3 +267,4 @@ const styles = StyleSheet.create({
   noticeTitle: { color: colors.ink, fontSize: 16, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl' },
   noticeBody: { color: colors.muted, fontSize: 11, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

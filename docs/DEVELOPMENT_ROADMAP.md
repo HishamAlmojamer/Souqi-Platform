@@ -1,4 +1,4 @@
-# Souqi Platform أ¢â‚¬â€‌ Development Roadmap & Phase Execution Plan
+# Souqi Platform — Development Roadmap & Phase Execution Plan
 
 **Target:** Upgrade Souqi into a comprehensive AI-powered B2C, B2B, Wholesale, and Industrial Marketplace while preserving 100% of existing platform functionality, data, and Vercel deployability.
 
@@ -20,22 +20,24 @@
 | **Phase 10** | Administration & Analytics | Extended `AdminDashboard` (all new queues, RBAC management, AI usage, financial requests, wholesale approvals) + real-query Analytics & CSV export | **COMPLETED** |
 | **Phase 11** | Security & Testing | RBAC/IDOR security hardening, full unit + API integration test suite (`npm test` + `npm run test:api`), `tsc --noEmit`, `expo lint`, regression verification | **COMPLETED** |
 | **Phase 12** | Deployment & Staging Verification | Vercel build verification (`npm run build:vercel`), `api/index.ts` bundle verification, `.env.staging.example`, deployment readiness checklist, final implementation report | **COMPLETED** |
+| **Phase 13** | Rewards Earning + Focused UI | Admin loyalty earning endpoint, dedicated rewards screen, header navigation entry | **COMPLETED** |
+| **Phase 14** | Navigation, i18n & UI Consistency | Full-route redirect allow-list, grouped/translated header, translated auth flows and shared feedback states, localized text wrappers across screens | **COMPLETED** |
 
 ---
 
 ## Phase Completion Log
 
-### Phase 2 أ¢â‚¬â€‌ Architecture & Database (completed)
+### Phase 2 — Architecture & Database (completed)
 - Added 52-model Prisma schema incl. `Factory`, `FactoryDocument`, `FactoryVerification`, `Certificate`, `WholesaleAccount`, `ManufacturingProject`, `BusinessOrder`, `PaymentTransaction`, `LogisticsProvider`, `QualityInspection`, `FinancialServiceProvider`, `EntrepreneurProfile`, `MarketObservatory`, `Loyalty`, `Review`, `SupportTicket`, `AiConversation`.
 - Incremental migration: `prisma/migrations/20261203180000_industrial_wholesale_ai_expansion/`.
 
-### Phase 3 أ¢â‚¬â€‌ Existing Platform Improvements (completed)
+### Phase 3 — Existing Platform Improvements (completed)
 - `/api/uploads/config` is public again (`server/routes/uploads.ts`).
 - Quote revisions accept `PENDING` and `ACCEPTED` invitations (`server/routes/quotes.ts`).
 - RFQ permission check runs before mutation; attachment object keys are scoped to the org (`server/routes/rfqs.ts`).
 - Evidence file upload implemented end-to-end (`src/data/uploads.ts`, `src/app/orders/[id].tsx`, `POST /api/uploads/presign`, `POST /api/evidence`).
 
-### Phase 4 أ¢â‚¬â€‌ Factory & Supplier Management (completed)
+### Phase 4 — Factory & Supplier Management (completed)
 - Backend: new `server/routes/factories.ts` mounted in `server/index.ts`:
   - `GET /api/factories`, `GET /api/factories/mine`, `GET /api/factories/:id`
   - `POST /api/factories`, `PATCH /api/factories/:id`
@@ -50,7 +52,7 @@
 - Demo mode: factories/certificates added to `src/state/localWorkspace.ts` and `staticFallbackForPath` in `src/state/AuthContext.tsx`.
 - Verification: `npx tsc --noEmit`, `npx tsc -p tsconfig.server.json --noEmit`, `npx eslint <changed files>`, `npm test` (43 passing).
 
-### Phase 5 أ¢â‚¬â€‌ Industrial Marketplace & Discovery (completed)
+### Phase 5 — Industrial Marketplace & Discovery (completed)
 - Backend: new `server/routes/marketplace.ts` mounted in `server/index.ts`:
   - `GET /api/reviews/:targetType/:targetId`, `POST /api/reviews`, `DELETE /api/reviews/:id`
   - `GET /api/entrepreneur/resources`, `POST /api/entrepreneur/resources`, `DELETE /api/entrepreneur/resources/:id`
@@ -62,19 +64,19 @@
 - Demo mode: reviews, resources, plans and observatory entries added to `src/state/localWorkspace.ts` and `staticFallbackForPath` in `src/state/AuthContext.tsx`.
 - Verification: `npx tsc --noEmit`, `npx tsc -p tsconfig.server.json --noEmit`, targeted `npx eslint`, `npm test` (47 passing).
 
-### Phase 6 â€” B2B Wholesale & RFQ (completed)
+### Phase 6 — B2B Wholesale & RFQ (completed)
 - Backend: new `server/routes/wholesale.ts` mounted in `server/index.ts`:
   - `GET /api/wholesale/products`, `GET /api/wholesale/account`, `POST /api/wholesale/accounts`
   - `GET /api/admin/wholesale/accounts`, `PATCH /api/admin/wholesale/accounts/:id`
   - `PUT /api/products/:id/wholesale-tiers`, `GET /api/wholesale/rfqs/:id/comparison`
 - Validation: `wholesaleProductQuerySchema`, `wholesaleAccountApplicationSchema`, `wholesaleAccountDecisionSchema`, `wholesaleAccountQuerySchema`, `replaceWholesaleTiersSchema` in `server/validation.ts`; tier schema enforces positive quantities, `max >= min`, unique `minQuantity`, and BigInt-safe prices.
 - Product detail now returns `wholesalePriceTiers` for tier management and buyer display (`server/routes/products.ts`).
-- UI: `src/data/wholesale.ts`, `src/app/wholesale/index.tsx` (account status/application + tiered catalog), `src/app/admin/wholesale.tsx` (approval queue with tier grant/suspend), `src/app/rfq/[id]/compare.tsx` (quote comparison matrix sorted lowest-first); admin dashboard shortcut `ط­ط³ط§ط¨ط§طھ ط§ظ„ط¬ظ…ظ„ط©`; RFQ detail `ظ…ظ‚ط§ط±ظ†ط© ط§ظ„ط¹ط±ظˆط¶` link; nav link `ط³ظˆظ‚ ط§ظ„ط¬ظ…ظ„ط©`.
+- UI: `src/data/wholesale.ts`, `src/app/wholesale/index.tsx` (account status/application + tiered catalog), `src/app/admin/wholesale.tsx` (approval queue with tier grant/suspend), `src/app/rfq/[id]/compare.tsx` (quote comparison matrix sorted lowest-first); admin dashboard shortcut `حسابات الجملة`; RFQ detail `مقارنة العروض` link; nav link `سوق الجملة`.
 - Demo mode: seeded wholesale products/tiers and account workflow in `src/state/localWorkspace.ts`; fallbacks added in `src/state/AuthContext.tsx`.
 - Negotiation: existing message-thread offer cards (`server/validation.ts` negotiation schemas, `/rfq/[id]/messages`) remain the structured negotiation channel; comparison now surfaces line-level totals per revision.
 - Verification: `npx tsc --noEmit`, `npx tsc -p tsconfig.server.json --noEmit`, targeted `npx eslint`, `npm test` (51 passing).
 
-### Phase 7 â€” Private Label & Manufacturing (completed)
+### Phase 7 — Private Label & Manufacturing (completed)
 - Backend: new `server/routes/manufacturing.ts` mounted in `server/index.ts`:
   - `GET /api/manufacturing/projects`, `POST /api/manufacturing/projects`, `GET/PATCH /api/manufacturing/projects/:id`
   - `POST /api/manufacturing/projects/:id/status` (enforces `MANUFACTURING_PROJECT_TRANSITIONS`)
@@ -82,7 +84,7 @@
   - `GET /api/quality-inspections`, `GET /api/admin/quality-inspections`, `PATCH /api/quality-inspections/:id` (enforces `QUALITY_INSPECTION_TRANSITIONS`)
 - Validation: `manufacturingProjectQuerySchema`, `createManufacturingProjectSchema`, `updateManufacturingProjectSchema`, `manufacturingStatusSchema`, `createQualityInspectionSchema`, `qualityInspectionDecisionSchema`, `qualityInspectionQuerySchema` in `server/validation.ts`.
 - Lifecycle: `MANUFACTURING_PROJECT_TRANSITIONS` and `QUALITY_INSPECTION_TRANSITIONS` added to `server/domain/transitions.ts`.
-- UI: `src/data/manufacturing.ts` (types/labels), `src/app/private-label/index.tsx` (project studio + creation form + factory selection), `src/app/private-label/[id].tsx` (status timeline, lifecycle actions, inspection requests/results), quality inspection queue extended in `src/app/admin/inspections.tsx`; dashboard shortcuts and nav link `ط§ظ„ط¹ظ„ط§ظ…ط© ط§ظ„ط®ط§طµط©`.
+- UI: `src/data/manufacturing.ts` (types/labels), `src/app/private-label/index.tsx` (project studio + creation form + factory selection), `src/app/private-label/[id].tsx` (status timeline, lifecycle actions, inspection requests/results), quality inspection queue extended in `src/app/admin/inspections.tsx`; dashboard shortcuts and nav link `العلامة الخاصة`.
 - Demo mode: seeded manufacturing project + quality inspection in `src/state/localWorkspace.ts`; GET/POST/PATCH handlers and `AuthContext.tsx` fallbacks added.
 - Verification: `npx tsc --noEmit`, `npx tsc -p tsconfig.server.json --noEmit`, targeted `npx eslint`, `npm test` (54 passing).
 
@@ -149,6 +151,40 @@
   - [ ] Run `npm run test:api` against a test database
   - [ ] Verify health endpoint `GET /api/health` returns `database: ok`
 - Final implementation report: All 12 phases complete. Platform includes authentication, organizations, RFQs, quotes, purchase orders, escrow, manufacturing, quality inspections, wholesale, business orders, payments, finance, logistics, loyalty, AI assistant with Gemini, intelligent search, factory recommendations, admin analytics, CSV export, and comprehensive RBAC/IDOR security.
+
+### Phase 13 — Incremental Completion: Rewards Earning + Focused UI (completed)
+- Goal: close the verified backend gap in module 25 (loyalty could redeem but had no earning path) and provide a dedicated, theme-aware screen instead of burying loyalty inside the finance page.
+- API created: `POST /api/admin/loyalty/earn` in `server/routes/finance.ts` — platform-admin only; validates target account, stores an idempotent `EARNED` `RewardTransaction`, increments `pointsBalance`/`lifetimePoints`, recalculates `LoyaltyTier`, writes an `AuditEvent`, and returns the updated ledger. Idempotent replays return the existing account without a second audit event.
+- Validation: `loyaltyEarnSchema` in `server/validation.ts` (UUID account, positive bounded points, reason length, optional reference and idempotency key).
+- UI created: `src/app/rewards/index.tsx` — balance/tier cards, transaction timeline, redemption form for members, and an admin-only point-award form. Uses real APIs via `useApiQuery`/`useApiMutation`, `ApiFeedback`, RTL-aware `lifecycleStyles`, and the shared light/dark theme.
+- Navigation: `src/components/b2b/AppHeader.tsx` gained a `rewards` active key and an authenticated `المكافآت` link.
+- Database changes: none. The phase uses the existing `LoyaltyAccount`, `RewardTransaction`, `LoyaltyTier`, and `RewardTransactionType` schema from the prior additive migration.
+- Tests added: `server/backend.test.ts` now covers earning payload bounds/UUID validation and platform-admin-only authorization via `requirePlatformAdmin`.
+- Modified/created files: `server/validation.ts`, `server/routes/finance.ts`, `server/backend.test.ts`, `src/app/rewards/index.tsx` (new), `src/components/b2b/AppHeader.tsx`, `docs/API_ANALYSIS.md`, `docs/FEATURE_GAP_ANALYSIS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `DEPLOYMENT_STATUS.md`.
+- Verification: `npm test` — 67 tests / 16 suites, 0 failures; `npx tsc --noEmit` — clean; `npx expo lint` — clean.
+- Scope note: automatic accrual from verified order/review events is intentionally not claimed. The admin endpoint records points only for a verified business action. The UI sends a deterministic idempotency key; the server also generates one when omitted, validates that a replayed key belongs to the same account/amount/reason, and serializes concurrent earns so points cannot be lost.
+
+### Phase 14 — Navigation, i18n & UI Consistency (completed)
+- Goal: remove the highest-friction gaps found in the end-to-end audit without changing domain APIs or the Prisma schema.
+- Navigation: `src/data/navigation.ts` allow-list now covers every shipped screen (factories, marketplace, wholesale, private-label, business, finance, rewards, entrepreneur, assistant, notifications, products, supplier portal), normalizes `.`/`..` segments, rejects encoded traversal, and preserves query/fragment suffixes when producing a safe `next` destination.
+- Header: `src/components/b2b/AppHeader.tsx` groups links into primary actions and a translated "More" group; the mobile menu is scrollable with an explicit expanded state. Navigation links, the "More" label and accessibility strings use the language dictionary; the permanent brand wordmark (`سوقي` / `للتصنيع والتوريد`) and role labels remain Arabic source strings (`roleLabel(role, locale)` can localize the latter). Desktop and mobile both expose the secondary group without crowding the bar.
+- i18n: added complete `nav.*`, `feedback.*`, and `auth.*` dictionaries for `ar`, `en`, `zh`, `fr`; login/register now use `t()` for titles, fields, validation messages and accessibility labels instead of hardcoded Arabic. `ApiFeedback` uses the same translated loading/error/retry/empty states.
+- Shared text surface: all screens under `src/app/` and the main dashboard/admin/review components import `Text`/`TextInput` through `src/components/b2b/rn.ts`, so existing Arabic copy is routed through the translation dictionary and receives consistent RTL alignment automatically.
+- Demo mode: no behavioral change; fallback data remains strictly gated by `EXPO_PUBLIC_DEMO_MODE=true`, so production/test runs continue to surface real API failures.
+- Verification: `npm run typecheck`, `npx tsc -p tsconfig.server.json --noEmit`, `npm run lint` and `npm test` (67 tests / 16 suites) all pass.
+- Follow-up not claimed in this phase: per-screen copy is still largely Arabic source text translated through the dictionary rather than individually authored in all four languages; a full translation-content pass remains a separate content task.
+
+### Phase 15 — Release Hardening & Integration Transparency (completed)
+- Goal: make the existing platform reviewable, buildable and deployable without changing the domain model or claiming unverified external integrations.
+- Review: all uncommitted server/frontend/docs changes were reviewed; three server issues and one frontend regression were fixed before committing.
+- Loyalty earning (`server/routes/finance.ts`): per-account advisory lock + atomic `increment` updates prevent lost point updates; tier is derived from the resulting lifetime total. A replayed idempotency key must match account/amount/reason/reference or returns `409 IDEMPOTENCY_KEY_CONFLICT`; a concurrent `P2002` replay returns the committed record instead of a 500.
+- Admin seeding (`scripts/seed-admin.ts`): `ADMIN_PASSWORD` minimum restored to 12 characters, matching README and production guidance.
+- RFQ attachments (`src/app/rfq/new.tsx`): file picking is disabled with an explicit message unless `GET /api/uploads/config` reports `configured: true`, so unconfigured environments cannot create broken RFQs.
+- API versioning (`server/index.ts`): `mountApiRoutes()` mounts every domain router under both `/api/*` and `/api/v1/*`; `/api/v1/health` is an alias of `/api/health`. Auth rate limiting covers both prefixes.
+- Integration transparency (`server/services/integrations.ts`, `server/routes/integrations.ts`): `GET /api/integrations/status` (authenticated) reports `demo`/`sandbox`/`live`/`internal` for payments, storage, email, AI, messaging and logistics, plus `assertIntegrationConfigured()` for future provider-backed paths. No credentials are required for the default demo mode.
+- Routing & native builds: added `src/app/+not-found.tsx` (themed 404 screen) and `eas.json` with base/development/preview/production profiles using Expo SDK 57 conventions (`node: 22.23.3`, `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_DEMO_MODE=false`).
+- Docs harmonized: `docs/API_ANALYSIS.md`, `docs/FEATURE_GAP_ANALYSIS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `README.md` and `DEPLOYMENT_STATUS.md` now describe the real code rather than the earlier architecture proposals.
+- Verification: `npm run build:vercel` completed (Prisma client, server TypeScript and `expo export -p web` → `dist`); `npm run typecheck`, `npx tsc -p tsconfig.server.json`, `npm run lint` and `npm test` pass. `npm run test:api` still requires a dedicated `API_TEST_DATABASE_URL` with migrations applied.
 
 ## Execution Rules per Phase
 

@@ -11,15 +11,29 @@ export const EVIDENCE_MIME_TYPES = [
   'video/mp4',
 ] as const;
 
-export const EVIDENCE_MAX_BYTES = 25 * 1024 * 1024;
+export const RFQ_ATTACHMENT_MIME_TYPES = [
+  'application/pdf',
+  'application/zip',
+  'text/csv',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+] as const;
 
-export type EvidenceUploadCandidate = {
+export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+
+export type UploadCandidate = {
   name: string;
   mimeType: string;
   sizeBytes: number;
   checksum: string;
   upload: (url: string, method: string, headers: Record<string, string>) => Promise<void>;
 };
+
+export type EvidenceUploadCandidate = UploadCandidate;
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
@@ -28,6 +42,14 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   png: 'image/png',
   webp: 'image/webp',
   mp4: 'video/mp4',
+  zip: 'application/zip',
+  csv: 'text/csv',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 function inferMimeType(name: string, declared?: string | null): string {
@@ -46,21 +68,26 @@ async function sha256(data: BufferSource): Promise<string> {
   return `sha256:${toHex(digest)}`;
 }
 
-function assertCandidate(mimeType: string, sizeBytes: number): void {
+function assertCandidate(mimeType: string, sizeBytes: number, allowedMimeTypes: readonly string[]): void {
   if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
-    throw new Error('تعذر قراءة حجم الملف المحدد.');
+    throw new Error('تعذر قراءة حجم الملف أو الملف فارغ.');
   }
-  if (sizeBytes > EVIDENCE_MAX_BYTES) {
-    throw new Error('حجم الملف يتجاوز الحد الأقصى ٢٥ ميغابايت.');
+  if (sizeBytes > UPLOAD_MAX_BYTES) {
+    throw new Error('حجم الملف أكبر من الحد المسموح (25 ميجابايت).');
   }
-  if (!EVIDENCE_MIME_TYPES.includes(mimeType as (typeof EVIDENCE_MIME_TYPES)[number])) {
-    throw new Error('نوع الملف غير مدعوم. المسموح: PDF أو صورة أو فيديو MP4.');
+  if (!allowedMimeTypes.includes(mimeType)) {
+    throw new Error('نوع الملف غير مدعوم لهذا الإجراء.');
   }
 }
 
-export async function pickEvidenceFile(): Promise<EvidenceUploadCandidate | null> {
+type PickOptions = {
+  allowedMimeTypes?: readonly string[];
+};
+
+export async function pickUploadFile(options: PickOptions = {}): Promise<UploadCandidate | null> {
+  const allowedMimeTypes = options.allowedMimeTypes ?? EVIDENCE_MIME_TYPES;
   const result = await DocumentPicker.getDocumentAsync({
-    type: [...EVIDENCE_MIME_TYPES],
+    type: [...allowedMimeTypes],
     copyToCacheDirectory: true,
     multiple: false,
     base64: false,
@@ -70,10 +97,10 @@ export async function pickEvidenceFile(): Promise<EvidenceUploadCandidate | null
   if (!asset) return null;
 
   if (Platform.OS === 'web') {
-    const webFile = asset.file;
-    if (!webFile) throw new Error('تعذر الوصول إلى الملف المحدد.');
+    const webFile = (asset as typeof asset & { file?: File }).file;
+    if (!webFile) throw new Error('تعذر قراءة الملف المحدد.');
     const mimeType = inferMimeType(webFile.name || asset.name, webFile.type || asset.mimeType);
-    assertCandidate(mimeType, webFile.size);
+    assertCandidate(mimeType, webFile.size, allowedMimeTypes);
     const checksum = await sha256(await webFile.arrayBuffer());
     return {
       name: asset.name,
@@ -91,12 +118,12 @@ export async function pickEvidenceFile(): Promise<EvidenceUploadCandidate | null
 
   const file = new ExpoFile(asset.uri);
   if (!file.exists) {
-    throw new Error('تعذر الوصول إلى الملف المحدد.');
+    throw new Error('تعذر قراءة الملف المحدد.');
   }
   const name = file.name || asset.name;
   const mimeType = inferMimeType(name, file.type || asset.mimeType);
   const sizeBytes = file.size;
-  assertCandidate(mimeType, sizeBytes);
+  assertCandidate(mimeType, sizeBytes, allowedMimeTypes);
   const checksum = await sha256(await file.bytes());
 
   return {
@@ -116,4 +143,8 @@ export async function pickEvidenceFile(): Promise<EvidenceUploadCandidate | null
       }
     },
   };
+}
+
+export async function pickEvidenceFile(): Promise<EvidenceUploadCandidate | null> {
+  return pickUploadFile({ allowedMimeTypes: EVIDENCE_MIME_TYPES });
 }

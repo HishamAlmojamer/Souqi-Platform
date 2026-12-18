@@ -1,0 +1,42 @@
+{
+  "build": {
+    "base": {
+      "node": "22.23.3",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://souqi-platform-8imq.vercel.app"
+      }
+    },
+    "development": {
+      "extends": "base",
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://localhost:4100",
+        "EXPO_PUBLIC_DEMO_MODE": "false"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://souqi-staging.vercel.app",
+        "EXPO_PUBLIC_DEMO_MODE": "false"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://souqi-platform-8imq.vercel.app",
+        "EXPO_PUBLIC_DEMO_MODE": "false"
+      }
+    }
+  }
+}

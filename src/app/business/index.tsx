@@ -1,12 +1,11 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, useApiMutation, useApiQuery } from '@/data/api';
 import type { ApiProduct } from '@/data/api';
@@ -20,9 +19,13 @@ import {
 } from '@/data/business';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type ProductsPayload = { products: ApiProduct[] };
 
 export default function BusinessOrdersScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { activeOrganization, hasPermission } = useAuth();
   const { gutter } = useResponsive();
   const organizationId = activeOrganization?.id;
@@ -49,16 +52,16 @@ export default function BusinessOrdersScreen() {
     setFormError('');
     setNotice('');
     if (!organizationId) {
-      setFormError('ط§ط®طھط± ظ…ط¤ط³ط³ط© ظ‚ط¨ظ„ ط¥ظ†ط´ط§ط، ط£ظ…ط± ط§ظ„ط¹ظ…ظ„.');
+      setFormError('اختر مؤسسة قبل إنشاء أمر العمل.');
       return;
     }
     if (!selectedProduct) {
-      setFormError('ط§ط®طھط± ظ…ظ†طھط¬ط§ظ‹ ظ…ظ† ط§ظ„ظƒطھط§ظ„ظˆط¬.');
+      setFormError('اختر منتجاً من الكتالوج.');
       return;
     }
     const parsedQuantity = Number(quantity);
     if (!Number.isFinite(parsedQuantity) || parsedQuantity < selectedProduct.minOrderQuantity) {
-      setFormError(`ط§ظ„ط­ط¯ ط§ظ„ط£ط¯ظ†ظ‰ ظ„ظ„ط·ظ„ط¨ ظ‡ظˆ ${selectedProduct.minOrderQuantity}.`);
+      setFormError(`الحد الأدنى للطلب هو ${selectedProduct.minOrderQuantity}.`);
       return;
     }
     const unitPriceCents = Number(selectedProduct.priceCents ?? 0);
@@ -82,13 +85,13 @@ export default function BusinessOrdersScreen() {
           ],
         },
       });
-      setNotice(`طھظ… ط¥ظ†ط´ط§ط، ط£ظ…ط± ط§ظ„ط¹ظ…ظ„ ${result.order.orderNumber}.`);
+      setNotice(`تم إنشاء أمر العمل ${result.order.orderNumber}.`);
       setQuantity('');
       setNotes('');
       setProductId(null);
       setShowForm(false);
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : 'طھط¹ط°ط± ط¥ظ†ط´ط§ط، ط£ظ…ط± ط§ظ„ط¹ظ…ظ„.');
+      setFormError(cause instanceof Error ? cause.message : 'تعذر إنشاء أمر العمل.');
     }
   };
 
@@ -100,9 +103,9 @@ export default function BusinessOrdersScreen() {
           <View style={styles.headingRow}>
             <View style={styles.headingCopy}>
               <Text style={styles.kicker}>Business Orders & Payments</Text>
-              <Text style={styles.pageTitle}>ط£ظˆط§ظ…ط± ط§ظ„ط£ط¹ظ…ط§ظ„ ظˆط§ظ„ظ…ط¯ظپظˆط¹ط§طھ</Text>
+              <Text style={styles.pageTitle}>أوامر الأعمال والمدفوعات</Text>
               <Text style={styles.pageSubtitle}>
-                ط£ظ†ط´ط¦ ط£ظˆط§ظ…ط± ط´ط±ط§ط، طھط¬ط§ط±ظٹط©طŒ طھط§ط¨ط¹ ط­ط§ظ„ط© ط§ظ„ط¯ظپط¹ ظˆط§ظ„طھط³ظ„ظٹظ…طŒ ظˆط£ط¯ط± ط¹ظ…ظ„ظٹط§طھ ط§ظ„ط´ط­ظ† ظ…ظ† ظ…ظƒط§ظ† ظˆط§ط­ط¯.
+                أنشئ أوامر شراء تجارية، تابع حالة الدفع والتسليم، وأدر عمليات الشحن من مكان واحد.
               </Text>
             </View>
             {canManage ? (
@@ -111,7 +114,7 @@ export default function BusinessOrdersScreen() {
                 onPress={() => setShowForm((open) => !open)}
                 style={styles.primaryButton}
               >
-                <Text style={styles.primaryButtonText}>{showForm ? 'ط¥ط؛ظ„ط§ظ‚ ط§ظ„ظ†ظ…ظˆط°ط¬' : 'ط£ظ…ط± ط¹ظ…ظ„ ط¬ط¯ظٹط¯'}</Text>
+                <Text style={styles.primaryButtonText}>{showForm ? 'إغلاق النموذج' : 'أمر عمل جديد'}</Text>
               </MotionPressable>
             ) : null}
           </View>
@@ -120,8 +123,8 @@ export default function BusinessOrdersScreen() {
 
           {showForm && canManage ? (
             <View style={styles.panel}>
-              <Text style={styles.panelTitle}>ط¥ظ†ط´ط§ط، ط£ظ…ط± ط¹ظ…ظ„</Text>
-              <Text style={styles.label}>ظ†ظˆط¹ ط§ظ„ط£ظ…ط±</Text>
+              <Text style={styles.panelTitle}>إنشاء أمر عمل</Text>
+              <Text style={styles.label}>نوع الأمر</Text>
               <View style={styles.chipRow}>
                 {BUSINESS_ORDER_TYPES.map((type) => (
                   <MotionPressable
@@ -135,7 +138,7 @@ export default function BusinessOrdersScreen() {
                   </MotionPressable>
                 ))}
               </View>
-              <Text style={styles.label}>ط§ظ„ظ…ظ†طھط¬</Text>
+              <Text style={styles.label}>المنتج</Text>
               {products.length ? (
                 <View style={styles.chipRow}>
                   {products.slice(0, 12).map((product) => (
@@ -151,19 +154,19 @@ export default function BusinessOrdersScreen() {
                   ))}
                 </View>
               ) : (
-                <Text style={styles.empty}>ظ„ط§ طھظˆط¬ط¯ ظ…ظ†طھط¬ط§طھ ظ…طھط§ط­ط© ظ„ظ„ط·ظ„ط¨ ط­ط§ظ„ظٹط§ظ‹.</Text>
+                <Text style={styles.empty}>لا توجد منتجات متاحة للطلب حالياً.</Text>
               )}
-              <Field label="ط§ظ„ظƒظ…ظٹط©" value={quantity} onChangeText={setQuantity} placeholder={selectedProduct ? String(selectedProduct.minOrderQuantity) : '100'} keyboardType="numeric" />
-              <Field label="ظ…ظ„ط§ط­ط¸ط§طھ" value={notes} onChangeText={setNotes} placeholder="ط´ط±ظˆط· ط§ظ„طھط³ظ„ظٹظ… ط£ظˆ ط§ظ„طھط؛ظ„ظٹظپ" multiline />
+              <Field label="الكمية" value={quantity} onChangeText={setQuantity} placeholder={selectedProduct ? String(selectedProduct.minOrderQuantity) : '100'} keyboardType="numeric" />
+              <Field label="ملاحظات" value={notes} onChangeText={setNotes} placeholder="شروط التسليم أو التغليف" multiline />
               {formError ? <FeedbackBanner text={formError} tone="error" /> : null}
               <MotionPressable accessibilityRole="button" onPress={() => void submit()} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonText}>{createOrder.isPending ? 'ط¬ط§ط±ظچ ط§ظ„ط¥ظ†ط´ط§ط،â€¦' : 'طھط£ظƒظٹط¯ ط§ظ„ط£ظ…ط±'}</Text>
+                <Text style={styles.primaryButtonText}>{createOrder.isPending ? 'جارٍ الإنشاء…' : 'تأكيد الأمر'}</Text>
               </MotionPressable>
             </View>
           ) : null}
 
-          {ordersQuery.isLoading ? <Text style={styles.empty}>ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط£ظˆط§ظ…ط± ط§ظ„ط¹ظ…ظ„â€¦</Text> : null}
-          {!ordersQuery.isLoading && !orders.length ? <Text style={styles.empty}>ظ„ط§ طھظˆط¬ط¯ ط£ظˆط§ظ…ط± ط¹ظ…ظ„ ط¨ط¹ط¯.</Text> : null}
+          {ordersQuery.isLoading ? <Text style={styles.empty}>جارٍ تحميل أوامر العمل…</Text> : null}
+          {!ordersQuery.isLoading && !orders.length ? <Text style={styles.empty}>لا توجد أوامر عمل بعد.</Text> : null}
 
           <View style={styles.list}>
             {orders.map((order) => (
@@ -174,11 +177,11 @@ export default function BusinessOrdersScreen() {
                     <StatusPill label={orderStatusMeta[order.status].label} tone={orderStatusMeta[order.status].tone} small />
                   </View>
                   <Text style={styles.meta}>
-                    {orderTypeLabels[order.orderType]} آ· {order.sellerOrg?.displayName ?? 'ظ…ظˆط±ظ‘ط¯'} آ· {formatDate(order.createdAt)}
+                    {orderTypeLabels[order.orderType]} · {order.sellerOrg?.displayName ?? 'مورّد'} · {formatDate(order.createdAt)}
                   </Text>
                   <View style={styles.cardFooter}>
                     <Text style={styles.amount}>{formatMoney(order.totalCents, order.currency)}</Text>
-                    <Text style={styles.meta}>{order.items?.length ?? 0} ط¨ظ†ط¯</Text>
+                    <Text style={styles.meta}>{order.items?.length ?? 0} بند</Text>
                   </View>
                 </MotionPressable>
               </Link>
@@ -205,6 +208,8 @@ function Field({
   multiline?: boolean;
   keyboardType?: 'default' | 'numeric';
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -221,7 +226,8 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surfaceAlt },
   page: { paddingVertical: 28 },
   content: { ...containerStyle, gap: 18 },
@@ -252,3 +258,4 @@ const styles = StyleSheet.create({
   cardFooter: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   amount: { color: colors.accentDark, fontSize: 15, fontWeight: '800', writingDirection: 'rtl' },
 });
+}

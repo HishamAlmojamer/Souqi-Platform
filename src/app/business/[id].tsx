@@ -1,13 +1,15 @@
+import { useMemo } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, useApiMutation, useApiQuery } from '@/data/api';
+import { useTheme } from '@/state/ThemeContext';
+
 import {
   ORDER_NEXT_STATUSES,
   orderStatusMeta,
@@ -21,6 +23,8 @@ import {
 type OrderPayload = { order: ApiBusinessOrder };
 
 export default function BusinessOrderDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const orderId = Array.isArray(params.id) ? params.id[0] : params.id;
@@ -150,6 +154,8 @@ export default function BusinessOrderDetailScreen() {
 }
 
 function Detail({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -158,7 +164,8 @@ function Detail({ label, value, strong }: { label: string; value: string; strong
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surfaceAlt },
   page: { paddingVertical: 28 },
   content: { ...containerStyle, gap: 16 },
@@ -189,3 +196,4 @@ const styles = StyleSheet.create({
   paymentCopy: { gap: 2 },
   empty: { color: colors.textMuted, fontSize: 12, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

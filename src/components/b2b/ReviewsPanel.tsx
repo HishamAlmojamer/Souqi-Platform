@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from '@/components/b2b/rn';
 
 import { ApiFeedback } from './ApiFeedback';
 import { MotionPressable } from './motion';

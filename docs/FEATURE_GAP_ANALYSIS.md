@@ -4,7 +4,11 @@
 
 ---
 
-## 1. Module-by-Module Gap Matrix (30 Target Modules)
+## Verification Update — 2026-12-16
+
+The matrix below is the original pre-implementation baseline. It is kept for traceability, but several rows are now stale: Phases 4–10 in [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) added real routes and screens for wholesale, private label, finance, entrepreneur center, Gemini AI, intelligent search, factory recommendations, market observatory and reviews; Phase 13 added the loyalty screen and admin earn endpoint; Phase 14 completed navigation/i18n hardening; Phase 15 added `/api/v1/*` aliases, integration status reporting, a themed 404 screen and EAS build profiles. The remaining verified gap is a true real-time messaging transport: negotiation currently uses REST with short polling (8s threads, 4s messages) and no WebSocket/SSE. External escrow, logistics, R2, Resend and Gemini integrations remain documented demo/sandbox/directory workflows unless provider credentials and webhook verification are configured; `GET /api/integrations/status` reports the active mode.
+
+## 1. Module-by-Module Gap Matrix (30 Target Modules — historical baseline)
 
 | # | Target Module | Current State in Repo | Gap & Required Implementation |
 |---|---|---|---|
@@ -32,7 +36,7 @@
 | 22 | **Intelligent Product Search** | Missing (basic SQL `ILIKE` only) | Add semantic/intent-aware search service combining PostgreSQL filtering + Gemini query expansion/ranking with explainable reasons |
 | 23 | **Factory Recommendation Engine** | Missing (spec'd in `docs/b2b-manufacturing-platform.md` §6.1) | Implement deterministic eligibility filter + explainable weighted scorer (`capability`, `capacity`, `MOQ`, `leadTime`, `geography`, `verifiedQuality`) + AI summary |
 | 24 | **Market Observatory** | Missing | Add `MarketObservatory` analytics backed by real platform aggregations (demand by industry, lead-time trends, quote benchmarks, verified factory index) |
-| 25 | **Rewards and Loyalty** | Missing | Add `LoyaltyAccount` & `RewardTransaction` ledger (points on verified milestones, completed orders, reviews, tier badges) |
+| 25 | **Rewards and Loyalty** | Implemented (`LoyaltyAccount`, `RewardTransaction`, `/api/loyalty*`, `/rewards`) | Admin award endpoint `POST /api/admin/loyalty/earn` now records idempotent `EARNED` entries, recalculates tier, writes audit events, and exposes an admin UI. Automatic accrual from completed orders/reviews remains a future hook. |
 | 26 | **Real-time Messaging** | Partial (polling every 4–8s in `messages.ts`) | Enhance polling/SSE-compatible incremental sync (`after` cursor), unread badges, offer actions, and thread attachment/context linking |
 | 27 | **Notification Center** | Existing (`notifications.ts`, `/notifications`) | Add notification preferences, deep links for all new modules, and Outbox handlers for new domain events |
 | 28 | **Reviews and Reputation** | Missing | Add `Review` model (verified-transaction-gated ratings for factories, products, logistics, quality) with aggregated reputation scores |
@@ -45,5 +49,5 @@
 
 1. **Roles (Step 5):** Need all 14 roles modeled cleanly across platform-level roles (`Super Admin`, `Administrator`, `Support Agent`, `Quality Inspector`, `Logistics Provider`) and organization/business roles (`Customer`, `Trader`, `Wholesaler`, `Factory Owner`, `Factory Manager`, `Supplier`, `Manufacturer`, `Importer`, `Exporter`) while keeping existing `BUYER`/`SUPPLIER` & `OWNER`/`ADMIN`/`MEMBER`/`QUALITY` backward-compatible.
 2. **Bilingual AR (RTL) + EN (LTR) (Step 8):** Current frontend hardcodes Arabic strings and `writingDirection: 'rtl'`. Need a clean i18n context (`ar` default RTL, `en` LTR toggle) across shared shell, navigation, and new/upgraded screens.
-3. **API Versioning & Modularity (Step 10):** Add `/api/v1/*` alongside existing `/api/*` compatibility routes.
+3. ~~**API Versioning & Modularity (Step 10)**~~ — **Resolved in Phase 15**: all domain routers are mounted at both `/api/v1/*` and `/api/*` by `mountApiRoutes()` in `server/index.ts`.
 4. **Testing & CI (Step 11):** Fix `api.test.ts` failure on `/uploads/config`, add comprehensive unit + HTTP integration tests for all new modules, and verify `expo export -p web` + Vercel handler compatibility.

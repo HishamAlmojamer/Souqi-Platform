@@ -1,14 +1,15 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, useEntranceStyle } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatNumber, supplierCapabilities, useApiQuery, type ApiSupplier } from '@/data/api';
+
+import { useTheme } from '@/state/ThemeContext';
 
 const countryLabels: Record<string, string> = {
   SA: 'السعودية',
@@ -32,6 +33,8 @@ const sortLabels: Record<SortOption, string> = {
 };
 
 export default function SuppliersDashboardScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { isDesktop, gutter } = useResponsive();
   const wide = isDesktop;
   const [search, setSearch] = useState('');
@@ -270,6 +273,8 @@ export default function SuppliersDashboardScreen() {
 }
 
 function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string; value: string; detail: string; accent: 'green' | 'amber' | 'blue' | 'ink'; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const accentColor = accent === 'green' ? colors.green : accent === 'amber' ? colors.amber : accent === 'blue' ? colors.blue : colors.inkSoft;
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
@@ -284,16 +289,20 @@ function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string
   );
 }
 
-function MetricMini({ label, value }: { label: string; value: string }) {
+function MetricMini({ label, value }: { label: string; value: string }) {  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.metricMini}>
-      <Text style={styles.metricMiniLabel}>{label}</Text>
+      <Text style={styles.metricMiniLabel}>{label}
+</Text>
       <Text style={styles.metricMiniValue}>{value}</Text>
     </View>
   );
 }
 
 function ActionRow({ href, label, description }: { href: string; label: string; description: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Link href={href as any} asChild>
       <MotionPressable accessibilityRole="link" style={styles.actionRow}>
@@ -304,7 +313,8 @@ function ActionRow({ href, label, description }: { href: string; label: string; 
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -321,7 +331,7 @@ const styles = StyleSheet.create({
   metricAccent: { width: 6, height: 6, borderRadius: 3 },
   metricLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', writingDirection: 'rtl' },
   metricValue: { color: colors.ink, fontSize: 25, fontWeight: '900', marginTop: 12, textAlign: 'right' },
-  metricDetail: { color: '#849088', fontSize: 9, marginTop: 4, writingDirection: 'rtl' },
+  metricDetail: { color: colors.textMuted, fontSize: 9, marginTop: 4, writingDirection: 'rtl' },
   grid: { marginTop: 24, gap: 18 },
   gridWide: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start' },
   mainColumn: { flex: 1.5, minWidth: 280 },
@@ -335,14 +345,14 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 10, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
   badge: { minHeight: 24, paddingHorizontal: 8, borderRadius: 6, justifyContent: 'center' },
   badgeVerified: { backgroundColor: colors.greenLight },
-  badgeDraft: { backgroundColor: '#F5F4EE' },
+  badgeDraft: { backgroundColor: colors.surfaceAlt },
   badgeText: { fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   badgeTextVerified: { color: colors.greenDark },
   chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  chip: { backgroundColor: '#F4F5F1', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
+  chip: { backgroundColor: colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   chipText: { color: colors.inkSoft, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 16 },
-  metricMini: { minWidth: 90, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 8 },
+  metricMini: { minWidth: 90, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 8 },
   metricMiniLabel: { color: colors.muted, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
   metricMiniValue: { color: colors.ink, fontSize: 11, fontWeight: '800', marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
   cardFooter: { marginTop: 16, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
@@ -352,16 +362,16 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 15, marginBottom: 14 },
   panelTitle: { color: colors.ink, fontSize: 15, fontWeight: '900', marginBottom: 12, textAlign: 'right', writingDirection: 'rtl' },
   compareTable: { gap: 10 },
-  compareRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: '#EFF1EC' },
+  compareRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
   compareName: { flex: 1, color: colors.ink, fontSize: 10, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl' },
   compareValue: { color: colors.inkSoft, fontSize: 10, fontWeight: '800' },
   panelEmpty: { color: colors.muted, fontSize: 9, writingDirection: 'rtl' },
   actionList: { gap: 12 },
-  actionRow: { backgroundColor: '#F7F8F5', borderRadius: 9, padding: 10 },
+  actionRow: { backgroundColor: colors.surfaceAlt, borderRadius: 9, padding: 10 },
   actionLabel: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   actionDescription: { color: colors.muted, fontSize: 9, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
   filterPanel: { marginTop: 18, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 14 },
-  searchBox: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', paddingHorizontal: 12 },
+  searchBox: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', paddingHorizontal: 12 },
   searchGlyph: { color: colors.green, fontSize: 20, marginLeft: 8 },
   searchInput: { flex: 1, paddingVertical: 8, color: colors.ink, fontSize: 11, writingDirection: 'rtl' },
   filterRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 12 },
@@ -372,11 +382,12 @@ const styles = StyleSheet.create({
   filterChip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   filterChipActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   filterChipText: { color: colors.inkSoft, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
-  filterChipTextActive: { color: '#FFFFFF' },
+  filterChipTextActive: { color: colors.onDark },
   countryRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 12, paddingVertical: 2 },
-  countryChip: { minHeight: 32, paddingHorizontal: 11, borderRadius: 7, backgroundColor: '#F4F5F1', alignItems: 'center', justifyContent: 'center' },
+  countryChip: { minHeight: 32, paddingHorizontal: 11, borderRadius: 7, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   countryChipActive: { backgroundColor: colors.goldLight },
   countryChipText: { color: colors.inkSoft, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   countryChipTextActive: { color: colors.goldDeep, fontWeight: '900' },
   resultCount: { color: colors.muted, fontSize: 9, textAlign: 'right', writingDirection: 'rtl', marginTop: 11 },
 });
+}

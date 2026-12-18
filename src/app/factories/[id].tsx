@@ -1,13 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
 import { ReviewsPanel } from '@/components/b2b/ReviewsPanel';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { errorMessage, formatDate, formatNumber, statusInfo, useApiQuery, VERIFICATION_STATUS } from '@/data/api';
 import {
@@ -23,9 +22,13 @@ import {
 import { pickEvidenceFile } from '@/data/uploads';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type FactoryPayload = { factory: ApiFactory; canManage: boolean };
 
 export default function FactoryDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const params = useLocalSearchParams<{ id: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
   const router = useRouter();
@@ -156,6 +159,8 @@ export default function FactoryDetailScreen() {
 }
 
 function ManagePanel({ factory, onChanged }: { factory: ApiFactory; onChanged: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { apiFetch } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -412,24 +417,31 @@ function ManagePanel({ factory, onChanged }: { factory: ApiFactory; onChanged: (
 }
 
 function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.statCard}>
       <Text style={styles.statLabel}>{label}</Text>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statDetail}>{detail}</Text>
-    </View>
+ 
+   </View>
   );
 }
 
-function Capability({ active, label }: { active: boolean; label: string }) {
+function Capability({ active, label }: { active: boolean; label: string }) {  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.capability, active && styles.capabilityActive]}>
+
       <Text style={[styles.capabilityText, active && styles.capabilityTextActive]}>{label}</Text>
     </View>
   );
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -439,6 +451,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 function CertificateRow({ certificate }: { certificate: ApiCertificate }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const status = statusInfo(CERTIFICATE_STATUS, certificate.status);
   return (
     <View style={styles.certificateRow}>
@@ -454,6 +468,8 @@ function CertificateRow({ certificate }: { certificate: ApiCertificate }) {
 }
 
 function Toggle({ active, onPress, label }: { active: boolean; onPress: () => void; label: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -481,6 +497,8 @@ function Field({
   multiline?: boolean;
   keyboardType?: 'default' | 'number-pad';
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -488,7 +506,7 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#8A948D"
+        placeholderTextColor={colors.textMuted}
         style={[styles.input, multiline && styles.inputMultiline]}
         textAlign="right"
         multiline={multiline}
@@ -503,7 +521,8 @@ function numberOrNull(value: string): number | null {
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -517,7 +536,7 @@ const styles = StyleSheet.create({
   statCard: { flexGrow: 1, flexBasis: 160, minHeight: 104, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 9, padding: 14 },
   statLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', writingDirection: 'rtl' },
   statValue: { color: colors.ink, fontSize: 22, fontWeight: '900', marginTop: 10, textAlign: 'right' },
-  statDetail: { color: '#849088', fontSize: 9, marginTop: 4, writingDirection: 'rtl' },
+  statDetail: { color: colors.textMuted, fontSize: 9, marginTop: 4, writingDirection: 'rtl' },
   grid: { marginTop: 20, gap: 16 },
   gridWide: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start' },
   mainColumn: { flex: 1.5, minWidth: 280, gap: 14 },
@@ -528,7 +547,7 @@ const styles = StyleSheet.create({
   subTitle: { color: colors.inkSoft, fontSize: 11, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl', marginBottom: 8 },
   bodyText: { color: colors.inkSoft, fontSize: 11, lineHeight: 19, textAlign: 'right', writingDirection: 'rtl', marginTop: 8 },
   chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { backgroundColor: '#F4F5F1', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
+  chip: { backgroundColor: colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   chipText: { color: colors.inkSoft, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   capabilityRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 12 },
   capability: { borderRadius: 7, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 9, paddingVertical: 4 },
@@ -536,11 +555,11 @@ const styles = StyleSheet.create({
   capabilityText: { color: colors.muted, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   capabilityTextActive: { color: colors.greenDark },
   detailRows: { marginTop: 14, gap: 8 },
-  detailRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderBottomWidth: 1, borderBottomColor: '#EFF1EC', paddingBottom: 6 },
+  detailRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 6 },
   detailLabel: { color: colors.muted, fontSize: 9, writingDirection: 'rtl' },
   detailValue: { color: colors.ink, fontSize: 10, fontWeight: '700', textAlign: 'left', writingDirection: 'rtl' },
   list: { gap: 8 },
-  productRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 9 },
+  productRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 9 },
   productCopy: { flex: 1, alignItems: 'flex-end' },
   productTitle: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   productLead: { color: colors.goldDeep, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
@@ -548,17 +567,17 @@ const styles = StyleSheet.create({
   emptyText: { color: colors.muted, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', paddingVertical: 6 },
   badge: { minHeight: 24, paddingHorizontal: 8, borderRadius: 6, justifyContent: 'center' },
   badgeVerified: { backgroundColor: colors.greenLight },
-  badgeDraft: { backgroundColor: '#F5F4EE' },
+  badgeDraft: { backgroundColor: colors.surfaceAlt },
   badgeText: { fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   badgeTextVerified: { color: colors.greenDark },
-  certificateRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 9 },
+  certificateRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 9 },
   divider: { height: 1, backgroundColor: colors.line, marginVertical: 14 },
   form: { gap: 10 },
   formRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
   formItem: { flex: 1, minWidth: 140 },
   field: { gap: 5, flex: 1 },
   fieldLabel: { color: colors.inkSoft, fontSize: 9, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  input: { minHeight: 40, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: '#FBFBF9', paddingHorizontal: 11, paddingVertical: 7, color: colors.ink, fontSize: 11, writingDirection: 'rtl' },
+  input: { minHeight: 40, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.surfaceAlt, paddingHorizontal: 11, paddingVertical: 7, color: colors.ink, fontSize: 11, writingDirection: 'rtl' },
   inputMultiline: { minHeight: 74, textAlignVertical: 'top' },
   toggleRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 },
   toggle: { minHeight: 34, paddingHorizontal: 11, borderRadius: 7, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
@@ -573,15 +592,16 @@ const styles = StyleSheet.create({
   smallButtonText: { color: colors.goldDeep, fontSize: 9, fontWeight: '900', writingDirection: 'rtl' },
   buttonDisabled: { opacity: 0.55 },
   kindRow: { flexDirection: 'row-reverse', gap: 7, paddingVertical: 8 },
-  kindChip: { minHeight: 32, paddingHorizontal: 11, borderRadius: 7, backgroundColor: '#F4F5F1', justifyContent: 'center' },
+  kindChip: { minHeight: 32, paddingHorizontal: 11, borderRadius: 7, backgroundColor: colors.surfaceAlt, justifyContent: 'center' },
   kindChipActive: { backgroundColor: colors.goldLight },
   kindChipText: { color: colors.inkSoft, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   kindChipTextActive: { color: colors.goldDeep, fontWeight: '900' },
-  documentRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 9 },
+  documentRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 9 },
   documentDate: { color: colors.muted, fontSize: 8, writingDirection: 'rtl' },
   verificationRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   verificationStatus: { color: colors.ink, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   hint: { color: colors.muted, fontSize: 8, textAlign: 'right', writingDirection: 'rtl', marginTop: 6 },
-  error: { color: '#B42318', fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 10 },
+  error: { color: colors.danger, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 10 },
   success: { color: colors.greenDark, fontSize: 10, textAlign: 'right', writingDirection: 'rtl', marginTop: 10 },
 });
+}

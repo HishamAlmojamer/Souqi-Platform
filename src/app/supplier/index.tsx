@@ -1,11 +1,11 @@
+import { useMemo } from 'react';
 import { Link } from 'expo-router';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, useEntranceStyle } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import {
   formatDate,
@@ -14,6 +14,8 @@ import {
   type ApiRfqInvitation,
 } from '@/data/api';
 import { useAuth } from '@/state/AuthContext';
+
+import { useTheme } from '@/state/ThemeContext';
 
 type InvitationsPayload = { invitations: ApiRfqInvitation[] };
 
@@ -25,6 +27,8 @@ const invitationLabels: Record<string, string> = {
 };
 
 export default function SupplierGatewayScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { gutter } = useResponsive();
   const { account } = useAuth();
   const invitationsQuery = useApiQuery<InvitationsPayload>('/api/supplier-invitations?pageSize=100');
@@ -111,16 +115,21 @@ export default function SupplierGatewayScreen() {
 }
 
 function Metric({ label, value, delay = 0 }: { label: string; value: string; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
     <Animated.View style={[styles.metric, entranceStyle]}>
       <Text style={styles.metricLabel}>{label}</Text>
       <Text style={styles.metricValue}>{value}</Text>
-    </Animated.View>
+ 
+   </Animated.View>
   );
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel}>{label}</Text>
@@ -129,7 +138,8 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -158,9 +168,10 @@ const styles = StyleSheet.create({
   badgeTextPending: { color: colors.amber },
   badgeTextAccepted: { color: colors.greenDark },
   facts: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 15 },
-  fact: { flex: 1, minWidth: 100, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 9 },
+  fact: { flex: 1, minWidth: 100, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 9 },
   factLabel: { color: colors.muted, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
   factValue: { color: colors.ink, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl', marginTop: 5 },
   action: { color: colors.greenDark, fontSize: 11, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl', marginTop: 16 },
   actionHit: { minHeight: 44, justifyContent: 'center' },
 });
+}

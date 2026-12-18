@@ -1,12 +1,11 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, useEntranceStyle } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatNumber, statusInfo, useApiQuery, VERIFICATION_STATUS } from '@/data/api';
 import {
@@ -16,12 +15,16 @@ import {
 } from '@/data/factories';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 type FactoriesPayload = { factories: ApiFactory[] };
 
 const verifiedStatuses = ['APPROVED', 'AUDITED_SUPPLIER'];
 const visibleStatuses = ['SUBMITTED', 'IN_REVIEW', 'PENDING_AUDIT', 'APPROVED', 'AUDITED_SUPPLIER'];
 
 export default function FactoriesScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { isDesktop, gutter } = useResponsive();
   const { activeOrganization, hasPermission } = useAuth();
   const [search, setSearch] = useState('');
@@ -207,6 +210,8 @@ export default function FactoriesScreen() {
 }
 
 function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string; value: string; detail: string; accent: 'green' | 'amber' | 'blue' | 'ink'; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const accentColor = accent === 'green' ? colors.green : accent === 'amber' ? colors.amber : accent === 'blue' ? colors.blue : colors.inkSoft;
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
@@ -222,6 +227,8 @@ function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string
 }
 
 function MetricMini({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.metricMini}>
       <Text style={styles.metricMiniLabel}>{label}</Text>
@@ -231,6 +238,8 @@ function MetricMini({ label, value }: { label: string; value: string }) {
 }
 
 function Capability({ active, label }: { active: boolean; label: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.capability, active && styles.capabilityActive]}>
       <Text style={[styles.capabilityText, active && styles.capabilityTextActive]}>{label}</Text>
@@ -238,7 +247,8 @@ function Capability({ active, label }: { active: boolean; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 30 },
   content: { ...containerStyle, paddingTop: 28 },
@@ -255,15 +265,15 @@ const styles = StyleSheet.create({
   metricAccent: { width: 6, height: 6, borderRadius: 3 },
   metricLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', writingDirection: 'rtl' },
   metricValue: { color: colors.ink, fontSize: 25, fontWeight: '900', marginTop: 12, textAlign: 'right' },
-  metricDetail: { color: '#849088', fontSize: 9, marginTop: 4, writingDirection: 'rtl' },
+  metricDetail: { color: colors.textMuted, fontSize: 9, marginTop: 4, writingDirection: 'rtl' },
   panel: { marginTop: 22, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 15 },
   sectionTitle: { color: colors.ink, fontSize: 16, fontWeight: '900', marginBottom: 12, textAlign: 'right', writingDirection: 'rtl' },
   list: { gap: 10 },
-  mineRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: '#F7F9F5', borderRadius: 9, padding: 11 },
+  mineRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: 9, padding: 11 },
   mineCopy: { flex: 1, alignItems: 'flex-end' },
   mineBadge: { color: colors.goldDeep, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   filterPanel: { marginTop: 18, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 14 },
-  searchBox: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FBFBF9', borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', paddingHorizontal: 12 },
+  searchBox: { minHeight: 44, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceAlt, borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', paddingHorizontal: 12 },
   searchGlyph: { color: colors.green, fontSize: 20, marginLeft: 8 },
   searchInput: { flex: 1, paddingVertical: 8, color: colors.ink, fontSize: 11, writingDirection: 'rtl' },
   filterRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 },
@@ -281,11 +291,11 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 10, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
   badge: { minHeight: 24, paddingHorizontal: 8, borderRadius: 6, justifyContent: 'center' },
   badgeVerified: { backgroundColor: colors.greenLight },
-  badgeDraft: { backgroundColor: '#F5F4EE' },
+  badgeDraft: { backgroundColor: colors.surfaceAlt },
   badgeText: { fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   badgeTextVerified: { color: colors.greenDark },
   chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  chip: { backgroundColor: '#F4F5F1', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
+  chip: { backgroundColor: colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   chipText: { color: colors.inkSoft, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   capabilityRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 14 },
   capability: { borderRadius: 7, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 9, paddingVertical: 4 },
@@ -293,7 +303,7 @@ const styles = StyleSheet.create({
   capabilityText: { color: colors.muted, fontSize: 9, fontWeight: '700', writingDirection: 'rtl' },
   capabilityTextActive: { color: colors.greenDark },
   statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 15 },
-  metricMini: { minWidth: 90, backgroundColor: '#F7F9F5', borderRadius: 8, padding: 8 },
+  metricMini: { minWidth: 90, backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 8 },
   metricMiniLabel: { color: colors.muted, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
   metricMiniValue: { color: colors.ink, fontSize: 11, fontWeight: '800', marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
   cardFooter: { marginTop: 16, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
@@ -301,3 +311,4 @@ const styles = StyleSheet.create({
   primaryButton: { minHeight: 38, paddingHorizontal: 12, borderRadius: 8, backgroundColor: colors.gold, justifyContent: 'center' },
   primaryButtonText: { color: colors.obsidian, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
 });
+}

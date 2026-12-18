@@ -1,16 +1,20 @@
+import { useMemo } from 'react';
 import { Link, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, formatNumber, useApiQuery } from '@/data/api';
 import type { ApiWholesaleComparison } from '@/data/wholesale';
 
+import { useTheme } from '@/state/ThemeContext';
+
 export default function RfqComparisonScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { gutter } = useResponsive();
   const comparisonQuery = useApiQuery<ApiWholesaleComparison>(id ? `/api/wholesale/rfqs/${id}/comparison` : null);
@@ -24,12 +28,12 @@ export default function RfqComparisonScreen() {
           <View style={styles.headingRow}>
             <View style={styles.headingCopy}>
               <Text style={styles.kicker}>Quote comparison</Text>
-              <Text style={styles.pageTitle}>ط¸â€¦ط¸â€ڑط·آ§ط·آ±ط¸â€ ط·آ© ط·آ¹ط·آ±ط¸ث†ط·آ¶ ط·آ§ط¸â€‍ط¸â€¦ط¸ث†ط·آ±ط·آ¯ط¸ظ¹ط¸â€ </Text>
-              <Text style={styles.pageSubtitle}>{comparison?.rfq.title ?? 'ط·آ¬ط·آ§ط·آ±ط¸ع† ط·ع¾ط·آ­ط¸â€¦ط¸ظ¹ط¸â€‍ ط·آ¨ط¸ظ¹ط·آ§ط¸â€ ط·آ§ط·ع¾ ط·آ§ط¸â€‍ط·آ·ط¸â€‍ط·آ¨أ¢â‚¬آ¦'}</Text>
+              <Text style={styles.pageTitle}>مقارنة عروض الموردين</Text>
+              <Text style={styles.pageSubtitle}>{comparison?.rfq.title ?? 'جارٍ تحميل بيانات الطلب…'}</Text>
             </View>
             <Link href={{ pathname: '/rfq/[id]' as any, params: { id } } as any} asChild>
               <MotionPressable accessibilityRole="button" style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>ط·آ¹ط¸ث†ط·آ¯ط·آ© ط·آ¥ط¸â€‍ط¸â€° ط·آ§ط¸â€‍ط·آ·ط¸â€‍ط·آ¨</Text>
+                <Text style={styles.secondaryButtonText}>عودة إلى الطلب</Text>
               </MotionPressable>
             </Link>
           </View>
@@ -38,18 +42,18 @@ export default function RfqComparisonScreen() {
             loading={comparisonQuery.isLoading}
             error={comparisonQuery.error}
             empty={!comparisonQuery.isLoading && (comparison?.quotes.length ?? 0) === 0}
-            emptyTitle="ط¸â€‍ط·آ§ ط·ع¾ط¸ث†ط·آ¬ط·آ¯ ط·آ¹ط·آ±ط¸ث†ط·آ¶ ط¸â€‍ط¸â€‍ط¸â€¦ط¸â€ڑط·آ§ط·آ±ط¸â€ ط·آ©"
-            emptyBody="ط·آ³ط·ع¾ط·آ¸ط¸â€،ط·آ± ط·آ¹ط·آ±ط¸ث†ط·آ¶ ط·آ§ط¸â€‍ط¸â€¦ط¸ث†ط·آ±ط·آ¯ط¸ظ¹ط¸â€  ط¸â€،ط¸â€ ط·آ§ ط·آ¨ط·آ¹ط·آ¯ ط·ع¾ط¸â€ڑط·آ¯ط¸ظ¹ط¸â€¦ط¸â€،ط·آ§ ط·آ¹ط¸â€‍ط¸â€° ط¸â€،ط·آ°ط·آ§ ط·آ§ط¸â€‍ط·آ·ط¸â€‍ط·آ¨."
+            emptyTitle="لا توجد عروض للمقارنة"
+            emptyBody="ستظهر عروض الموردين هنا بعد تقديمها على هذا الطلب."
             onRetry={() => { void comparisonQuery.refetch(); }}
           />
 
           {comparison ? (
             <>
               <View style={styles.requestStrip}>
-                <Text style={styles.requestMeta}>ط·آ§ط¸â€‍ط¸ئ’ط¸â€¦ط¸ظ¹ط·آ©: {formatNumber(comparison.rfq.quantity)} {comparison.rfq.unit}</Text>
-                <Text style={styles.requestMeta}>ط·آ§ط¸â€‍ط·آ¹ط·آ±ط¸ث†ط·آ¶: {formatNumber(comparison.quotes.length)}</Text>
+                <Text style={styles.requestMeta}>الكمية: {formatNumber(comparison.rfq.quantity)} {comparison.rfq.unit}</Text>
+                <Text style={styles.requestMeta}>العروض: {formatNumber(comparison.quotes.length)}</Text>
                 <Text style={styles.requestMeta}>
-                  ط·آ£ط¸â€ڑط¸â€‍ ط·آ¥ط·آ¬ط¸â€¦ط·آ§ط¸â€‍ط¸ظ¹: {comparison.lowestTotalCents === null ? 'أ¢â‚¬â€‌' : formatMoney(comparison.lowestTotalCents, comparison.rfq.currency)}
+                  أقل إجمالي: {comparison.lowestTotalCents === null ? '—' : formatMoney(comparison.lowestTotalCents, comparison.rfq.currency)}
                 </Text>
               </View>
 
@@ -62,19 +66,19 @@ export default function RfqComparisonScreen() {
                         <View style={styles.quoteHeading}>
                           <Text style={styles.supplierName}>{quote.supplierOrg?.displayName ?? quote.supplierOrgId}</Text>
                           <Text style={styles.supplierMeta}>
-                            {quote.supplierOrg?.countryCode ?? 'أ¢â‚¬â€‌'} ط¢آ· ط¸â€¦ط·آ±ط·آ§ط·آ¬ط·آ¹ط·آ© {quote.revision} ط¢آ· ط·آµط·آ§ط¸â€‍ط·آ­ ط·آ­ط·ع¾ط¸â€° {formatDate(quote.validUntil)}
+                            {quote.supplierOrg?.countryCode ?? '—'} · مراجعة {quote.revision} · صالح حتى {formatDate(quote.validUntil)}
                           </Text>
                         </View>
                         <View style={styles.quoteTotals}>
                           <Text style={styles.totalValue}>{formatMoney(quote.totalCents, quote.currency)}</Text>
-                          {lowest ? <View style={styles.lowestBadge}><Text style={styles.lowestText}>ط·آ§ط¸â€‍ط·آ£ط¸â€ڑط¸â€‍ ط·آ³ط·آ¹ط·آ±ط¸â€¹ط·آ§</Text></View> : null}
+                          {lowest ? <View style={styles.lowestBadge}><Text style={styles.lowestText}>الأقل سعرًا</Text></View> : null}
                         </View>
                       </View>
 
                       <View style={styles.factRow}>
-                        <Text style={styles.fact}>ط¸â€¦ط·آ¯ط·آ© ط·آ§ط¸â€‍ط·ع¾ط¸ث†ط·آ±ط¸ظ¹ط·آ¯: {formatNumber(quote.leadTimeDays)} ط¸ظ¹ط¸ث†ط¸â€¦</Text>
-                        <Text style={styles.fact}>ط·آ§ط¸â€‍ط·آ­ط·آ§ط¸â€‍ط·آ©: {quote.status}</Text>
-                        <Text style={styles.fact}>ط·آ«ط¸â€‍ط·آ§ط·آ«ط·آ© ط·آ¹ط·آ±ط¸ث†ط·آ¶: #{index + 1}</Text>
+                        <Text style={styles.fact}>مدة التوريد: {formatNumber(quote.leadTimeDays)} يوم</Text>
+                        <Text style={styles.fact}>الحالة: {quote.status}</Text>
+                        <Text style={styles.fact}>ثلاثة عروض: #{index + 1}</Text>
                       </View>
 
                       {quote.lines.length > 0 ? (
@@ -89,7 +93,7 @@ export default function RfqComparisonScreen() {
                           ))}
                         </View>
                       ) : (
-                        <Text style={styles.notes}>ط¸â€‍ط·آ§ ط·ع¾ط¸ث†ط·آ¬ط·آ¯ ط·آ¨ط¸â€ ط¸ث†ط·آ¯ ط·ع¾ط¸ظ¾ط·آµط¸ظ¹ط¸â€‍ط¸ظ¹ط·آ© ط¸ظ¾ط¸ظ¹ ط¸â€،ط·آ°ط·آ§ ط·آ§ط¸â€‍ط·آ¹ط·آ±ط·آ¶.</Text>
+                        <Text style={styles.notes}>لا توجد بنود تفصيلية في هذا العرض.</Text>
                       )}
 
                       {quote.notes ? <Text style={styles.notes}>{quote.notes}</Text> : null}
@@ -105,7 +109,8 @@ export default function RfqComparisonScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 40 },
   content: { ...containerStyle, paddingTop: 28, gap: 16 },
@@ -120,7 +125,7 @@ const styles = StyleSheet.create({
   requestMeta: { color: colors.inkSoft, fontSize: 11, fontWeight: '700', writingDirection: 'rtl' },
   quoteList: { gap: 14 },
   quoteCard: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16 },
-  quoteCardLowest: { borderColor: colors.green, backgroundColor: '#F7FBF8' },
+  quoteCardLowest: { borderColor: colors.green, backgroundColor: colors.surfaceAlt },
   quoteHeader: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   quoteHeading: { flex: 1, minWidth: 180, alignItems: 'flex-end' },
   supplierName: { color: colors.ink, fontSize: 15, fontWeight: '900', textAlign: 'right', writingDirection: 'rtl' },
@@ -132,10 +137,11 @@ const styles = StyleSheet.create({
   factRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12, marginTop: 12 },
   fact: { color: colors.muted, fontSize: 10, fontWeight: '700', writingDirection: 'rtl' },
   lineList: { marginTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
-  lineRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: '#EEF0EC' },
+  lineRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: colors.surfaceAlt },
   lineName: { flex: 2, minWidth: 100, color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   lineQty: { flex: 0.6, color: colors.muted, fontSize: 10, textAlign: 'center' },
   linePrice: { flex: 1, color: colors.inkSoft, fontSize: 10, textAlign: 'left', writingDirection: 'rtl' },
   lineTotal: { flex: 1, color: colors.greenDark, fontSize: 10, fontWeight: '800', textAlign: 'left', writingDirection: 'rtl' },
   notes: { marginTop: 12, color: colors.muted, fontSize: 10, lineHeight: 18, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

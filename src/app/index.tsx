@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,10 +12,11 @@ import {
   type NativeSyntheticEvent,
   type StyleProp,
   type ViewStyle,
-} from 'react-native';
+} from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
+import { AppFooter } from '@/components/b2b/AppFooter';
 import {
   AmbientGlow,
   MotionPressable,
@@ -23,7 +25,10 @@ import {
   Stagger,
   useReducedMotion,
 } from '@/components/b2b/motion';
-import { colors, withAlpha } from '@/components/b2b/palette';
+import { LinearGradient } from 'expo-linear-gradient';
+import { gradients, withAlpha } from '@/components/b2b/palette';
+import { useLanguage } from '@/state/LanguageContext';
+import { useTheme } from '@/state/ThemeContext';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { fonts, typeScale } from '@/components/b2b/typography';
 
@@ -89,7 +94,6 @@ const journeyStages = [
   },
 ] as const;
 
-const readableGold = '#7A5722';
 let lastSelectedSector: string | null = null;
 
 function rememberSelectedSector(index: string | null) {
@@ -97,6 +101,10 @@ function rememberSelectedSector(index: string | null) {
 }
 
 export default function LandingScreen() {
+  const { colors, mode } = useTheme();
+  const { t, isRTL } = useLanguage();
+  const g = gradients[mode];
+  const styles = makeStyles(colors, isRTL);
   const { width, isPhone, isDesktop, gutter } = useResponsive();
   const router = useRouter();
   const wide = isDesktop;
@@ -178,7 +186,7 @@ export default function LandingScreen() {
         scrollEventThrottle={16}
       >
         <ScreenEntrance style={styles.pageInner}>
-        <View style={[styles.hero, { paddingHorizontal: wide ? 44 : gutter }]}>
+        <LinearGradient colors={g.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingHorizontal: wide ? 44 : gutter }]}>
           <AmbientGlow color={colors.gold} size={430} style={styles.heroGlow} duration={4200} min={0.08} max={0.24} />
           <AmbientGlow color={colors.highlight} size={280} style={styles.heroGlowAccent} duration={5200} min={0.05} max={0.16} />
           <View style={[styles.heroOrb, styles.decorative]} />
@@ -187,24 +195,24 @@ export default function LandingScreen() {
             <Animated.View style={[styles.heroCopy, wide && styles.heroCopyWide, !reducedMotion && { opacity: heroCopyFade }]}>
               <View style={styles.eyebrowRow}>
                 <View style={styles.eyebrowDot} />
-                <Text style={styles.eyebrow}>منصة توريد وتصنيع للعلامات الطموحة</Text>
+                <Text style={styles.eyebrow}>{t('landing.eyebrow')}</Text>
               </View>
               <Text style={[heroTitleStyle, styles.heroTitle]}>
-                من فكرة منتجك،{'\n'}
-                <Text style={styles.heroAccent}>إلى مصنعك المناسب.</Text>
+                {t('landing.title1')}{'\n'}
+                <Text style={styles.heroAccent}>{t('landing.title2')}</Text>
               </Text>
               <Text style={[typeScale.body, styles.heroDescription]}>
-                اجمع متطلباتك، قارن عروض المصانع، وتابع عيناتك وإنتاجك — في مساحة واحدة صُممت للمشتري العربي.
+                {t('landing.desc')}
               </Text>
               <View style={[styles.heroActions, !tablet && styles.heroActionsStack]}>
                 <GoldSheenButton
-                  accessibilityLabel="ابدأ طلب عروض الأسعار"
+                  accessibilityLabel={t('landing.ctaPrimary')}
                   onPress={() => router.navigate('/rfq/new' as any)}
                   style={styles.primaryButton}
                   pressedStyle={styles.primaryButtonPressed}
                   hoverStyle={styles.primaryButtonHover}
                 >
-                  <Text style={styles.primaryButtonText}>ابدأ طلب عروض الأسعار <Text style={styles.buttonArrow}>←</Text></Text>
+                  <Text style={styles.primaryButtonText}>{t('landing.ctaPrimary')} <Text style={styles.buttonArrow}>{isRTL ? '←' : '→'}</Text></Text>
                 </GoldSheenButton>
                 <MotionPressable
                   accessibilityRole="button"
@@ -213,12 +221,12 @@ export default function LandingScreen() {
                   pressedStyle={styles.secondaryButtonPressed}
                   hoverStyle={styles.secondaryButtonHover}
                 >
-                  <Text style={styles.secondaryButtonText}>استكشف مساحة المشتري</Text>
+                  <Text style={styles.secondaryButtonText}>{t('landing.ctaSecondary')}</Text>
                 </MotionPressable>
               </View>
-              <Text style={[typeScale.caption, styles.heroFootnote]}>مساحة مرتبطة بخادم سوقي · تتطلب تسجيل الدخول لإنشاء الطلبات.</Text>
+              <Text style={[typeScale.caption, styles.heroFootnote]}>{t('landing.footnote')}</Text>
               <View style={styles.scrollHint} pointerEvents="none">
-                <Text style={styles.scrollHintText}>اسحب لاستكشاف المساحة</Text>
+                <Text style={styles.scrollHintText}>{t('landing.scrollHint')}</Text>
                 <Text style={styles.scrollHintArrow}>↓</Text>
               </View>
             </Animated.View>
@@ -319,9 +327,9 @@ export default function LandingScreen() {
               </View>
             </Animated.View>
           </View>
-        </View>
+        </LinearGradient>
 
-        <View style={styles.valueStrip}>
+        <LinearGradient colors={g.heroSoft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.valueStrip}>
           <View style={[styles.valueInner, { flexDirection: tablet ? 'row-reverse' : 'column', paddingHorizontal: gutter }]}>
             <ValueItem value="مواصفات" label="أوضح من البداية" />
             <View style={styles.valueDivider} />
@@ -330,7 +338,7 @@ export default function LandingScreen() {
             <ValueItem value="مراحل" label="أقرب للمتابعة" />
             <Text style={styles.valueNote}>مساحة عمل مرتبطة بالخادم · البيانات محفوظة في قاعدة البيانات</Text>
           </View>
-        </View>
+        </LinearGradient>
 
         <View style={[styles.section, { paddingHorizontal: wide ? 40 : gutter }]}>
           <View style={[styles.sectionHeader, wide && styles.sectionHeaderWide]}>
@@ -435,7 +443,7 @@ export default function LandingScreen() {
           </View>
         </View>
 
-        <View style={styles.processSection}>
+        <LinearGradient colors={g.heroSoft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.processSection}>
           <View style={[styles.processInner, wide && styles.processInnerWide]}>
             <View style={styles.processLead}>
               <Text style={styles.processKicker}>طريقة عمل أوضح</Text>
@@ -448,9 +456,9 @@ export default function LandingScreen() {
               <ProcessStep number="٣" title="تابع المراحل" body="تابع حالة العينة ومراحل الإنتاج المسجلة." last />
             </View>
           </View>
-        </View>
+        </LinearGradient>
 
-        <View style={[styles.bottomCta, { marginHorizontal: wide ? 42 : 20 }]}>
+        <LinearGradient colors={g.cta} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.bottomCta, { marginHorizontal: wide ? 42 : 20 }]}>
           <AmbientGlow color={colors.highlight} size={300} style={styles.ctaGlow} duration={3600} min={0.07} max={0.2} />
           <View style={[styles.ctaContent, wide && styles.ctaContentWide]}>
             <View>
@@ -458,7 +466,7 @@ export default function LandingScreen() {
               <Text style={styles.ctaTitle}>خلّ مواصفاتك تبدأ الحوار.</Text>
             </View>
             <GoldSheenButton
-              accessibilityLabel="إنشاء طلب توريد"
+                  accessibilityLabel="ابدأ طلب عروض الأسعار"
               onPress={() => router.navigate('/rfq/new' as any)}
               style={styles.ctaButton}
               pressedStyle={styles.ctaButtonPressed}
@@ -468,8 +476,8 @@ export default function LandingScreen() {
             </GoldSheenButton>
           </View>
           <Text style={styles.ctaDisclaimer}>تُحفظ الطلبات والعروض في قاعدة البيانات، وتظهر حسب صلاحياتك ومؤسستك.</Text>
-        </View>
-        <Text style={styles.footer}>سوقي © ٢٠٢٦ · منصة توريد وتصنيع بين الشركات</Text>
+        </LinearGradient>
+        <AppFooter />
         </ScreenEntrance>
       </ScrollView>
       <Animated.View
@@ -501,6 +509,9 @@ type GoldSheenButtonProps = {
 };
 
 function GoldSheenButton({ children, onPress, style, pressedStyle, hoverStyle, accessibilityLabel }: GoldSheenButtonProps) {
+  const { colors } = useTheme();
+  const { isRTL } = useLanguage();
+  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
   const reducedMotion = useReducedMotion();
   const [buttonWidth, setButtonWidth] = useState(0);
   const [sheen] = useState(() => new Animated.Value(-72));
@@ -516,15 +527,15 @@ function GoldSheenButton({ children, onPress, style, pressedStyle, hoverStyle, a
 
     const animation = Animated.loop(
       Animated.sequence([
-        Animated.timing(sheen, {
-          toValue: buttonWidth + 72,
-          duration: 1600,
-          easing: Easing.inOut(Easing.quad),
-          isInteraction: false,
-          useNativeDriver: true,
-        }),
+      Animated.timing(sheen, {
+        toValue: buttonWidth + 72,
+        duration: 1600,
+        easing: Easing.inOut(Easing.quad),
+        isInteraction: false,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
         Animated.delay(1300),
-        Animated.timing(sheen, { toValue: -72, duration: 0, useNativeDriver: true }),
+        Animated.timing(sheen, { toValue: -72, duration: 0, useNativeDriver: Platform.OS !== 'web' }),
       ]),
     );
     animation.start();
@@ -551,6 +562,9 @@ function GoldSheenButton({ children, onPress, style, pressedStyle, hoverStyle, a
 }
 
 function ValueItem({ value, label }: { value: string; label: string }) {
+  const { colors } = useTheme();
+  const { isRTL } = useLanguage();
+  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
   return (
     <View style={styles.valueItem}>
       <Text style={styles.valueStrong}>{value}</Text>
@@ -560,6 +574,9 @@ function ValueItem({ value, label }: { value: string; label: string }) {
 }
 
 function ProcessStep({ number, title, body, last }: { number: string; title: string; body: string; last: boolean }) {
+  const { colors } = useTheme();
+  const { isRTL } = useLanguage();
+  const styles = useMemo(() => makeStyles(colors, isRTL), [colors, isRTL]);
   return (
     <View style={styles.processStep}>
       <View style={styles.stepMarker}>
@@ -574,7 +591,8 @@ function ProcessStep({ number, title, body, last }: { number: string; title: str
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any, isRTL: boolean) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 32, backgroundColor: colors.cream },
   pageInner: { width: '100%' },
@@ -606,7 +624,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   backToTopPressed: { backgroundColor: colors.highlight },
-  backToTopHover: { backgroundColor: colors.goldLight },
+  backToTopHover: { backgroundColor: colors.highlight },
   backToTopText: { color: colors.obsidian, fontFamily: fonts.bold, fontSize: 20, lineHeight: 24 },
   goldSheen: {
     position: 'absolute',
@@ -647,7 +665,7 @@ const styles = StyleSheet.create({
     height: 390,
     borderRadius: 195,
     borderWidth: 1,
-    borderColor: 'rgba(201,154,69,0.18)',
+    borderColor: withAlpha(colors.gold, 0.22),
   },
   heroArc: {
     position: 'absolute',
@@ -657,24 +675,25 @@ const styles = StyleSheet.create({
     height: 540,
     borderRadius: 270,
     borderWidth: 1,
-    borderColor: 'rgba(226,238,231,0.09)',
+    borderColor: withAlpha(colors.sheen, 0.10),
   },
   heroInner: containerStyle,
   heroInnerWide: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: 42 },
   heroCopy: { paddingVertical: 6 },
   heroCopyWide: { flex: 1, paddingLeft: 14 },
-  eyebrowRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 26 },
+  eyebrowRow: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10, marginBottom: 26 },
   eyebrowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.highlight },
-  eyebrow: { ...typeScale.eyebrow, color: colors.goldLight },
-  heroTitle: { color: colors.cream, textAlign: 'right' },
-  heroAccent: { color: colors.gold },
+  eyebrow: { ...typeScale.eyebrow, color: colors.highlight, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' },
+  heroTitle: { color: colors.heroText, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' },
+  heroAccent: { color: colors.highlight },
   heroDescription: {
-    color: 'rgba(248,245,238,0.82)',
+    color: colors.heroMuted,
     maxWidth: 500,
     marginTop: 22,
-    textAlign: 'right',
+    textAlign: isRTL ? 'right' : 'left',
+    writingDirection: isRTL ? 'rtl' : 'ltr',
   },
-  heroActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, marginTop: 34 },
+  heroActions: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12, marginTop: 34 },
   heroActionsStack: { flexDirection: 'column', alignItems: 'stretch' },
   primaryButton: {
     backgroundColor: colors.gold,
@@ -692,7 +711,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   primaryButtonPressed: { backgroundColor: colors.highlight, transform: [{ scale: 0.985 }] },
-  primaryButtonHover: { backgroundColor: colors.goldDeep },
+  primaryButtonHover: { backgroundColor: colors.accentDark },
   primaryButtonText: {
     color: colors.obsidian,
     fontFamily: fonts.semiBold,
@@ -707,7 +726,7 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     borderWidth: 1,
     borderColor: colors.gold,
-    backgroundColor: 'rgba(248,245,238,0.03)',
+    backgroundColor: withAlpha(colors.sheen, 0.06),
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -721,16 +740,16 @@ const styles = StyleSheet.create({
     borderColor: colors.highlight,
   },
   secondaryButtonText: {
-    color: colors.cream,
+    color: colors.heroText,
     fontFamily: fonts.medium,
     fontSize: 13,
     lineHeight: 19,
     writingDirection: 'rtl',
   },
-  heroFootnote: { color: 'rgba(226,238,231,0.68)', marginTop: 18, textAlign: 'right' },
-  scrollHint: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 26 },
-  scrollHintText: { color: 'rgba(226,238,231,0.66)', fontFamily: fonts.medium, fontSize: 10, writingDirection: 'rtl' },
-  scrollHintArrow: { color: colors.gold, fontFamily: fonts.bold, fontSize: 15 },
+  heroFootnote: { color: withAlpha(colors.heroMuted, 0.9), marginTop: 18, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' },
+  scrollHint: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 26 },
+  scrollHintText: { color: withAlpha(colors.heroMuted, 0.85), fontFamily: fonts.medium, fontSize: 10, writingDirection: isRTL ? 'rtl' : 'ltr' },
+  scrollHintArrow: { color: colors.highlight, fontFamily: fonts.bold, fontSize: 15 },
 
   heroVisual: {
     height: 380,
@@ -739,7 +758,7 @@ const styles = StyleSheet.create({
     padding: 20,
     backgroundColor: colors.obsidianSoft,
     borderWidth: 1,
-    borderColor: 'rgba(201,154,69,0.32)',
+    borderColor: withAlpha(colors.gold, 0.35),
     overflow: 'hidden',
     shadowColor: colors.obsidian,
     shadowOffset: { width: 0, height: 18 },
@@ -755,7 +774,7 @@ const styles = StyleSheet.create({
     width: 216,
     height: 216,
     borderRadius: 108,
-    backgroundColor: 'rgba(201,154,69,0.11)',
+    backgroundColor: withAlpha(colors.gold, 0.14),
   },
   visualArc: {
     position: 'absolute',
@@ -765,7 +784,7 @@ const styles = StyleSheet.create({
     height: 306,
     borderRadius: 153,
     borderWidth: 1,
-    borderColor: 'rgba(201,154,69,0.22)',
+    borderColor: withAlpha(colors.gold, 0.24),
   },
   visualPanel: {
     position: 'absolute',
@@ -774,14 +793,14 @@ const styles = StyleSheet.create({
     width: 134,
     height: 134,
     borderRadius: 24,
-    backgroundColor: 'rgba(248,245,238,0.04)',
+    backgroundColor: withAlpha(colors.sheen, 0.05),
     borderWidth: 1,
-    borderColor: 'rgba(248,245,238,0.06)',
+    borderColor: withAlpha(colors.sheen, 0.08),
     transform: [{ rotate: '14deg' }],
   },
   visualTopline: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   visualLabel: {
-    color: colors.goldLight,
+    color: colors.highlight,
     fontFamily: fonts.semiBold,
     fontSize: 12,
     lineHeight: 18,
@@ -802,7 +821,7 @@ const styles = StyleSheet.create({
   liveBadgeInner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4 },
   liveBadgeDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.highlight },
   liveBadgeText: {
-    color: colors.goldLight,
+    color: colors.highlight,
     fontFamily: fonts.medium,
     fontSize: 8,
     lineHeight: 11,
@@ -887,11 +906,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.goldLight,
     borderWidth: 1,
-    borderColor: 'rgba(201,154,69,0.35)',
+    borderColor: withAlpha(colors.gold, 0.35),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  miniCardLogoText: { color: readableGold, fontFamily: fonts.bold, fontSize: 17, writingDirection: 'rtl' },
+  miniCardLogoText: { color: colors.accentDark, fontFamily: fonts.bold, fontSize: 17, writingDirection: 'rtl' },
   miniCardTitleArea: { flex: 1, alignItems: 'flex-end' },
   miniCardTitle: {
     color: colors.ink,
@@ -917,7 +936,7 @@ const styles = StyleSheet.create({
   quoteAvatarTwo: { backgroundColor: colors.green },
   quoteAvatarThree: { backgroundColor: colors.highlight },
   quoteAvatarText: { color: colors.paper, fontFamily: fonts.bold, fontSize: 9, writingDirection: 'rtl' },
-  quoteCount: { color: readableGold, fontFamily: fonts.semiBold, fontSize: 9, writingDirection: 'rtl' },
+  quoteCount: { color: colors.accentDark, fontFamily: fonts.semiBold, fontSize: 9, writingDirection: 'rtl' },
   visualStamp: {
     position: 'absolute',
     left: 15,
@@ -935,21 +954,21 @@ const styles = StyleSheet.create({
   stampNumber: { color: colors.greenDark, fontFamily: fonts.bold, fontSize: 24, lineHeight: 28 },
   stampLabel: { color: colors.greenDark, fontFamily: fonts.semiBold, fontSize: 8, lineHeight: 11, textAlign: 'center', writingDirection: 'rtl' },
   visualCaption: { position: 'absolute', right: 4, bottom: 12, alignItems: 'flex-end' },
-  visualCaptionLine: { color: colors.goldLight, fontFamily: fonts.semiBold, fontSize: 10, writingDirection: 'rtl' },
-  visualCaptionLineMuted: { color: 'rgba(226,238,231,0.7)', fontFamily: fonts.regular, fontSize: 9, marginTop: 3, writingDirection: 'rtl' },
+  visualCaptionLine: { color: colors.highlight, fontFamily: fonts.semiBold, fontSize: 10, writingDirection: 'rtl' },
+  visualCaptionLineMuted: { color: withAlpha(colors.heroMuted, 0.88), fontFamily: fonts.regular, fontSize: 9, marginTop: 3, writingDirection: 'rtl' },
   visualFooter: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(201,154,69,0.38)',
+    borderTopColor: withAlpha(colors.gold, 0.38),
     paddingTop: 13,
   },
-  visualFooterText: { color: 'rgba(226,238,231,0.78)', fontFamily: fonts.regular, fontSize: 10, writingDirection: 'rtl' },
+  visualFooterText: { color: withAlpha(colors.heroMuted, 0.92), fontFamily: fonts.regular, fontSize: 10, writingDirection: 'rtl' },
   visualFooterMark: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.goldLight, alignItems: 'center', justifyContent: 'center' },
-  visualFooterMarkText: { color: readableGold, fontFamily: fonts.bold, fontSize: 14 },
+  visualFooterMarkText: { color: colors.accentDark, fontFamily: fonts.bold, fontSize: 14 },
 
-  valueStrip: { backgroundColor: colors.stone, borderBottomWidth: 1, borderBottomColor: colors.line },
+  valueStrip: { borderBottomWidth: 1, borderBottomColor: colors.line },
   valueInner: {
     width: '100%',
     maxWidth: 1180,
@@ -960,7 +979,7 @@ const styles = StyleSheet.create({
   },
   valueItem: { flexDirection: 'row-reverse', alignItems: 'baseline', gap: 9, paddingVertical: 6 },
   valueStrong: {
-    color: readableGold,
+    color: colors.accentDark,
     fontFamily: fonts.semiBold,
     fontSize: 15,
     lineHeight: 21,
@@ -983,7 +1002,7 @@ const styles = StyleSheet.create({
   sectionHeaderWide: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end' },
   sectionIntro: { maxWidth: 640 },
   sectionKicker: {
-    color: readableGold,
+    color: colors.accentDark,
     fontFamily: fonts.semiBold,
     fontSize: 11,
     lineHeight: 16,
@@ -1033,7 +1052,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
   },
-  journeyNodeText: { ...typeScale.numeric, color: readableGold, fontSize: 8 },
+  journeyNodeText: { ...typeScale.numeric, color: colors.accentDark, fontSize: 8 },
   journeyNodeTextSelected: { color: colors.obsidian, fontFamily: fonts.bold },
   journeySegment: { flex: 1, height: 1, backgroundColor: colors.gold, opacity: 0.35 },
   journeySegmentPassed: { height: 2, opacity: 0.85 },
@@ -1048,7 +1067,7 @@ const styles = StyleSheet.create({
     borderRightColor: colors.gold,
   },
   journeyCaptionLabel: {
-    color: readableGold,
+    color: colors.accentDark,
     fontFamily: fonts.semiBold,
     fontSize: 11,
     lineHeight: 17,
@@ -1104,7 +1123,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   sectorTopline: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
-  sectorIndex: { ...typeScale.numeric, color: readableGold, fontSize: 10 },
+  sectorIndex: { ...typeScale.numeric, color: colors.accentDark, fontSize: 10 },
   sectorSymbolWrap: {
     width: 34,
     height: 34,
@@ -1115,7 +1134,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectorSymbol: { color: readableGold, fontSize: 17, fontFamily: fonts.regular },
+  sectorSymbol: { color: colors.accentDark, fontSize: 17, fontFamily: fonts.regular },
   sectorBody: { marginTop: 20 },
   sectorTitle: {
     color: colors.ink,
@@ -1143,7 +1162,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectorArrow: { color: readableGold, fontSize: 14, fontFamily: fonts.semiBold, marginTop: -1 },
+  sectorArrow: { color: colors.accentDark, fontSize: 14, fontFamily: fonts.semiBold, marginTop: -1 },
 
   processSection: {
     backgroundColor: colors.stone,
@@ -1157,7 +1176,7 @@ const styles = StyleSheet.create({
   processInnerWide: { flexDirection: 'row-reverse', alignItems: 'flex-start', justifyContent: 'space-between', gap: 64 },
   processLead: { flex: 1 },
   processKicker: {
-    color: readableGold,
+    color: colors.accentDark,
     fontFamily: fonts.semiBold,
     fontSize: 11,
     lineHeight: 16,
@@ -1222,7 +1241,7 @@ const styles = StyleSheet.create({
   ctaContent: { gap: 20 },
   ctaContentWide: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   ctaKicker: {
-    color: colors.goldLight,
+    color: colors.highlight,
     fontFamily: fonts.semiBold,
     fontSize: 10,
     lineHeight: 15,
@@ -1232,7 +1251,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   ctaTitle: {
-    color: colors.cream,
+    color: colors.heroText,
     fontFamily: fonts.bold,
     fontSize: 22,
     lineHeight: 31,
@@ -1255,17 +1274,17 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 4,
   },
-  ctaButtonPressed: { backgroundColor: colors.highlight, transform: [{ scale: 0.985 }] },
-  ctaButtonHover: { backgroundColor: colors.goldDeep },
+  ctaButtonPressed: { backgroundColor: colors.accentDark, transform: [{ scale: 0.985 }] },
+  ctaButtonHover: { backgroundColor: colors.accentDark, opacity: 0.92 },
   ctaButtonText: {
-    color: colors.obsidian,
+    color: colors.buttonPrimaryText,
     fontFamily: fonts.semiBold,
     fontSize: 13,
     lineHeight: 19,
     writingDirection: 'rtl',
   },
   ctaDisclaimer: {
-    color: 'rgba(226,238,231,0.7)',
+    color: withAlpha(colors.heroMuted, 0.9),
     fontFamily: fonts.regular,
     fontSize: 9,
     lineHeight: 15,
@@ -1281,6 +1300,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 26,
     paddingHorizontal: 18,
-    writingDirection: 'rtl',
+    writingDirection: isRTL ? 'rtl' : 'ltr',
   },
 });
+}

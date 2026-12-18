@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, formatNumber, useApiMutation, useApiQuery } from '@/data/api';
 import {
@@ -22,7 +21,11 @@ import {
 } from '@/data/business';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 export default function FinanceScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { activeOrganization, hasPermission } = useAuth();
   const { gutter } = useResponsive();
   const organizationId = activeOrganization?.id;
@@ -215,6 +218,8 @@ export default function FinanceScreen() {
 }
 
 function ServiceCard({ service, selected, onSelect }: { service: ApiFinancialService; selected: boolean; onSelect: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -237,6 +242,8 @@ function ServiceCard({ service, selected, onSelect }: { service: ApiFinancialSer
 }
 
 function ProviderCard({ provider }: { provider: ApiLogisticsProvider }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.providerCard}>
       <Text style={styles.itemTitle}>{provider.name}</Text>
@@ -250,7 +257,8 @@ function ProviderCard({ provider }: { provider: ApiLogisticsProvider }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surfaceAlt },
   page: { paddingVertical: 28 },
   content: { ...containerStyle, gap: 16 },
@@ -286,3 +294,4 @@ const styles = StyleSheet.create({
   providerCard: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 3 },
   empty: { color: colors.textMuted, fontSize: 12, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

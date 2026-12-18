@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { FeedbackBanner, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatMoney, useApiQuery } from '@/data/api';
 import { useAuth } from '@/state/AuthContext';
+
+import { useTheme } from '@/state/ThemeContext';
 
 type AnalyticsOverview = {
   accounts: number;
@@ -94,6 +95,8 @@ function exportCsv(name: string, csv: string) {
 }
 
 export default function AdminAnalyticsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   useAuth();
   const { gutter } = useResponsive();
   const [days, setDays] = useState<number>(30);
@@ -291,6 +294,8 @@ export default function AdminAnalyticsScreen() {
 }
 
 function StatCard({ label, value, tone, subtitle }: { label: string; value: number | string; tone: 'green' | 'amber' | 'blue' | 'muted'; subtitle?: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.statCard}>
       <StatusPill label={label} tone={tone} small />
@@ -300,7 +305,8 @@ function StatCard({ label, value, tone, subtitle }: { label: string; value: numb
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.surfaceAlt },
   page: { paddingVertical: 28 },
   content: { ...containerStyle, gap: 16 },
@@ -347,3 +353,4 @@ const styles = StyleSheet.create({
   smallExportButtonText: { color: colors.accentDark, fontSize: 10, fontWeight: '700', writingDirection: 'rtl' },
   empty: { color: colors.textMuted, fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl' },
 });
+}

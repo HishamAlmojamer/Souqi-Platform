@@ -24,37 +24,37 @@ export type QualityInspectionKind = (typeof QUALITY_INSPECTION_KINDS)[number];
 export type QualityInspectionStatus = (typeof QUALITY_INSPECTION_STATUSES)[number];
 
 export const projectTypeLabels: Record<ManufacturingProjectType, string> = {
-  CUSTOM_MANUFACTURING: 'طھطµظ†ظٹط¹ ط­ط³ط¨ ط§ظ„ط·ظ„ط¨',
-  PRIVATE_LABEL: 'ط¹ظ„ط§ظ…ط© ط®ط§طµط©',
+  CUSTOM_MANUFACTURING: 'تصنيع حسب الطلب',
+  PRIVATE_LABEL: 'علامة خاصة',
   OEM: 'OEM',
   ODM: 'ODM',
 };
 
 export const projectStatusLabels: Record<ManufacturingProjectStatus, string> = {
-  DRAFT: 'ظ…ط³ظˆط¯ط©',
-  SCOPING: 'طھط­ط¯ظٹط¯ ط§ظ„ظ†ط·ط§ظ‚',
-  SAMPLING: 'ط§ظ„ط¹ظٹظ†ط§طھ',
-  IN_PRODUCTION: 'ظ‚ظٹط¯ ط§ظ„ط¥ظ†طھط§ط¬',
-  QUALITY_CHECK: 'ظپط­طµ ط§ظ„ط¬ظˆط¯ط©',
-  COMPLETED: 'ظ…ظƒطھظ…ظ„',
-  CANCELLED: 'ظ…ظ„ط؛ظٹ',
+  DRAFT: 'مسودة',
+  SCOPING: 'تحديد النطاق',
+  SAMPLING: 'العينات',
+  IN_PRODUCTION: 'قيد الإنتاج',
+  QUALITY_CHECK: 'فحص الجودة',
+  COMPLETED: 'مكتمل',
+  CANCELLED: 'ملغي',
 };
 
 export const inspectionKindLabels: Record<QualityInspectionKind, string> = {
-  FACTORY_AUDIT: 'طھط¯ظ‚ظٹظ‚ ظ…طµظ†ط¹',
-  PRE_SHIPMENT: 'ظپط­طµ ظ‚ط¨ظ„ ط§ظ„ط´ط­ظ†',
-  SAMPLE: 'ظپط­طµ ط¹ظٹظ†ط©',
-  LABORATORY: 'ظپط­طµ ظ…ط®طھط¨ط±ظٹ',
-  DOCUMENT: 'ظپط­طµ ظ…ط³طھظ†ط¯ط§طھ',
+  FACTORY_AUDIT: 'تدقيق مصنع',
+  PRE_SHIPMENT: 'فحص قبل الشحن',
+  SAMPLE: 'فحص عينة',
+  LABORATORY: 'فحص مختبري',
+  DOCUMENT: 'فحص مستندات',
 };
 
 export const inspectionStatusLabels: Record<QualityInspectionStatus, string> = {
-  REQUESTED: 'ظ…ط·ظ„ظˆط¨',
-  ASSIGNED: 'ظ…ط¹ظٹظ‘ظ†',
-  IN_PROGRESS: 'ظ‚ظٹط¯ ط§ظ„ظپط­طµ',
-  PASSED: 'ظ†ط§ط¬ط­',
-  FAILED: 'ظپط§ط´ظ„',
-  CONDITIONAL_PASS: 'ظ†ط¬ط§ط­ ظ…ط´ط±ظˆط·',
+  REQUESTED: 'مطلوب',
+  ASSIGNED: 'معيّن',
+  IN_PROGRESS: 'قيد الفحص',
+  PASSED: 'ناجح',
+  FAILED: 'فاشل',
+  CONDITIONAL_PASS: 'نجاح مشروط',
 };
 
 export const MANUFACTURING_STEPS: ManufacturingProjectStatus[] = [

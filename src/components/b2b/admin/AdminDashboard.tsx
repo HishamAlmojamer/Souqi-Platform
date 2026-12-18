@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '../AppHeader';
@@ -18,6 +18,8 @@ import {
   type MutationRequest,
 } from '@/data/api';
 import { useAuth } from '@/state/AuthContext';
+import { useTheme } from '@/state/ThemeContext';
+
 import {
   PERMISSION_KEYS,
   ROLE_LABELS,
@@ -130,39 +132,39 @@ type PermissionsPayload = {
 type Feedback = { tone: 'success' | 'error'; text: string };
 
 const TABS: { key: AdminTab; label: string }[] = [
-  { key: 'overview', label: 'ظ†ط¸ط±ط© ط¹ط§ظ…ط©' },
-  { key: 'accounts', label: 'ط§ظ„ط­ط³ط§ط¨ط§طھ' },
-  { key: 'organizations', label: 'ط§ظ„ظ…ط¤ط³ط³ط§طھ' },
-  { key: 'members', label: 'ط§ظ„ط£ط¹ط¶ط§ط،' },
-  { key: 'approvals', label: 'ط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ' },
-  { key: 'industries', label: 'ط§ظ„ظ‚ط·ط§ط¹ط§طھ' },
-  { key: 'audit', label: 'ط³ط¬ظ„ ط§ظ„طھط¯ظ‚ظٹظ‚' },
-  { key: 'events', label: 'ط§ظ„ط£ط­ط¯ط§ط«' },
-  { key: 'permissions', label: 'ط§ظ„طµظ„ط§ط­ظٹط§طھ' },
+  { key: 'overview', label: 'نظرة عامة' },
+  { key: 'accounts', label: 'الحسابات' },
+  { key: 'organizations', label: 'المؤسسات' },
+  { key: 'members', label: 'الأعضاء' },
+  { key: 'approvals', label: 'الاعتمادات' },
+  { key: 'industries', label: 'القطاعات' },
+  { key: 'audit', label: 'سجل التدقيق' },
+  { key: 'events', label: 'الأحداث' },
+  { key: 'permissions', label: 'الصلاحيات' },
 ];
 
 const MEMBERSHIP_ROLES: MembershipRole[] = ['OWNER', 'ADMIN', 'MEMBER', 'QUALITY'];
 const VERIFICATION_STATUSES = ['DRAFT', 'SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED'];
 
 const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: 'ظ†ط´ط·',
-  SUSPENDED: 'ظ…ظˆظ‚ظˆظپ',
-  DRAFT: 'ظ…ط³ظˆط¯ط©',
-  SUBMITTED: 'ظ…ظ‚ط¯ظ…ط©',
-  IN_REVIEW: 'ظ‚ظٹط¯ ط§ظ„ظ…ط±ط§ط¬ط¹ط©',
-  APPROVED: 'ظ…ط¹طھظ…ط¯',
-  REJECTED: 'ظ…ط±ظپظˆط¶',
-  PUBLISHED: 'ظ…ظ†ط´ظˆط±',
-  INACTIVE: 'ط؛ظٹط± ظ†ط´ط·',
-  OPEN: 'ظ…ظپطھظˆط­',
-  CLOSED: 'ظ…ط؛ظ„ظ‚',
-  AWARDED: 'ظ…ظڈط±ط³ظ‰',
-  IN_PROGRESS: 'ظ‚ظٹط¯ ط§ظ„طھظ†ظپظٹط°',
-  COMPLETED: 'ظ…ظƒطھظ…ظ„',
+  ACTIVE: 'نشط',
+  SUSPENDED: 'موقوف',
+  DRAFT: 'مسودة',
+  SUBMITTED: 'مقدمة',
+  IN_REVIEW: 'قيد المراجعة',
+  APPROVED: 'معتمد',
+  REJECTED: 'مرفوض',
+  PUBLISHED: 'منشور',
+  INACTIVE: 'غير نشط',
+  OPEN: 'مفتوح',
+  CLOSED: 'مغلق',
+  AWARDED: 'مُرسى',
+  IN_PROGRESS: 'قيد التنفيذ',
+  COMPLETED: 'مكتمل',
 };
 
 const DEFAULT_SCHEMA = `{
-  "title": "ظ…ظˆط§طµظپط§طھ ط§ظ„ظ‚ط·ط§ط¹",
+  "title": "مواصفات القطاع",
   "type": "object",
   "properties": {},
   "required": [],
@@ -188,7 +190,7 @@ const EMPTY_ORGANIZATION_FORM = {
 const EMPTY_INDUSTRY_FORM = { code: '', nameAr: '' };
 
 function statusText(status: string | null | undefined) {
-  if (!status) return 'â€”';
+  if (!status) return '—';
   return STATUS_LABELS[status] ?? status;
 }
 
@@ -200,6 +202,8 @@ function statusTone(status: string | null | undefined) {
 }
 
 function EmptyState({ text }: { text: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return <Text style={styles.emptyText}>{text}</Text>;
 }
 
@@ -212,6 +216,8 @@ function RoleSelector({
   onChange: (role: MembershipRole) => void;
   disabled?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.selectorRow}>
       {MEMBERSHIP_ROLES.map((role) => (
@@ -253,6 +259,8 @@ function VerificationSelector({
   value: string;
   onChange: (status: string) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.selectorRow}>
       {VERIFICATION_STATUSES.map((status) => (
@@ -275,6 +283,8 @@ function VerificationSelector({
 }
 
 export function AdminDashboard() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const { isDesktop, isCompact, gutter } = useResponsive();
   const wide = isDesktop;
@@ -397,7 +407,7 @@ export function AdminDashboard() {
 
   async function createAccount() {
     if (!accountForm.fullName.trim() || !accountForm.companyName.trim() || !accountForm.email.trim() || !accountForm.password) {
-      setFeedback({ tone: 'error', text: 'ط£ظƒظ…ظ„ ط§ظ„ط§ط³ظ… ظˆط§ظ„ط´ط±ظƒط© ظˆط§ظ„ط¨ط±ظٹط¯ ظˆظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط± ط£ظˆظ„ظ‹ط§.' });
+      setFeedback({ tone: 'error', text: 'أكمل الاسم والشركة والبريد وكلمة المرور أولًا.' });
       return;
     }
     const ok = await runAction(
@@ -413,7 +423,7 @@ export function AdminDashboard() {
           isPlatformAdmin: accountForm.isPlatformAdmin,
         },
       },
-      'طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ط­ط³ط§ط¨ ظˆظ…ط¤ط³ط³طھظ‡ ط§ظ„ظ…ط§ظ„ظƒط©.',
+      'تم إنشاء الحساب ومؤسسته المالكة.',
     );
     if (ok) setAccountForm({ ...EMPTY_ACCOUNT_FORM, accountType: accountForm.accountType });
   }
@@ -425,14 +435,14 @@ export function AdminDashboard() {
         method: 'PATCH',
         body: { isPlatformAdmin: !target.isPlatformAdmin },
       },
-      target.isPlatformAdmin ? 'طھظ… ط¥ظ„ط؛ط§ط، طµظ„ط§ط­ظٹط© ظ…ط¯ظٹط± ط§ظ„ظ…ظ†طµط©.' : 'طھظ… طھط¹ظٹظٹظ† ظ…ط¯ظٹط± ظ…ظ†طµط© ط¬ط¯ظٹط¯.',
+      target.isPlatformAdmin ? 'تم إلغاء صلاحية مدير المنصة.' : 'تم تعيين مدير منصة جديد.',
     );
     if (ok && target.id === account?.id) void refresh();
   }
 
   async function createOrganization() {
     if (!organizationForm.legalName.trim() || !organizationForm.countryCode.trim()) {
-      setFeedback({ tone: 'error', text: 'ط§ظ„ط§ط³ظ… ط§ظ„ظ‚ط§ظ†ظˆظ†ظٹ ظˆط±ظ…ط² ط§ظ„ط¯ظˆظ„ط© ظ…ط·ظ„ظˆط¨ط§ظ†.' });
+      setFeedback({ tone: 'error', text: 'الاسم القانوني ورمز الدولة مطلوبان.' });
       return;
     }
     const ok = await runAction(
@@ -446,7 +456,7 @@ export function AdminDashboard() {
           countryCode: organizationForm.countryCode.trim().toUpperCase(),
         },
       },
-      'طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ظ…ط¤ط³ط³ط©.',
+      'تم إنشاء المؤسسة.',
     );
     if (ok) setOrganizationForm({ ...EMPTY_ORGANIZATION_FORM, type: organizationForm.type });
   }
@@ -459,7 +469,7 @@ export function AdminDashboard() {
         method: 'PATCH',
         body: { status },
       },
-      status === 'ACTIVE' ? 'طھظ… طھظپط¹ظٹظ„ ط§ظ„ظ…ط¤ط³ط³ط©.' : 'طھظ… طھط¹ظ„ظٹظ‚ ط§ظ„ظ…ط¤ط³ط³ط©.',
+      status === 'ACTIVE' ? 'تم تفعيل المؤسسة.' : 'تم تعليق المؤسسة.',
     );
   }
 
@@ -470,13 +480,13 @@ export function AdminDashboard() {
         method: 'PATCH',
         body: { status },
       },
-      `طھظ… طھط­ط¯ظٹط« ط§ط¹طھظ…ط§ط¯ ${target.displayName} ط¥ظ„ظ‰ ${statusText(status)}.`,
+      `تم تحديث اعتماد ${target.displayName} إلى ${statusText(status)}.`,
     );
   }
 
   async function addMember() {
     if (!activeOrganizationId || !newMemberEmail.trim()) {
-      setFeedback({ tone: 'error', text: 'ط§ط®طھط± ظ…ط¤ط³ط³ط© ظˆط£ط¯ط®ظ„ ط¨ط±ظٹط¯ ط§ظ„ط­ط³ط§ط¨.' });
+      setFeedback({ tone: 'error', text: 'اختر مؤسسة وأدخل بريد الحساب.' });
       return;
     }
     const ok = await runAction(
@@ -485,7 +495,7 @@ export function AdminDashboard() {
         method: 'POST',
         body: { email: newMemberEmail.trim(), role: newMemberRole },
       },
-      'طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ط¹ط¶ظˆ ط¥ظ„ظ‰ ط§ظ„ظ…ط¤ط³ط³ط©.',
+      'تمت إضافة العضو إلى المؤسسة.',
     );
     if (ok) setNewMemberEmail('');
   }
@@ -497,7 +507,7 @@ export function AdminDashboard() {
         method: 'PATCH',
         body: { role },
       },
-      'طھظ… طھط­ط¯ظٹط« ط¯ظˆط± ط§ظ„ط¹ط¶ظˆ.',
+      'تم تحديث دور العضو.',
     );
   }
 
@@ -509,20 +519,20 @@ export function AdminDashboard() {
         method: 'PATCH',
         body: { status },
       },
-      status === 'ACTIVE' ? 'طھظ… طھظپط¹ظٹظ„ ط§ظ„ط¹ط¶ظˆظٹط©.' : 'طھظ… طھط¹ط·ظٹظ„ ط§ظ„ط¹ط¶ظˆظٹط©.',
+      status === 'ACTIVE' ? 'تم تفعيل العضوية.' : 'تم تعطيل العضوية.',
     );
   }
 
   async function removeMember(target: AdminMember) {
     await runAction(
       { path: `/api/admin/memberships/${target.id}`, method: 'DELETE' },
-      'طھظ…طھ ط¥ط²ط§ظ„ط© ط§ظ„ط¹ط¶ظˆ ظ…ظ† ط§ظ„ظ…ط¤ط³ط³ط©.',
+      'تمت إزالة العضو من المؤسسة.',
     );
   }
 
   async function createIndustry() {
     if (!industryForm.code.trim() || !industryForm.nameAr.trim()) {
-      setFeedback({ tone: 'error', text: 'ط±ظ…ط² ط§ظ„ظ‚ط·ط§ط¹ ظˆط§ط³ظ…ظ‡ ظ…ط·ظ„ظˆط¨ط§ظ†.' });
+      setFeedback({ tone: 'error', text: 'رمز القطاع واسمه مطلوبان.' });
       return;
     }
     const ok = await runAction(
@@ -531,26 +541,26 @@ export function AdminDashboard() {
         method: 'POST',
         body: { code: industryForm.code.trim(), nameAr: industryForm.nameAr.trim(), active: true },
       },
-      'طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ظ‚ط·ط§ط¹.',
+      'تم إنشاء القطاع.',
     );
     if (ok) setIndustryForm(EMPTY_INDUSTRY_FORM);
   }
 
   async function createSchemaVersion() {
     if (!expandedIndustryId) {
-      setFeedback({ tone: 'error', text: 'ط§ظپطھط­ ظ‚ط·ط§ط¹ظ‹ط§ ط£ظˆظ„ظ‹ط§ ظ„ط¥ط¶ط§ظپط© ظ…ط®ط·ط· ظ„ظ‡.' });
+      setFeedback({ tone: 'error', text: 'افتح قطاعًا أولًا لإضافة مخطط له.' });
       return;
     }
     let schemaJson: unknown;
     try {
       schemaJson = JSON.parse(schemaForm.schemaJson);
     } catch {
-      setFeedback({ tone: 'error', text: 'طµظٹط؛ط© JSON ط؛ظٹط± طµط§ظ„ط­ط©.' });
+      setFeedback({ tone: 'error', text: 'صيغة JSON غير صالحة.' });
       return;
     }
     const version = Number(schemaForm.version);
     if (!Number.isInteger(version) || version <= 0) {
-      setFeedback({ tone: 'error', text: 'ط±ظ‚ظ… ط§ظ„ط¥طµط¯ط§ط± ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ط¹ط¯ط¯ظ‹ط§ طµط­ظٹط­ظ‹ط§ ظ…ظˆط¬ط¨ظ‹ط§.' });
+      setFeedback({ tone: 'error', text: 'رقم الإصدار يجب أن يكون عددًا صحيحًا موجبًا.' });
       return;
     }
     const ok = await runAction(
@@ -559,7 +569,7 @@ export function AdminDashboard() {
         method: 'POST',
         body: { version, schemaJson, publish: schemaForm.publish },
       },
-      schemaForm.publish ? 'طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ظ…ط®ط·ط· ظˆظ†ط´ط±ظ‡.' : 'طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ظ…ط®ط·ط· ظƒظ…ط³ظˆط¯ط©.',
+      schemaForm.publish ? 'تم إنشاء المخطط ونشره.' : 'تم إنشاء المخطط كمسودة.',
     );
     if (ok) setSchemaForm((current) => ({ ...current, version: String(version + 1) }));
   }
@@ -567,7 +577,7 @@ export function AdminDashboard() {
   async function publishSchemaVersion(versionId: string) {
     await runAction(
       { path: `/api/schema-versions/${versionId}/publish`, method: 'POST' },
-      'طھظ… ظ†ط´ط± ط¥طµط¯ط§ط± ط§ظ„ظ…ط®ط·ط·.',
+      'تم نشر إصدار المخطط.',
     );
   }
 
@@ -579,10 +589,10 @@ export function AdminDashboard() {
           <AmbientGlow color={colors.gold} size={300} style={styles.adminGlow} duration={3800} min={0.06} max={0.2} />
           <View style={styles.headingRow}>
             <View style={styles.headingCopy}>
-              <Text style={styles.kicker}>ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظ†طµط©</Text>
-              <Text style={[styles.pageTitle, isCompact && styles.pageTitleCompact]}>ظ„ظˆط­ط© ط§ظ„طھط­ظƒظ… ط§ظ„ط¥ط¯ط§ط±ظٹط©</Text>
+              <Text style={styles.kicker}>إدارة المنصة</Text>
+              <Text style={[styles.pageTitle, isCompact && styles.pageTitleCompact]}>لوحة التحكم الإدارية</Text>
               <Text style={styles.pageDescription}>
-                ظ…ط±ظƒط² طھط­ظƒظ… ظˆط§ط­ط¯ ظ„ظ„ط­ط³ط§ط¨ط§طھ ظˆط§ظ„ظ…ط¤ط³ط³ط§طھ ظˆط§ظ„ط¹ط¶ظˆظٹط§طھ ظˆط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ ظˆط§ظ„ظ‚ط·ط§ط¹ط§طھ ظˆط³ط¬ظ„ ط§ظ„طھط¯ظ‚ظٹظ‚.
+                مركز تحكم واحد للحسابات والمؤسسات والعضويات والاعتمادات والقطاعات وسجل التدقيق.
               </Text>
             </View>
             <View style={styles.headerActions}>
@@ -598,7 +608,7 @@ export function AdminDashboard() {
                 onPress={() => router.navigate('/admin/factories' as any)}
                 style={styles.secondaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
               >
-                <Text style={styles.secondaryButtonText}>طھظˆط«ظٹظ‚ ط§ظ„ظ…طµط§ظ†ط¹</Text>
+                <Text style={styles.secondaryButtonText}>توثيق المصانع</Text>
               </MotionPressable>
               <MotionPressable
                 accessibilityRole="button"
@@ -633,14 +643,14 @@ export function AdminDashboard() {
                 onPress={reload}
                 style={styles.secondaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
               >
-                <Text style={styles.secondaryButtonText}>طھط­ط¯ظٹط« ط§ظ„ط¨ظٹط§ظ†ط§طھ</Text>
+                <Text style={styles.secondaryButtonText}>تحديث البيانات</Text>
               </MotionPressable>
               <MotionPressable
                 accessibilityRole="button"
                 onPress={() => router.navigate('/dashboard' as any)}
                 style={styles.backButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
               >
-                <Text style={styles.backButtonText}>ط§ظ„ط¹ظˆط¯ط© ط¥ظ„ظ‰ ظ„ظˆط­طھظٹ</Text>
+                <Text style={styles.backButtonText}>العودة إلى لوحتي</Text>
               </MotionPressable>
             </View>
           </View>
@@ -661,7 +671,7 @@ export function AdminDashboard() {
             ))}
           </View>
 
-          {loading ? <FeedbackBanner text="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ظ†طµط©â€¦" tone="info" /> : null}
+          {loading ? <FeedbackBanner text="جارٍ تحميل بيانات المنصة…" tone="info" /> : null}
           {loadError ? <FeedbackBanner text={errorMessage(loadError)} tone="error" /> : null}
           {feedback ? <FeedbackBanner text={feedback.text} tone={feedback.tone} /> : null}
 
@@ -670,15 +680,15 @@ export function AdminDashboard() {
               <View style={styles.metricGrid}>
                 {(overview
                   ? [
-                      { label: 'ط§ظ„ط­ط³ط§ط¨ط§طھ', value: overview.accounts, detail: 'ط­ط³ط§ط¨ط§طھ ظ…ط³ط¬ظ„ط©' },
-                      { label: 'ط§ظ„ظ…ط¤ط³ط³ط§طھ', value: overview.organizations, detail: 'ظ…ط´طھط±ظˆظ† ظˆظ…ظˆط±ط¯ظˆظ†' },
-                      { label: 'ط·ظ„ط¨ط§طھ ط§ظ„ط¹ط±ط¶', value: Object.values(overview.rfqsByStatus).reduce((sum, count) => sum + count, 0), detail: 'ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ' },
-                      { label: 'ط§ظ„ط¹ط±ظˆط¶', value: overview.quotes, detail: 'ط¹ط±ظˆط¶ ظ…ظ‚ط¯ظ…ط©' },
-                      { label: 'ط£ظˆط§ظ…ط± ط§ظ„ط´ط±ط§ط،', value: overview.purchaseOrders, detail: 'ط£ظˆط§ظ…ط± طµط§ط¯ط±ط©' },
-                      { label: 'ط§ط¹طھظ…ط§ط¯ط§طھ ظ…ط¹ظ„ظ‚ط©', value: overview.pendingSupplierVerifications, detail: 'ظ…ظˆط±ط¯ظˆظ† ط¨ط§ظ†طھط¸ط§ط± ط§ظ„ظ…ط±ط§ط¬ط¹ط©' },
-                      { label: 'طھظˆط«ظٹظ‚ ظ…طµط§ظ†ط¹', value: overview.pendingFactoryVerifications ?? 0, detail: 'ظ…ظ„ظپط§طھ ط¨ط§ظ†طھط¸ط§ط± ط§ظ„ظ…ط±ط§ط¬ط¹ط©' },
-                      { label: 'ط´ظ‡ط§ط¯ط§طھ ظ…ط¹ظ„ظ‚ط©', value: overview.pendingCertificates ?? 0, detail: 'ط´ظ‡ط§ط¯ط§طھ ط¨ط§ظ†طھط¸ط§ط± ط§ظ„طھظˆط«ظٹظ‚' },
-                      { label: 'ط£ط­ط¯ط§ط« ط؛ظٹط± ظ…ظ†ط´ظˆط±ط©', value: overview.pendingEvents, detail: 'ظ‚ط§ط¦ظ…ط© ط§ظ†طھط¸ط§ط± ط§ظ„ط£ط­ط¯ط§ط«' },
+                      { label: 'الحسابات', value: overview.accounts, detail: 'حسابات مسجلة' },
+                      { label: 'المؤسسات', value: overview.organizations, detail: 'مشترون وموردون' },
+                      { label: 'طلبات العرض', value: Object.values(overview.rfqsByStatus).reduce((sum, count) => sum + count, 0), detail: 'كل الحالات' },
+                      { label: 'العروض', value: overview.quotes, detail: 'عروض مقدمة' },
+                      { label: 'أوامر الشراء', value: overview.purchaseOrders, detail: 'أوامر صادرة' },
+                      { label: 'اعتمادات معلقة', value: overview.pendingSupplierVerifications, detail: 'موردون بانتظار المراجعة' },
+                      { label: 'توثيق مصانع', value: overview.pendingFactoryVerifications ?? 0, detail: 'ملفات بانتظار المراجعة' },
+                      { label: 'شهادات معلقة', value: overview.pendingCertificates ?? 0, detail: 'شهادات بانتظار التوثيق' },
+                      { label: 'أحداث غير منشورة', value: overview.pendingEvents, detail: 'قائمة انتظار الأحداث' },
                     ]
                   : []
                 ).map((metric) => (
@@ -693,7 +703,7 @@ export function AdminDashboard() {
               <View style={styles.overviewColumns}>
                 <View style={styles.panel}>
                   <View style={styles.panelHeading}>
-                    <Text style={styles.panelTitle}>ط­ط§ظ„ط© ط·ظ„ط¨ط§طھ ط§ظ„ط¹ط±ط¶</Text>
+                    <Text style={styles.panelTitle}>حالة طلبات العرض</Text>
                     <Text style={styles.panelCount}>{Object.keys(overview?.rfqsByStatus ?? {}).length}</Text>
                   </View>
                   {overview && Object.keys(overview.rfqsByStatus).length ? (
@@ -707,13 +717,13 @@ export function AdminDashboard() {
                       ))}
                     </View>
                   ) : (
-                    <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط·ظ„ط¨ط§طھ ط¹ط±ط¶ ط¨ط¹ط¯." />
+                    <EmptyState text="لا توجد طلبات عرض بعد." />
                   )}
                 </View>
 
                 <View style={styles.panel}>
                   <View style={styles.panelHeading}>
-                    <Text style={styles.panelTitle}>ط§ط¹طھظ…ط§ط¯ط§طھ طھط­طھط§ط¬ ط¥ط¬ط±ط§ط،</Text>
+                    <Text style={styles.panelTitle}>اعتمادات تحتاج إجراء</Text>
                     <Text style={styles.panelCount}>{pendingOrganizations.length}</Text>
                   </View>
                   {pendingOrganizations.length ? (
@@ -733,20 +743,20 @@ export function AdminDashboard() {
                           }}
                           style={styles.actionButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                         >
-                          <Text style={styles.actionButtonText}>ظ…ط±ط§ط¬ط¹ط©</Text>
+                          <Text style={styles.actionButtonText}>مراجعة</Text>
                         </MotionPressable>
                       </View>
                     ))
                   ) : (
-                    <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط§ط¹طھظ…ط§ط¯ط§طھ ظ…ط¹ظ„ظ‚ط©." />
+                    <EmptyState text="لا توجد اعتمادات معلقة." />
                   )}
                 </View>
               </View>
 
               <View style={styles.panel}>
                 <View style={styles.panelHeading}>
-                  <Text style={styles.panelTitle}>ظˆطµظˆظ„ ط³ط±ظٹط¹</Text>
-                  <Text style={styles.panelCount}>{wide ? 'ط£ط¯ظˆط§طھ ط§ظ„ط¥ط¯ط§ط±ط©' : ''}</Text>
+                  <Text style={styles.panelTitle}>وصول سريع</Text>
+                  <Text style={styles.panelCount}>{wide ? 'أدوات الإدارة' : ''}</Text>
                 </View>
                 <View style={styles.quickActions}>
                   {TABS.filter((item) => item.key !== 'overview').map((item) => (
@@ -767,27 +777,27 @@ export function AdminDashboard() {
           {tab === 'accounts' ? (
             <View>
               <View style={styles.panel}>
-                <Text style={styles.panelTitle}>ط¥ظ†ط´ط§ط، ط­ط³ط§ط¨ ط¬ط¯ظٹط¯</Text>
-                <Text style={styles.panelSubtitle}>ظٹظڈظ†ط´ط£ ظ…ط¹ ظ…ط¤ط³ط³ط© ظ…ط§ظ„ظƒط© طھظ„ظ‚ط§ط¦ظٹظ‹ط§ ظˆظٹظ…ظƒظ† ظ…ظ†ط­ظ‡ طµظ„ط§ط­ظٹط© ظ…ط¯ظٹط± ط§ظ„ظ…ظ†طµط©.</Text>
+                <Text style={styles.panelTitle}>إنشاء حساب جديد</Text>
+                <Text style={styles.panelSubtitle}>يُنشأ مع مؤسسة مالكة تلقائيًا ويمكن منحه صلاحية مدير المنصة.</Text>
                 <View style={styles.formGrid}>
                   <TextInput
                     value={accountForm.fullName}
                     onChangeText={(text) => setAccountForm({ ...accountForm, fullName: text })}
-                    placeholder="ط§ظ„ط§ط³ظ… ط§ظ„ظƒط§ظ…ظ„"
+                    placeholder="الاسم الكامل"
                     placeholderTextColor={colors.muted}
                     style={styles.input}
                   />
                   <TextInput
                     value={accountForm.companyName}
                     onChangeText={(text) => setAccountForm({ ...accountForm, companyName: text })}
-                    placeholder="ط§ط³ظ… ط§ظ„ط´ط±ظƒط©"
+                    placeholder="اسم الشركة"
                     placeholderTextColor={colors.muted}
                     style={styles.input}
                   />
                   <TextInput
                     value={accountForm.email}
                     onChangeText={(text) => setAccountForm({ ...accountForm, email: text })}
-                    placeholder="ط§ظ„ط¨ط±ظٹط¯ ط§ظ„ط¥ظ„ظƒطھط±ظˆظ†ظٹ"
+                    placeholder="البريد الإلكتروني"
                     placeholderTextColor={colors.muted}
                     autoCapitalize="none"
                     keyboardType="email-address"
@@ -796,7 +806,7 @@ export function AdminDashboard() {
                   <TextInput
                     value={accountForm.password}
                     onChangeText={(text) => setAccountForm({ ...accountForm, password: text })}
-                    placeholder="ظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط±"
+                    placeholder="كلمة المرور"
                     placeholderTextColor={colors.muted}
                     secureTextEntry
                     style={styles.input}
@@ -813,7 +823,7 @@ export function AdminDashboard() {
                         ]}
                       >
                         <Text style={[styles.selectorText, accountForm.accountType === type && styles.selectorTextActive]}>
-                          {type === 'BUYER' ? 'ظ…ط´طھط±ظٹ' : 'ظ…ظˆط±ط¯'}
+                          {type === 'BUYER' ? 'مشتري' : 'مورد'}
                         </Text>
                       </MotionPressable>
                     ))}
@@ -827,7 +837,7 @@ export function AdminDashboard() {
                       ]}
                     >
                       <Text style={[styles.selectorText, accountForm.isPlatformAdmin && styles.selectorTextActive]}>
-                        {accountForm.isPlatformAdmin ? 'âœ“ ظ…ط¯ظٹط± ظ…ظ†طµط©' : 'ظ…ط¯ظٹط± ظ…ظ†طµط©طں'}
+                        {accountForm.isPlatformAdmin ? 'âœ“ مدير منصة' : 'مدير منصة؟'}
                       </Text>
                     </MotionPressable>
                   </View>
@@ -838,19 +848,19 @@ export function AdminDashboard() {
                   onPress={() => void createAccount()}
                   style={styles.primaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                 >
-                  <Text style={styles.primaryButtonText}>ط¥ظ†ط´ط§ط، ط§ظ„ط­ط³ط§ط¨</Text>
+                  <Text style={styles.primaryButtonText}>إنشاء الحساب</Text>
                 </MotionPressable>
               </View>
 
               <View style={styles.panel}>
                 <View style={styles.panelHeading}>
-                  <Text style={styles.panelTitle}>ط§ظ„ط­ط³ط§ط¨ط§طھ ط§ظ„ظ…ط³ط¬ظ„ط©</Text>
+                  <Text style={styles.panelTitle}>الحسابات المسجلة</Text>
                   <Text style={styles.panelCount}>{filteredAccounts.length}</Text>
                 </View>
                 <TextInput
                   value={accountSearch}
                   onChangeText={setAccountSearch}
-                  placeholder="ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„ط¨ط±ظٹط¯ ط£ظˆ ط§ظ„ط´ط±ظƒط©"
+                  placeholder="بحث بالاسم أو البريد أو الشركة"
                   placeholderTextColor={colors.muted}
                   style={styles.input}
                 />
@@ -859,14 +869,14 @@ export function AdminDashboard() {
                     <View key={item.id} style={styles.listItem}>
                       <View style={styles.listCopy}>
                         <Text style={styles.itemTitle}>{item.fullName}</Text>
-                        <Text style={styles.itemMeta}>{item.email} آ· {item.companyName}</Text>
+                        <Text style={styles.itemMeta}>{item.email} · {item.companyName}</Text>
                         <Text style={styles.itemMeta}>
-                          {item.roleLabel ?? 'ط¨ط¯ظˆظ† ط¯ظˆط±'} آ· {item.permissions.length} طµظ„ط§ط­ظٹط© آ· {formatDate(item.createdAt)}
+                          {item.roleLabel ?? 'بدون دور'} · {item.permissions.length} صلاحية · {formatDate(item.createdAt)}
                         </Text>
                         <Text style={styles.itemMeta}>
                           {item.memberships.map((membership) =>
                             `${membership.organization.displayName} (${roleLabel(membership.role)})`,
-                          ).join('طŒ ') || 'ظ„ط§ طھظˆط¬ط¯ ظ…ط¤ط³ط³ط§طھ'}
+                          ).join('، ') || 'لا توجد مؤسسات'}
                         </Text>
                       </View>
                       <MotionPressable
@@ -877,13 +887,13 @@ export function AdminDashboard() {
                         hoverStyle={styles.pressed}
                       >
                         <Text style={[styles.actionButtonText, item.isPlatformAdmin && styles.actionButtonTextActive]}>
-                          {item.isPlatformAdmin ? 'ط¥ظ„ط؛ط§ط، Admin' : 'طھط¹ظٹظٹظ† Admin'}
+                          {item.isPlatformAdmin ? 'إلغاء Admin' : 'تعيين Admin'}
                         </Text>
                       </MotionPressable>
                     </View>
                   ))
                 ) : (
-                  <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط­ط³ط§ط¨ط§طھ ظ…ط·ط§ط¨ظ‚ط©." />
+                  <EmptyState text="لا توجد حسابات مطابقة." />
                 )}
               </View>
             </View>
@@ -892,27 +902,27 @@ export function AdminDashboard() {
           {tab === 'organizations' ? (
             <View>
               <View style={styles.panel}>
-                <Text style={styles.panelTitle}>ط¥ظ†ط´ط§ط، ظ…ط¤ط³ط³ط©</Text>
-                <Text style={styles.panelSubtitle}>ظ„ط¥ط¶ط§ظپط© ط£ط¹ط¶ط§ط، ط¥ظ„ظ‰ ط§ظ„ظ…ط¤ط³ط³ط© ط§ط³طھط®ط¯ظ… طھط¨ظˆظٹط¨ ط§ظ„ط£ط¹ط¶ط§ط، ط¨ط¹ط¯ ط§ظ„ط¥ظ†ط´ط§ط،.</Text>
+                <Text style={styles.panelTitle}>إنشاء مؤسسة</Text>
+                <Text style={styles.panelSubtitle}>لإضافة أعضاء إلى المؤسسة استخدم تبويب الأعضاء بعد الإنشاء.</Text>
                 <View style={styles.formGrid}>
                   <TextInput
                     value={organizationForm.legalName}
                     onChangeText={(text) => setOrganizationForm({ ...organizationForm, legalName: text })}
-                    placeholder="ط§ظ„ط§ط³ظ… ط§ظ„ظ‚ط§ظ†ظˆظ†ظٹ"
+                    placeholder="الاسم القانوني"
                     placeholderTextColor={colors.muted}
                     style={styles.input}
                   />
                   <TextInput
                     value={organizationForm.displayName}
                     onChangeText={(text) => setOrganizationForm({ ...organizationForm, displayName: text })}
-                    placeholder="ط§ظ„ط§ط³ظ… ط§ظ„ظ…ط¹ط±ظˆط¶"
+                    placeholder="الاسم المعروض"
                     placeholderTextColor={colors.muted}
                     style={styles.input}
                   />
                   <TextInput
                     value={organizationForm.countryCode}
                     onChangeText={(text) => setOrganizationForm({ ...organizationForm, countryCode: text })}
-                    placeholder="ط±ظ…ط² ط§ظ„ط¯ظˆظ„ط©"
+                    placeholder="رمز الدولة"
                     placeholderTextColor={colors.muted}
                     autoCapitalize="characters"
                     maxLength={2}
@@ -930,7 +940,7 @@ export function AdminDashboard() {
                         ]}
                       >
                         <Text style={[styles.selectorText, organizationForm.type === type && styles.selectorTextActive]}>
-                          {type === 'BUYER' ? 'ظ…ط´طھط±ظٹ' : 'ظ…ظˆط±ط¯'}
+                          {type === 'BUYER' ? 'مشتري' : 'مورد'}
                         </Text>
                       </MotionPressable>
                     ))}
@@ -942,20 +952,20 @@ export function AdminDashboard() {
                   onPress={() => void createOrganization()}
                   style={styles.primaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                 >
-                  <Text style={styles.primaryButtonText}>ط¥ظ†ط´ط§ط، ط§ظ„ظ…ط¤ط³ط³ط©</Text>
+                  <Text style={styles.primaryButtonText}>إنشاء المؤسسة</Text>
                 </MotionPressable>
               </View>
 
               <View style={styles.panel}>
                 <View style={styles.panelHeading}>
-                  <Text style={styles.panelTitle}>ط§ظ„ظ…ط¤ط³ط³ط§طھ</Text>
+                  <Text style={styles.panelTitle}>المؤسسات</Text>
                   <Text style={styles.panelCount}>{filteredOrganizations.length}</Text>
                 </View>
                 <View style={styles.filterRow}>
                   <TextInput
                     value={organizationSearch}
                     onChangeText={setOrganizationSearch}
-                    placeholder="ط¨ط­ط« ط¨ط§ط³ظ… ط§ظ„ظ…ط¤ط³ط³ط©"
+                    placeholder="بحث باسم المؤسسة"
                     placeholderTextColor={colors.muted}
                     style={[styles.input, styles.filterInput]}
                   />
@@ -970,7 +980,7 @@ export function AdminDashboard() {
                       ]}
                     >
                       <Text style={[styles.selectorText, organizationType === type && styles.selectorTextActive]}>
-                        {type === 'ALL' ? 'ط§ظ„ظƒظ„' : type === 'BUYER' ? 'ظ…ط´طھط±ظˆظ†' : 'ظ…ظˆط±ط¯ظˆظ†'}
+                        {type === 'ALL' ? 'الكل' : type === 'BUYER' ? 'مشترون' : 'موردون'}
                       </Text>
                     </MotionPressable>
                   ))}
@@ -980,16 +990,16 @@ export function AdminDashboard() {
                     <View key={item.id} style={styles.listItem}>
                       <View style={styles.listCopy}>
                         <Text style={styles.itemTitle}>{item.displayName}</Text>
-                        <Text style={styles.itemMeta}>{item.legalName} آ· {statusText(item.type)} آ· {item.countryCode ?? 'â€”'}</Text>
+                        <Text style={styles.itemMeta}>{item.legalName} · {statusText(item.type)} · {item.countryCode ?? '—'}</Text>
                         <Text style={styles.itemMeta}>
-                          {item._count.memberships} ط£ط¹ط¶ط§ط، آ· {item._count.buyerRfqs} ط·ظ„ط¨ط§طھ آ· {item._count.quotes} ط¹ط±ظˆط¶
+                          {item._count.memberships} أعضاء · {item._count.buyerRfqs} طلبات · {item._count.quotes} عروض
                         </Text>
                         <Text style={[styles.itemMeta, { color: statusTone(item.status) }]}>
-                          ط§ظ„ط­ط§ظ„ط©: {statusText(item.status)}
+                          الحالة: {statusText(item.status)}
                         </Text>
                         {item.type === 'SUPPLIER' ? (
                           <Text style={[styles.itemMeta, { color: statusTone(item.supplierProfile?.verificationStatus) }]}>
-                            ط§ظ„ط§ط¹طھظ…ط§ط¯: {statusText(item.supplierProfile?.verificationStatus)}
+                            الاعتماد: {statusText(item.supplierProfile?.verificationStatus)}
                           </Text>
                         ) : null}
                         {item.type === 'SUPPLIER' ? (
@@ -1006,7 +1016,7 @@ export function AdminDashboard() {
                           style={styles.actionButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                         >
                           <Text style={styles.actionButtonText}>
-                            {item.status === 'ACTIVE' ? 'طھط¹ظ„ظٹظ‚' : 'طھظپط¹ظٹظ„'}
+                            {item.status === 'ACTIVE' ? 'تعليق' : 'تفعيل'}
                           </Text>
                         </MotionPressable>
                         <MotionPressable
@@ -1017,13 +1027,13 @@ export function AdminDashboard() {
                           }}
                           style={styles.actionButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                         >
-                          <Text style={styles.actionButtonText}>ط§ظ„ط£ط¹ط¶ط§ط،</Text>
+                          <Text style={styles.actionButtonText}>الأعضاء</Text>
                         </MotionPressable>
                       </View>
                     </View>
                   ))
                 ) : (
-                  <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ظ…ط¤ط³ط³ط§طھ ظ…ط·ط§ط¨ظ‚ط©." />
+                  <EmptyState text="لا توجد مؤسسات مطابقة." />
                 )}
               </View>
             </View>
@@ -1032,11 +1042,11 @@ export function AdminDashboard() {
           {tab === 'members' ? (
             <View style={styles.panel}>
               <View style={styles.panelHeading}>
-                <Text style={styles.panelTitle}>ط£ط¹ط¶ط§ط، ط§ظ„ظ…ط¤ط³ط³ط©</Text>
+                <Text style={styles.panelTitle}>أعضاء المؤسسة</Text>
                 <Text style={styles.panelCount}>{members.length}</Text>
               </View>
               <Text style={styles.panelSubtitle}>
-                {selectedOrganization?.displayName ?? 'ط§ط®طھط± ظ…ط¤ط³ط³ط© ظ…ظ† طھط¨ظˆظٹط¨ ط§ظ„ظ…ط¤ط³ط³ط§طھ'}
+                {selectedOrganization?.displayName ?? 'اختر مؤسسة من تبويب المؤسسات'}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.orgPicker}>
                 {organizations.map((item) => (
@@ -1060,7 +1070,7 @@ export function AdminDashboard() {
                 <TextInput
                   value={newMemberEmail}
                   onChangeText={setNewMemberEmail}
-                  placeholder="ط¨ط±ظٹط¯ ط§ظ„ط­ط³ط§ط¨ ط§ظ„ظ…ط±ط§ط¯ ط¥ط¶ط§ظپطھظ‡"
+                  placeholder="بريد الحساب المراد إضافته"
                   placeholderTextColor={colors.muted}
                   autoCapitalize="none"
                   keyboardType="email-address"
@@ -1072,19 +1082,19 @@ export function AdminDashboard() {
                   onPress={() => void addMember()}
                   style={styles.primaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                 >
-                  <Text style={styles.primaryButtonText}>ط¥ط¶ط§ظپط© ط¹ط¶ظˆ</Text>
+                  <Text style={styles.primaryButtonText}>إضافة عضو</Text>
                 </MotionPressable>
               </View>
               <RoleSelector value={newMemberRole} onChange={setNewMemberRole} />
-              {membersQuery.isLoading ? <Text style={styles.loadingText}>ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط§ظ„ط£ط¹ط¶ط§ط،â€¦</Text> : null}
+              {membersQuery.isLoading ? <Text style={styles.loadingText}>جارٍ تحميل الأعضاء…</Text> : null}
               {members.length ? (
                 members.map((member) => (
                   <View key={member.id} style={styles.listItem}>
                     <View style={styles.listCopy}>
                       <Text style={styles.itemTitle}>{member.account.fullName}</Text>
-                      <Text style={styles.itemMeta}>{member.account.email} آ· {statusText(member.account.accountType)}</Text>
+                      <Text style={styles.itemMeta}>{member.account.email} · {statusText(member.account.accountType)}</Text>
                       <Text style={[styles.itemMeta, { color: statusTone(member.status) }]}>
-                        {roleLabel(member.role)} آ· {statusText(member.status)} آ· {formatDate(member.createdAt)}
+                        {roleLabel(member.role)} · {statusText(member.status)} · {formatDate(member.createdAt)}
                       </Text>
                       <RoleSelector
                         value={member.role}
@@ -1093,7 +1103,7 @@ export function AdminDashboard() {
                       />
                       {isLastActiveOwner(member, members) ? (
                         <Text style={[styles.itemMeta, { color: colors.red }]}>
-                          ظ…ط§ظ„ظƒ ظ†ط´ط· ط£ط®ظٹط±: ظ„ط§ ظٹظ…ظƒظ† طھط¹ط·ظٹظ„ظ‡ ط£ظˆ ط¥ط²ط§ظ„طھظ‡ ط£ظˆ طھط®ظپظٹط¶ ط¯ظˆط±ظ‡.
+                          مالك نشط أخير: لا يمكن تعطيله أو إزالته أو تخفيض دوره.
                         </Text>
                       ) : null}
                     </View>
@@ -1105,7 +1115,7 @@ export function AdminDashboard() {
                         style={[styles.actionButton, isLastActiveOwner(member, members) && styles.selectorChipDisabled]} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                       >
                         <Text style={styles.actionButtonText}>
-                          {member.status === 'ACTIVE' ? 'طھط¹ط·ظٹظ„' : 'طھظپط¹ظٹظ„'}
+                          {member.status === 'ACTIVE' ? 'تعطيل' : 'تفعيل'}
                         </Text>
                       </MotionPressable>
                       <MotionPressable
@@ -1114,13 +1124,13 @@ export function AdminDashboard() {
                         onPress={() => void removeMember(member)}
                         style={[styles.dangerButton, isLastActiveOwner(member, members) && styles.selectorChipDisabled]} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                       >
-                        <Text style={styles.dangerButtonText}>ط¥ط²ط§ظ„ط©</Text>
+                        <Text style={styles.dangerButtonText}>إزالة</Text>
                       </MotionPressable>
                     </View>
                   </View>
                 ))
               ) : (
-                <EmptyState text={activeOrganizationId ? 'ظ„ط§ ظٹظˆط¬ط¯ ط£ط¹ط¶ط§ط، ظپظٹ ظ‡ط°ظ‡ ط§ظ„ظ…ط¤ط³ط³ط©.' : 'ط§ط®طھط± ظ…ط¤ط³ط³ط© ظ„ط¹ط±ط¶ ط£ط¹ط¶ط§ط¦ظ‡ط§.'} />
+                <EmptyState text={activeOrganizationId ? 'لا يوجد أعضاء في هذه المؤسسة.' : 'اختر مؤسسة لعرض أعضائها.'} />
               )}
             </View>
           ) : null}
@@ -1128,7 +1138,7 @@ export function AdminDashboard() {
           {tab === 'approvals' ? (
             <View style={styles.panel}>
               <View style={styles.panelHeading}>
-                <Text style={styles.panelTitle}>ط§ط¹طھظ…ط§ط¯ ط§ظ„ظ…ظˆط±ط¯ظٹظ†</Text>
+                <Text style={styles.panelTitle}>اعتماد الموردين</Text>
                 <Text style={styles.panelCount}>{pendingOrganizations.length}</Text>
               </View>
               {pendingOrganizations.length ? (
@@ -1136,9 +1146,9 @@ export function AdminDashboard() {
                   <View key={item.id} style={styles.listItem}>
                     <View style={styles.listCopy}>
                       <Text style={styles.itemTitle}>{item.displayName}</Text>
-                      <Text style={styles.itemMeta}>{item.legalName} آ· {item.countryCode ?? 'â€”'}</Text>
+                      <Text style={styles.itemMeta}>{item.legalName} · {item.countryCode ?? '—'}</Text>
                       <Text style={[styles.itemMeta, { color: statusTone(item.supplierProfile?.verificationStatus) }]}>
-                        {statusText(item.supplierProfile?.verificationStatus)} آ· {formatDate(item.createdAt)}
+                        {statusText(item.supplierProfile?.verificationStatus)} · {formatDate(item.createdAt)}
                       </Text>
                     </View>
                     <View style={styles.actionColumn}>
@@ -1147,20 +1157,20 @@ export function AdminDashboard() {
                         onPress={() => void setVerification(item, 'APPROVED')}
                         style={styles.approveButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                       >
-                        <Text style={styles.approveButtonText}>ط§ط¹طھظ…ط§ط¯</Text>
+                        <Text style={styles.approveButtonText}>اعتماد</Text>
                       </MotionPressable>
                       <MotionPressable
                         accessibilityRole="button"
                         onPress={() => void setVerification(item, 'REJECTED')}
                         style={styles.dangerButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                       >
-                        <Text style={styles.dangerButtonText}>ط±ظپط¶</Text>
+                        <Text style={styles.dangerButtonText}>رفض</Text>
                       </MotionPressable>
                     </View>
                   </View>
                 ))
               ) : (
-                <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط·ظ„ط¨ط§طھ ط§ط¹طھظ…ط§ط¯ ظ…ط¹ظ„ظ‚ط©." />
+                <EmptyState text="لا توجد طلبات اعتماد معلقة." />
               )}
             </View>
           ) : null}
@@ -1168,13 +1178,13 @@ export function AdminDashboard() {
           {tab === 'industries' ? (
             <View>
               <View style={styles.panel}>
-                <Text style={styles.panelTitle}>ط¥ط¶ط§ظپط© ظ‚ط·ط§ط¹</Text>
-                <Text style={styles.panelSubtitle}>ط§ظ„ط±ظ…ط² ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ظ„ط§طھظٹظ†ظٹظ‹ط§ طµط؛ظٹط±ظ‹ط§ ظ…ط«ظ„ industrial-supplies.</Text>
+                <Text style={styles.panelTitle}>إضافة قطاع</Text>
+                <Text style={styles.panelSubtitle}>الرمز يجب أن يكون لاتينيًا صغيرًا مثل industrial-supplies.</Text>
                 <View style={styles.formGrid}>
                   <TextInput
                     value={industryForm.code}
                     onChangeText={(text) => setIndustryForm({ ...industryForm, code: text })}
-                    placeholder="ط±ظ…ط² ط§ظ„ظ‚ط·ط§ط¹"
+                    placeholder="رمز القطاع"
                     placeholderTextColor={colors.muted}
                     autoCapitalize="none"
                     style={styles.input}
@@ -1182,7 +1192,7 @@ export function AdminDashboard() {
                   <TextInput
                     value={industryForm.nameAr}
                     onChangeText={(text) => setIndustryForm({ ...industryForm, nameAr: text })}
-                    placeholder="ط§ط³ظ… ط§ظ„ظ‚ط·ط§ط¹"
+                    placeholder="اسم القطاع"
                     placeholderTextColor={colors.muted}
                     style={styles.input}
                   />
@@ -1193,13 +1203,13 @@ export function AdminDashboard() {
                   onPress={() => void createIndustry()}
                   style={styles.primaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                 >
-                  <Text style={styles.primaryButtonText}>ط¥ظ†ط´ط§ط، ط§ظ„ظ‚ط·ط§ط¹</Text>
+                  <Text style={styles.primaryButtonText}>إنشاء القطاع</Text>
                 </MotionPressable>
               </View>
 
               <View style={styles.panel}>
                 <View style={styles.panelHeading}>
-                  <Text style={styles.panelTitle}>ط§ظ„ظ‚ط·ط§ط¹ط§طھ ظˆظ…ط®ط·ط·ط§طھظ‡ط§</Text>
+                  <Text style={styles.panelTitle}>القطاعات ومخططاتها</Text>
                   <Text style={styles.panelCount}>{industries.length}</Text>
                 </View>
                 {industries.length ? (
@@ -1207,9 +1217,9 @@ export function AdminDashboard() {
                     <View key={industry.id} style={styles.listItem}>
                       <View style={styles.listCopy}>
                         <Text style={styles.itemTitle}>{industry.nameAr}</Text>
-                        <Text style={styles.itemMeta}>{industry.code ?? ''} آ· {statusText(industry.active ? 'ACTIVE' : 'SUSPENDED')}</Text>
+                        <Text style={styles.itemMeta}>{industry.code ?? ''} · {statusText(industry.active ? 'ACTIVE' : 'SUSPENDED')}</Text>
                         <Text style={styles.itemMeta}>
-                          {industry._count.schemaVersions} ظ…ط®ط·ط·ط§طھ آ· {industry._count.rfqs} ط·ظ„ط¨ط§طھ ط¹ط±ط¶
+                          {industry._count.schemaVersions} مخططات · {industry._count.rfqs} طلبات عرض
                         </Text>
                         <MotionPressable
                           accessibilityRole="button"
@@ -1217,26 +1227,26 @@ export function AdminDashboard() {
                           style={styles.actionButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                         >
                           <Text style={styles.actionButtonText}>
-                            {expandedIndustryId === industry.id ? 'ط¥ط®ظپط§ط، ط§ظ„ظ…ط®ط·ط·ط§طھ' : 'ط¥ط¯ط§ط±ط© ط§ظ„ظ…ط®ط·ط·ط§طھ'}
+                            {expandedIndustryId === industry.id ? 'إخفاء المخططات' : 'إدارة المخططات'}
                           </Text>
                         </MotionPressable>
                       </View>
                       <View style={styles.versionBox}>
-                        <Text style={styles.versionTitle}>ط§ظ„ط¥طµط¯ط§ط± ط§ظ„ظ…ظ†ط´ظˆط±</Text>
+                        <Text style={styles.versionTitle}>الإصدار المنشور</Text>
                         <Text style={styles.versionValue}>
-                          {industry.schemaVersions[0] ? `v${industry.schemaVersions[0].version}` : 'â€”'}
+                          {industry.schemaVersions[0] ? `v${industry.schemaVersions[0].version}` : '—'}
                         </Text>
                         <Text style={styles.itemMeta}>{formatDate(industry.schemaVersions[0]?.publishedAt)}</Text>
                       </View>
                       {expandedIndustryId === industry.id ? (
                         <View style={styles.schemaPanel}>
-                          <Text style={styles.versionTitle}>ط¥طµط¯ط§ط±ط§طھ ط§ظ„ظ…ط®ط·ط·</Text>
-                          {schemaQuery.isLoading ? <Text style={styles.loadingText}>ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط§ظ„ظ…ط®ط·ط·ط§طھâ€¦</Text> : null}
+                          <Text style={styles.versionTitle}>إصدارات المخطط</Text>
+                          {schemaQuery.isLoading ? <Text style={styles.loadingText}>جارٍ تحميل المخططات…</Text> : null}
                           {schemaVersions.length ? (
                             schemaVersions.map((version) => (
                               <View key={version.id} style={styles.compactRow}>
                                 <View style={styles.listCopy}>
-                                  <Text style={styles.itemTitle}>v{version.version} آ· {statusText(version.status)}</Text>
+                                  <Text style={styles.itemTitle}>v{version.version} · {statusText(version.status)}</Text>
                                   <Text style={styles.itemMeta}>{formatDate(version.publishedAt)}</Text>
                                 </View>
                                 {version.status !== 'PUBLISHED' ? (
@@ -1245,19 +1255,19 @@ export function AdminDashboard() {
                                     onPress={() => void publishSchemaVersion(version.id)}
                                     style={styles.actionButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                                   >
-                                    <Text style={styles.actionButtonText}>ظ†ط´ط±</Text>
+                                    <Text style={styles.actionButtonText}>نشر</Text>
                                   </MotionPressable>
                                 ) : null}
                               </View>
                             ))
                           ) : (
-                            <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط¥طµط¯ط§ط±ط§طھ ظ„ظ‡ط°ط§ ط§ظ„ظ‚ط·ط§ط¹." />
+                            <EmptyState text="لا توجد إصدارات لهذا القطاع." />
                           )}
                           <View style={styles.schemaForm}>
                             <TextInput
                               value={schemaForm.version}
                               onChangeText={(text) => setSchemaForm({ ...schemaForm, version: text })}
-                              placeholder="ط±ظ‚ظ… ط§ظ„ط¥طµط¯ط§ط±"
+                              placeholder="رقم الإصدار"
                               placeholderTextColor={colors.muted}
                               keyboardType="number-pad"
                               style={styles.input}
@@ -1265,7 +1275,7 @@ export function AdminDashboard() {
                             <TextInput
                               value={schemaForm.schemaJson}
                               onChangeText={(text) => setSchemaForm({ ...schemaForm, schemaJson: text })}
-                              placeholder="ظ…ط®ط·ط· JSON"
+                              placeholder="مخطط JSON"
                               placeholderTextColor={colors.muted}
                               multiline
                               numberOfLines={7}
@@ -1277,7 +1287,7 @@ export function AdminDashboard() {
                               style={styles.selectorChip} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                             >
                               <Text style={styles.selectorText}>
-                                {schemaForm.publish ? 'âœ“ ظ†ط´ط± ظپظˆط±ظٹ' : 'ط­ظپط¸ ظƒظ…ط³ظˆط¯ط©'}
+                                {schemaForm.publish ? 'âœ“ نشر فوري' : 'حفظ كمسودة'}
                               </Text>
                             </MotionPressable>
                             <MotionPressable
@@ -1286,7 +1296,7 @@ export function AdminDashboard() {
                               onPress={() => void createSchemaVersion()}
                               style={styles.primaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
                             >
-                              <Text style={styles.primaryButtonText}>ط¥ط¶ط§ظپط© ط¥طµط¯ط§ط± ط§ظ„ظ…ط®ط·ط·</Text>
+                              <Text style={styles.primaryButtonText}>إضافة إصدار المخطط</Text>
                             </MotionPressable>
                           </View>
                         </View>
@@ -1294,7 +1304,7 @@ export function AdminDashboard() {
                     </View>
                   ))
                 ) : (
-                  <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ظ‚ط·ط§ط¹ط§طھ ط¨ط¹ط¯." />
+                  <EmptyState text="لا توجد قطاعات بعد." />
                 )}
               </View>
             </View>
@@ -1303,41 +1313,41 @@ export function AdminDashboard() {
           {tab === 'audit' ? (
             <View style={styles.panel}>
               <View style={styles.panelHeading}>
-                <Text style={styles.panelTitle}>ط³ط¬ظ„ ط§ظ„طھط¯ظ‚ظٹظ‚</Text>
+                <Text style={styles.panelTitle}>سجل التدقيق</Text>
                 <Text style={styles.panelCount}>{auditEvents.length}</Text>
               </View>
               <View style={styles.filterRow}>
                 <TextInput
                   value={auditSearch}
                   onChangeText={setAuditSearch}
-                  placeholder="ط¨ط­ط« ط¨ط§ظ„ط¥ط¬ط±ط§ط،"
+                  placeholder="بحث بالإجراء"
                   placeholderTextColor={colors.muted}
                   style={[styles.input, styles.filterInput]}
                 />
                 <TextInput
                   value={auditResource}
                   onChangeText={setAuditResource}
-                  placeholder="ط¨ط­ط« ط¨ط§ظ„ ظ…ظˆط±ط¯"
+                  placeholder="بحث بال مورد"
                   placeholderTextColor={colors.muted}
                   style={[styles.input, styles.filterInput]}
                 />
               </View>
-              {auditQuery.isFetching ? <Text style={styles.loadingText}>ط¬ط§ط±ظچ طھط­ط¯ظٹط« ط§ظ„ط³ط¬ظ„â€¦</Text> : null}
+              {auditQuery.isFetching ? <Text style={styles.loadingText}>جارٍ تحديث السجل…</Text> : null}
               {auditEvents.length ? (
                 auditEvents.map((event) => (
                   <View key={event.id} style={styles.listItem}>
                     <View style={styles.listCopy}>
                       <Text style={styles.itemTitle}>{event.action}</Text>
                       <Text style={styles.itemMeta}>
-                        {event.resourceType} آ· {event.resourceId ?? 'â€”'} آ· {formatDate(event.createdAt)}
+                        {event.resourceType} · {event.resourceId ?? '—'} · {formatDate(event.createdAt)}
                       </Text>
-                      <Text style={styles.itemMeta}>{event.actor?.fullName ?? 'ط§ظ„ظ†ط¸ط§ظ…'} آ· {event.actor?.email ?? 'â€”'}</Text>
+                      <Text style={styles.itemMeta}>{event.actor?.fullName ?? 'النظام'} · {event.actor?.email ?? '—'}</Text>
                       {event.metadata ? <Text style={styles.jsonText}>{JSON.stringify(event.metadata)}</Text> : null}
                     </View>
                   </View>
                 ))
               ) : (
-                <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط£ط­ط¯ط§ط« ظ…ط·ط§ط¨ظ‚ط©." />
+                <EmptyState text="لا توجد أحداث مطابقة." />
               )}
             </View>
           ) : null}
@@ -1345,14 +1355,14 @@ export function AdminDashboard() {
           {tab === 'events' ? (
             <View style={styles.panel}>
               <View style={styles.panelHeading}>
-                <Text style={styles.panelTitle}>ط£ط­ط¯ط§ط« ط§ظ„ظ…ظ†طµط©</Text>
+                <Text style={styles.panelTitle}>أحداث المنصة</Text>
                 <Text style={styles.panelCount}>{outboxEvents.length}</Text>
               </View>
               <View style={styles.filterRow}>
                 <TextInput
                   value={eventSearch}
                   onChangeText={setEventSearch}
-                  placeholder="ط¨ط­ط« ط¨ظ†ظˆط¹ ط§ظ„ط­ط¯ط«"
+                  placeholder="بحث بنوع الحدث"
                   placeholderTextColor={colors.muted}
                   style={[styles.input, styles.filterInput]}
                 />
@@ -1364,7 +1374,7 @@ export function AdminDashboard() {
                     style={[styles.selectorChip, eventFilter === filter && styles.selectorChipActive]}
                   >
                     <Text style={[styles.selectorText, eventFilter === filter && styles.selectorTextActive]}>
-                      {filter === 'ALL' ? 'ط§ظ„ظƒظ„' : filter === 'false' ? 'ط؛ظٹط± ظ…ظ†ط´ظˆط±ط©' : 'ظ…ظ†ط´ظˆط±ط©'}
+                      {filter === 'ALL' ? 'الكل' : filter === 'false' ? 'غير منشورة' : 'منشورة'}
                     </Text>
                   </MotionPressable>
                 ))}
@@ -1375,17 +1385,17 @@ export function AdminDashboard() {
                     <View style={styles.listCopy}>
                       <Text style={styles.itemTitle}>{event.eventType}</Text>
                       <Text style={styles.itemMeta}>
-                        {event.aggregateType} آ· {event.aggregateId} آ· {formatDate(event.createdAt)}
+                        {event.aggregateType} · {event.aggregateId} · {formatDate(event.createdAt)}
                       </Text>
                       <Text style={[styles.itemMeta, { color: statusTone(event.publishedAt ? 'PUBLISHED' : 'DRAFT') }]}>
-                        {event.publishedAt ? `ظ…ظ†ط´ظˆط± آ· ${formatDate(event.publishedAt)}` : 'ط¨ط§ظ†طھط¸ط§ط± ط§ظ„ظ†ط´ط±'} آ· {event.attempts} ظ…ط­ط§ظˆظ„ط§طھ
+                        {event.publishedAt ? `منشور · ${formatDate(event.publishedAt)}` : 'بانتظار النشر'} · {event.attempts} محاولات
                       </Text>
                       <Text style={styles.jsonText}>{JSON.stringify(event.payload)}</Text>
                     </View>
                   </View>
                 ))
               ) : (
-                <EmptyState text="ظ„ط§ طھظˆط¬ط¯ ط£ط­ط¯ط§ط« ظ…ط·ط§ط¨ظ‚ط©." />
+                <EmptyState text="لا توجد أحداث مطابقة." />
               )}
             </View>
           ) : null}
@@ -1394,24 +1404,24 @@ export function AdminDashboard() {
             <View>
               <View style={styles.panel}>
                 <View style={styles.panelHeading}>
-                  <Text style={styles.panelTitle}>ط§ظ„ط£ط¯ظˆط§ط± ظˆط§ظ„طµظ„ط§ط­ظٹط§طھ</Text>
-                  <Text style={styles.panelCount}>{roles.length} ط£ط¯ظˆط§ط±</Text>
+                  <Text style={styles.panelTitle}>الأدوار والصلاحيات</Text>
+                  <Text style={styles.panelCount}>{roles.length} أدوار</Text>
                 </View>
                 <View style={styles.chipRow}>
                   {roles.map((role) => (
                     <View key={role.value} style={styles.statusChip}>
-                      <Text style={styles.statusChipText}>{role.label} آ· {role.value}</Text>
+                      <Text style={styles.statusChipText}>{role.label} · {role.value}</Text>
                     </View>
                   ))}
                 </View>
               </View>
               <View style={styles.panel}>
-                <Text style={styles.panelTitle}>ظ…طµظپظˆظپط© ط§ظ„طµظ„ط§ط­ظٹط§طھ</Text>
+                <Text style={styles.panelTitle}>مصفوفة الصلاحيات</Text>
                 {isDesktop ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={[styles.table, styles.tableWide]}>
                       <View style={styles.tableRow}>
-                        <Text style={[styles.tableCell, styles.tableHead]}>ط§ظ„طµظ„ط§ط­ظٹط©</Text>
+                        <Text style={[styles.tableCell, styles.tableHead]}>الصلاحية</Text>
                         {roles.map((role) => (
                           <Text key={role.value} style={[styles.tableCell, styles.tableHead]}>{role.label}</Text>
                         ))}
@@ -1429,7 +1439,7 @@ export function AdminDashboard() {
                                   : styles.tableDenied,
                               ]}
                             >
-                              {ROLE_PERMISSION_KEYS[role.value as AppRole]?.includes(key) ? 'âœ“' : 'â€”'}
+                              {ROLE_PERMISSION_KEYS[role.value as AppRole]?.includes(key) ? 'âœ“' : '—'}
                             </Text>
                           ))}
                         </View>
@@ -1452,14 +1462,15 @@ export function AdminDashboard() {
             </View>
           ) : null}
 
-          <Text style={styles.footer}>ط³ظˆظ‚ظٹ آ· ظ„ظˆط­ط© ط§ظ„ط¥ط¯ط§ط±ط© آ· ط¬ظ…ظٹط¹ ط§ظ„طھط؛ظٹظٹط±ط§طھ ظ…ظˆط«ظ‚ط© ظپظٹ ط³ط¬ظ„ ط§ظ„طھط¯ظ‚ظٹظ‚</Text>
+          <Text style={styles.footer}>سوقي · لوحة الإدارة · جميع التغييرات موثقة في سجل التدقيق</Text>
         </ScreenEntrance>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 34 },
   content: { ...containerStyle, position: 'relative', paddingTop: 28 },
@@ -1502,8 +1513,8 @@ const styles = StyleSheet.create({
   statusChip: { backgroundColor: colors.stone, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7 },
   statusChipText: { color: colors.inkSoft, fontFamily: fonts.medium, fontSize: 9, writingDirection: 'rtl' },
   emptyText: { color: colors.muted, fontFamily: fonts.medium, fontSize: 10, marginTop: 14, textAlign: 'right', writingDirection: 'rtl' },
-  listItem: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: '#EEE8DD', paddingVertical: 13 },
-  compactRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderTopColor: '#EEE8DD', paddingTop: 10, marginTop: 8 },
+  listItem: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 13 },
+  compactRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 8 },
   listCopy: { flex: 1, minWidth: 180, alignItems: 'flex-end' },
   itemTitle: { color: colors.ink, fontFamily: fonts.semiBold, fontSize: 12, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   itemMeta: { color: colors.muted, fontFamily: fonts.medium, fontSize: 9, lineHeight: 15, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
@@ -1552,3 +1563,4 @@ const styles = StyleSheet.create({
   tableDenied: { color: colors.muted },
   footer: { color: colors.muted, fontFamily: fonts.medium, fontSize: 9, marginTop: 24, textAlign: 'center', writingDirection: 'rtl' },
 });
+}

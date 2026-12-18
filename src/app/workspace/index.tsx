@@ -1,17 +1,21 @@
+import { useMemo } from 'react';
 import { Link } from 'expo-router';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, useEntranceStyle } from '@/components/b2b/motion';
-import { colors } from '@/components/b2b/palette';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
 import { formatDate, formatNumber, PO_STATUS, RFQ_STATUS, statusInfo } from '@/data/api';
 import { usePlatformOverview } from '@/hooks/usePlatformOverview';
 import { useAuth } from '@/state/AuthContext';
 
+import { useTheme } from '@/state/ThemeContext';
+
 export default function BuyerWorkspaceScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { isDesktop, gutter } = useResponsive();
   const wide = isDesktop;
   const { account } = useAuth();
@@ -217,6 +221,8 @@ export default function BuyerWorkspaceScreen() {
 }
 
 function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string; value: string; detail: string; accent: 'green' | 'amber' | 'blue' | 'ink'; delay?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const accentColor = accent === 'green' ? colors.green : accent === 'amber' ? colors.amber : accent === 'blue' ? colors.blue : colors.inkSoft;
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
@@ -232,11 +238,15 @@ function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string
 }
 
 function StatusPill({ label, tone }: { label: string; tone: 'green' | 'amber' | 'blue' | 'muted' }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const pillStyles = tone === 'green' ? styles.pillGreen : tone === 'amber' ? styles.pillAmber : tone === 'blue' ? styles.pillBlue : styles.pillMuted;
   return <View style={[styles.pill, pillStyles]}><Text style={[styles.pillText, tone === 'green' ? styles.pillTextGreen : tone === 'amber' ? styles.pillTextAmber : tone === 'blue' ? styles.pillTextBlue : styles.pillTextMuted]}>{label}</Text></View>;
 }
 
 function Milestone({ title, date, state, last }: { title: string; date: string; state: 'done' | 'active' | 'next'; last?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.milestone}>
       <View style={styles.milestoneRail}>
@@ -254,14 +264,15 @@ function Milestone({ title, date, state, last }: { title: string; date: string; 
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: any) {
+  return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   page: { paddingBottom: 28 },
   content: { ...containerStyle, paddingTop: 31 },
   headingRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   headingCopy: { flex: 1, minWidth: 220, alignItems: 'flex-end' },
   kicker: { color: colors.goldDeep, fontSize: 11, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  kickerSlash: { color: '#A8B0A9' },
+  kickerSlash: { color: colors.textMuted },
   pageTitle: { color: colors.ink, fontSize: 26, fontWeight: '900', marginTop: 9, textAlign: 'right', writingDirection: 'rtl' },
   pageDescription: { color: colors.muted, fontSize: 12, marginTop: 7, textAlign: 'right', writingDirection: 'rtl' },
   newButton: { backgroundColor: colors.gold, minHeight: 44, paddingHorizontal: 14, borderRadius: 8, flexDirection: 'row-reverse', alignItems: 'center', gap: 7 },
@@ -277,7 +288,7 @@ const styles = StyleSheet.create({
   metricAccent: { width: 6, height: 6, borderRadius: 3 },
   metricLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl' },
   metricValue: { color: colors.ink, fontSize: 25, fontWeight: '900', marginTop: 12, textAlign: 'right' },
-  metricDetail: { color: '#849088', fontSize: 9, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
+  metricDetail: { color: colors.textMuted, fontSize: 9, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
   mainGrid: { marginTop: 26 },
   mainGridWide: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'flex-start', gap: 18 },
   primaryColumn: { flex: 1, minWidth: 260 },
@@ -292,32 +303,32 @@ const styles = StyleSheet.create({
   requestTop: { flexDirection: 'row-reverse', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   requestText: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
   requestTitle: { color: colors.ink, fontSize: 13, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  requestMeta: { color: '#79877F', fontSize: 9, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
-  metaDot: { color: '#B1B8B0' },
+  requestMeta: { color: colors.textMuted, fontSize: 9, marginTop: 5, textAlign: 'right', writingDirection: 'rtl' },
+  metaDot: { color: colors.textMuted },
   pill: { minHeight: 25, paddingHorizontal: 9, justifyContent: 'center', borderRadius: 5 },
   pillGreen: { backgroundColor: colors.greenLight },
   pillAmber: { backgroundColor: colors.amberLight },
   pillBlue: { backgroundColor: colors.blueLight },
-  pillMuted: { backgroundColor: '#EFF0EC' },
+  pillMuted: { backgroundColor: colors.border },
   pillText: { fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   pillTextGreen: { color: colors.green },
-  pillTextAmber: { color: '#8E5B1D' },
-  pillTextBlue: { color: '#356477' },
+  pillTextAmber: { color: colors.warning },
+  pillTextBlue: { color: colors.info },
   pillTextMuted: { color: colors.muted },
   requestSummary: { color: colors.inkSoft, fontSize: 10, lineHeight: 17, marginTop: 12, textAlign: 'right', writingDirection: 'rtl' },
-  requestBottom: { borderTopWidth: 1, borderTopColor: '#EFF0EB', marginTop: 12, paddingTop: 11, flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  requestBottom: { borderTopWidth: 1, borderTopColor: colors.surfaceAlt, marginTop: 12, paddingTop: 11, flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   requestFacts: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 },
   requestFact: { color: colors.inkSoft, fontSize: 9, writingDirection: 'rtl' },
-  factLabel: { color: '#89958E', fontSize: 9, writingDirection: 'rtl' },
-  factDivider: { color: '#B4BDB5', fontSize: 10 },
+  factLabel: { color: colors.textMuted, fontSize: 9, writingDirection: 'rtl' },
+  factDivider: { color: colors.textMuted, fontSize: 10 },
   quoteProgress: { minWidth: 89 },
   quoteProgressCopy: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginBottom: 6 },
   quoteProgressLabel: { color: colors.muted, fontSize: 8, writingDirection: 'rtl' },
   quoteProgressCount: { color: colors.green, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: '#E8ECE6', overflow: 'hidden', flexDirection: 'row-reverse' },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceAlt, overflow: 'hidden', flexDirection: 'row-reverse' },
   progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.green },
   requestArrow: { color: colors.amber, fontSize: 15, fontWeight: '800' },
-  addAnother: { minHeight: 40, borderWidth: 1, borderColor: '#D2D9D0', borderStyle: 'dashed', borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  addAnother: { minHeight: 40, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   addAnotherText: { color: colors.green, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
   emptyState: { minHeight: 220, backgroundColor: colors.paper, borderRadius: 9, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', padding: 22 },
   emptyGlyph: { color: colors.green, fontSize: 28 },
@@ -337,39 +348,40 @@ const styles = StyleSheet.create({
   milestones: { paddingTop: 13, paddingBottom: 1 },
   milestone: { flexDirection: 'row-reverse', minHeight: 47, alignItems: 'flex-start', gap: 9 },
   milestoneRail: { width: 18, alignItems: 'center', alignSelf: 'stretch' },
-  milestoneDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: '#CBD3CB', backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  milestoneDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   milestoneDotDone: { backgroundColor: colors.green, borderColor: colors.green },
-  milestoneDotActive: { backgroundColor: '#F2D49E', borderColor: '#D8AC63' },
-  milestoneCheck: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' },
-  milestoneLine: { position: 'absolute', top: 15, bottom: -1, width: 1, backgroundColor: '#D8DED7' },
-  milestoneLineDone: { backgroundColor: '#A9C3B3' },
+  milestoneDotActive: { backgroundColor: colors.surfaceAlt, borderColor: colors.surfaceAlt },
+  milestoneCheck: { color: colors.onDark, fontSize: 9, fontWeight: '900' },
+  milestoneLine: { position: 'absolute', top: 15, bottom: -1, width: 1, backgroundColor: colors.border },
+  milestoneLineDone: { backgroundColor: colors.greenLight },
   milestoneCopy: { flex: 1, alignItems: 'flex-end', paddingBottom: 9 },
   milestoneTitle: { color: colors.ink, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  milestoneTitleNext: { color: '#76827B', fontWeight: '600' },
+  milestoneTitleNext: { color: colors.textMuted, fontWeight: '600' },
   milestoneDate: { color: colors.muted, fontSize: 8, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
-  nowLabel: { color: '#8B5F23', backgroundColor: colors.amberLight, fontSize: 8, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4, writingDirection: 'rtl' },
-  panelFootnote: { color: '#87938C', borderTopWidth: 1, borderTopColor: '#EFF0EB', paddingTop: 9, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
+  nowLabel: { color: colors.surfaceAlt, backgroundColor: colors.amberLight, fontSize: 8, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4, writingDirection: 'rtl' },
+  panelFootnote: { color: colors.textMuted, borderTopWidth: 1, borderTopColor: colors.surfaceAlt, paddingTop: 9, fontSize: 8, textAlign: 'right', writingDirection: 'rtl' },
   panelLink: { marginTop: 10, minHeight: 34, backgroundColor: colors.greenDark, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  panelLinkText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
+  panelLinkText: { color: colors.onDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   emptyDetail: { color: colors.muted, fontSize: 9, marginTop: 12, textAlign: 'right', writingDirection: 'rtl' },
   activityPanel: { marginTop: 12 },
   activityCount: { color: colors.amber, fontSize: 11, fontWeight: '800' },
   activityList: { marginTop: 13 },
   activityItem: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 9, marginBottom: 13 },
-  activityMarker: { width: 24, height: 24, borderRadius: 7, backgroundColor: '#F0F1EC', alignItems: 'center', justifyContent: 'center' },
+  activityMarker: { width: 24, height: 24, borderRadius: 7, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   activityMarkerActive: { backgroundColor: colors.greenLight },
   activityMarkerText: { color: colors.green, fontSize: 13, fontWeight: '800' },
   activityCopy: { flex: 1 },
   activityTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   activityTitle: { color: colors.ink, fontSize: 9, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
-  activityTime: { color: '#89958E', fontSize: 8, writingDirection: 'rtl' },
+  activityTime: { color: colors.textMuted, fontSize: 8, writingDirection: 'rtl' },
   activityDetail: { color: colors.muted, fontSize: 8, lineHeight: 13, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
-  helpPanel: { backgroundColor: '#EEF1E9', borderRadius: 8, marginTop: 12, padding: 12, flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 9 },
-  helpNumber: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#DCE6DC', color: colors.green, fontSize: 12, textAlign: 'center', textAlignVertical: 'center', fontWeight: '900' },
+  helpPanel: { backgroundColor: colors.surfaceAlt, borderRadius: 8, marginTop: 12, padding: 12, flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 9 },
+  helpNumber: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surfaceAlt, color: colors.green, fontSize: 12, textAlign: 'center', textAlignVertical: 'center', fontWeight: '900' },
   helpCopy: { flex: 1, alignItems: 'flex-end' },
   helpTitle: { color: colors.ink, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
   helpText: { color: colors.muted, fontSize: 8, lineHeight: 13, marginTop: 4, textAlign: 'right', writingDirection: 'rtl' },
   suppliersLink: { marginTop: 10, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.greenDark, justifyContent: 'center' },
-  suppliersLinkText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
-  footer: { color: '#89948D', fontSize: 9, marginTop: 21, textAlign: 'center', writingDirection: 'rtl' },
+  suppliersLinkText: { color: colors.onDark, fontSize: 9, fontWeight: '800', writingDirection: 'rtl' },
+  footer: { color: colors.textMuted, fontSize: 9, marginTop: 21, textAlign: 'center', writingDirection: 'rtl' },
 });
+}
