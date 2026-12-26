@@ -1,4 +1,4 @@
-# سوقي
+# سفير
 
 تطبيق Expo جوّال عربي RTL لمنصة توريد وتصنيع بين الشركات (B2B) مع لوحة إدارة وخادم Express.
 
@@ -6,15 +6,17 @@
 
 - الشاشات والمسارات في `src/app/` باستخدام Expo Router.
 - جلسة المستخدم والصلاحيات محفوظة محليًا عبر AsyncStorage، مع تجديد تلقائي لرموز الوصول.
-- مخطط PostgreSQL في `prisma/schema.prisma` يغطي الحسابات والمؤسسات وطلبات العروض والعروض وأوامر الشراء.
+- مخطط PostgreSQL في `prisma/schema.prisma` يغطي 56 نموذجًا: الحسابات والمؤسسات وطلبات العروض والعروض وأوامر الشراء والتصنيع والجملة والتمويل والإشعارات وسجلات الأمان.
 - تحقق Zod لمدخلات API على الخادم، وReact Query لجلب بيانات الواجهة.
 - مدير المنصة يراجع الحسابات والمؤسسات والاعتمادات والقطاعات وسجل التدقيق من `/admin`.
 
 ## تصور منصة التصنيع B2B
 
-توجد مواصفات معمارية مستقلة لمنصة ويب متعددة القطاعات تربط المشترين بالمصانع في [docs/b2b-manufacturing-platform.md](docs/b2b-manufacturing-platform.md). الخادم الحالي يغطي المصادقة والصلاحيات وإدارة المنصة، بينما الوثيقة تصور معماري أوسع؛ لا يوجد دفع حقيقي أو تحقق مصانع خارجي.
+توجد مواصفات معمارية مستقلة لمنصة ويب متعددة القطاعات تربط المشترين بالمصانع في [docs/b2b-manufacturing-platform.md](docs/b2b-manufacturing-platform.md). الخادم الحالي يغطي المصادقة والصلاحيات وإدارة المنصة ووحدات التصنيع والجملة والتمويل والمساعد الذكي، بينما الوثيقة تصور معماري أوسع. الدفع يعمل في وضع تجريبي (DEMO) أو Stripe sandbox فقط؛ لا يوجد وضع إنتاج حقيقي أو تحقق مصانع خارجي.
 
-خطة المنتج والتنفيذ ولوحات التحكم المستقبلية موثقة في [docs/souqi-platform-development-plan.md](docs/souqi-platform-development-plan.md). يتضمن PDF تصورات مستقبلية للوحات، وليست صورًا من التطبيق الحالي. لإعادة توليد الصور والملف شغّل `node scripts/generate-platform-mockups.mjs` ثم `node scripts/generate-platform-plan-pdf.mjs`؛ يتطلب ذلك Google Chrome مثبتًا.
+خطة المنتج والتنفيذ ولوحات التحكم المستقبلية موثقة في [docs/safeer-platform-development-plan.md](docs/safeer-platform-development-plan.md). يتضمن PDF تصورات مستقبلية للوحات، وليست صورًا من التطبيق الحالي. لإعادة توليد الصور والملف شغّل `node scripts/generate-platform-mockups.mjs` ثم `node scripts/generate-platform-plan-pdf.mjs`؛ يتطلب ذلك Google Chrome مثبتًا.
+
+التحليل الشامل والخطة التنفيذية مع الجدول الزمني المنسّق (10 أسابيع / 8 مراحل / 5 بوابات حسم) متوفران في [docs/EXECUTIVE_IMPLEMENTATION_PLAN_AR.md](docs/EXECUTIVE_IMPLEMENTATION_PLAN_AR.md) وملف PDF المقابل `docs/Safeer_Executive_Implementation_Plan_AR.pdf`. لإعادة توليد PDF بعد تعديل المصدر شغّل `node scripts/generate-executive-plan-pdf.mjs`.
 
 ## التشغيل
 
@@ -44,7 +46,7 @@ npm run web
 
 ملف `vercel.json` في جذر المشروع يضبط البناء والمسارات:
 
-- أمر البناء: `npm run build:vercel` (يمسح كاش Metro قبل `expo export -p web` لضمان حزمة JavaScript جديدة)
+- أمر البناء: `npm run build:vercel` (يمسح كاش Metro ويمرّر `--clear` إلى `expo export -p web` لضمان حزمة JavaScript جديدة تتضمّن `EXPO_PUBLIC_API_URL` الصحيح)
 - مجلد الإخراج: `dist`
 - إعادة كتابة كل مسارات الواجهة إلى `index.html` حتى تعمل روابط Expo Router المباشرة مثل `/dashboard` و`/admin`.
 - تُضمَّن دالة Vercel `api/index.ts` الخادم المترجم من `server-dist/` وتتصل بـ PostgreSQL عبر `DATABASE_URL`؛ لا يوجد تخزين في الذاكرة في مسار النشر.
@@ -61,6 +63,10 @@ npm run web
 6. المسارات غير الموجودة تعرض شاشة 404 مخصصة (`src/app/+not-found.tsx`) داخل التطبيق بدل صفحة فارغة، بفضل إعادة كتابة SPA.
 
 دالة `api/index.ts` تستورد الخادم المترجم من `server-dist/server/index.js` وتشغّل Express داخل Vercel. يجب ضبط `DATABASE_URL` و`JWT_SECRET` و`ALLOWED_ORIGINS` في إعدادات المشروع على Vercel قبل النشر، وتطبيق الهجرات على قاعدة البيانات الإنتاجية بأمر `npm run db:migrate`. لا يوجد تخزين في الذاكرة ولا بيانات وهمية في الإنتاج: التحويل إلى `src/state/localWorkspace.ts` لا يعمل إلا عند ضبط `EXPO_PUBLIC_DEMO_MODE=true` في بيئة التطوير.
+
+للنشر الآلي من جهازك: أنشئ ملف `.env.vercel.local` (مستثنى من Git) يحتوي على `VERCEL_TOKEN` و`VERCEL_ORG_ID` و`VERCEL_PROJECT_ID` و`PRODUCTION_DATABASE_URL` و`VERCEL_APP_URL`، ثم شغّل `npm run deploy:vercel`. يطبّق السكربت الهجرات على قاعدة الإنتاج، يزامن متغيرات البيئة المشفّرة على Vercel، ينشر الإنتاج، ويتحقق من `/api/health` دون طباعة أي أسرار.
+
+لتشغيل المنصة محليًا استخدم `start-platform.bat` أو `npm run dev` (يشغّل قاعدة البيانات وخادم API وواجهة الويب معًا)؛ تشغيل `npm run web` وحده يترك المنصة بدون خادم API وتظهر رسالة «تعذر الاتصال بخادم API».
 
 إذا ظهر `404 NOT_FOUND` مع معرّف مثل `bom1::...` فهذا يعني أن Vercel لم يجد ملف `index.html` الناتج، غالبًا بسبب ضبط مجلد إخراج خاطئ أو غياب إعادة كتابة SPA؛ تحقق من خطوات البناء في لوحة Vercel ثم أعد النشر.
 
@@ -101,4 +107,4 @@ npx eas-cli@latest build --profile production --platform ios
 
 للتشغيل على هاتف فعلي، وجّه `EXPO_PUBLIC_API_URL` إلى عنوان LAN للحاسوب بدل `localhost`، وأضف أصل Expo إلى `ALLOWED_ORIGINS` ثم أعد تشغيل Expo. لا تستخدم القيم الافتراضية أو إعدادات التطوير في الإنتاج؛ يلزم تخزين أسرار، HTTPS، ومراجعة مدة الجلسات وصلاحيات المديرين قبل النشر العام.
 
-تدفقات التوريد والعروض وأوامر الشراء والمراحل ما زالت تجريبية؛ الخادم يوفر المصادقة والصلاحيات وإدارة المنصة وتخزين البيانات، ولا يعني أن الدفع أو التنفيذ صار متصلًا بمزود خارجي. الواجهة تدعم أربع لغات، لكن خط IBM Plex Sans Arabic المضمّن لا يغطي الحروف الصينية، فتعتمد الصينية على خط النظام الاحتياطي.
+تدفقات التوريد والعروض وأوامر الشراء والمراحل ما زالت تجريبية؛ الخادم يوفر المصادقة والصلاحيات وإدارة المنصة وتخزين البيانات، والدفع متاح بوضع DEMO أو Stripe sandbox فقط. الواجهة تدعم أربع لغات (العربية والإنجليزية والصينية والفرنسية)، بينما `preferredLocale` في قاعدة البيانات يقبل `ar|en` فقط. خط Cairo المضمّن لا يغطي الحروف الصينية، فتعتمد الصينية على خط النظام الاحتياطي.

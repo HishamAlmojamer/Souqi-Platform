@@ -36,13 +36,13 @@ export default function SupplierDetailScreen() {
         <ScreenEntrance style={s.content}>
           <View style={s.headingRow}>
             <View style={s.headingCopy}>
-              <Text style={s.kicker}>Factory profile</Text>
-              <Text style={s.pageTitle}>{supplier?.displayName ?? 'ملف المصنع'}</Text>
+              <Text style={s.kicker}>ملف المورد</Text>
+              <Text style={s.pageTitle}>{supplier?.displayName ?? 'جار تحميل بيانات المورد...'}</Text>
               <Text style={s.pageSubtitle}>{supplier?.legalName ?? ''}</Text>
             </View>
             <Link href="/suppliers" asChild>
               <View style={s.returnButton}>
-                <Text style={s.returnButtonText}>← العودة للموردين</Text>
+                <Text style={s.returnButtonText}>عودة للموردين</Text>
               </View>
             </Link>
           </View>
@@ -54,26 +54,26 @@ export default function SupplierDetailScreen() {
               <View style={s.mainColumn}>
                 <View style={s.panel}>
                   <View style={s.cardHeader}>
-                    <Text style={s.panelTitle}>بيانات التحقق</Text>
+                    <Text style={s.panelTitle}>بيانات المصنع</Text>
                     <StatusPill label={verification.label} tone={verification.tone} small />
                   </View>
-                  <View style={s.detailRow}><Text style={s.detailLabel}>رقم الرخصة</Text><Text style={s.detailValue}>{supplier.supplierProfile?.licenseNumber ?? '—'}</Text></View>
+                  <View style={s.detailRow}><Text style={s.detailLabel}>رقم الترخيص</Text><Text style={s.detailValue}>{supplier.supplierProfile?.licenseNumber ?? '—'}</Text></View>
                   <View style={s.detailRow}><Text style={s.detailLabel}>المساحة</Text><Text style={s.detailValue}>{supplier.supplierProfile?.floorAreaSqm ? `${formatNumber(supplier.supplierProfile.floorAreaSqm)} م²` : '—'}</Text></View>
                   <View style={s.detailRow}><Text style={s.detailLabel}>خطوط الإنتاج</Text><Text style={s.detailValue}>{formatNumber(supplier.supplierProfile?.productionLines ?? 0)}</Text></View>
-                  <View style={s.detailRow}><Text style={s.detailLabel}>فريق البحث</Text><Text style={s.detailValue}>{formatNumber(supplier.supplierProfile?.rdStaffCount ?? 0)}</Text></View>
+                  <View style={s.detailRow}><Text style={s.detailLabel}>موظفو البحث والتطوير</Text><Text style={s.detailValue}>{formatNumber(supplier.supplierProfile?.rdStaffCount ?? 0)}</Text></View>
                   <View style={s.detailRow}><Text style={s.detailLabel}>الطاقة السنوية</Text><Text style={s.detailValue}>{supplier.supplierProfile?.annualCapacity ?? '—'}</Text></View>
-                  <View style={s.detailRow}><Text style={s.detailLabel}>الشهادات</Text><Text style={s.detailValue}>{supplier.supplierProfile?.certifications?.join('، ') ?? '—'}</Text></View>
-                  <View style={s.detailRow}><Text style={s.detailLabel}>التخصص</Text><Text style={s.detailValue}>{capabilities.category}</Text></View>
+                  <View style={s.detailRow}><Text style={s.detailLabel}>الشهادات</Text><Text style={s.detailValue}>{supplier.supplierProfile?.certifications?.length ? supplier.supplierProfile.certifications.join('، ') : '—'}</Text></View>
+                  <View style={s.detailRow}><Text style={s.detailLabel}>الفئة</Text><Text style={s.detailValue}>{capabilities.category}</Text></View>
                 </View>
 
                 <View style={s.panel}>
                   <Text style={s.panelTitle}>المنتجات</Text>
                   {(supplier.products ?? []).length === 0 ? <Text style={s.empty}>لا توجد منتجات منشورة.</Text> : null}
                   {(supplier.products ?? []).map((product) => (
-                    <Link key={product.id} href={`/products/${product.id}`} asChild>
+                    <Link key={product.id} href={{ pathname: '/products/[id]', params: { id: product.id } }} asChild>
                       <View style={s.card}>
                         <Text style={s.cardTitle}>{product.title}</Text>
-                        <Text style={s.meta}>{product.category} · {product.currency}</Text>
+                        <Text style={s.meta}>{product.category} • {product.currency}</Text>
                       </View>
                     </Link>
                   ))}
@@ -82,8 +82,8 @@ export default function SupplierDetailScreen() {
 
               <View style={s.sideColumn}>
                 <View style={s.panel}>
-                  <Text style={s.panelTitle}>تقارير معتمدة</Text>
-                  {(supplier.inspectionReports ?? []).length === 0 ? <Text style={s.empty}>لا توجد تقارير معتمدة.</Text> : null}
+                  <Text style={s.panelTitle}>تقارير الفحص</Text>
+                  {(supplier.inspectionReports ?? []).length === 0 ? <Text style={s.empty}>لا توجد تقارير فحص.</Text> : null}
                   {(supplier.inspectionReports ?? []).map((report) => {
                     const info = statusInfo(INSPECTION_STATUS, report.status);
                     return (
@@ -93,17 +93,17 @@ export default function SupplierDetailScreen() {
                           <StatusPill label={info.label} tone={info.tone} small />
                         </View>
                         <Text style={s.meta}>{report.issuer}</Text>
-                        <Text style={s.meta}>الصلاحية حتى: {formatDate(report.expiresAt)}</Text>
+                        <Text style={s.meta}>تاريخ الانتهاء: {formatDate(report.expiresAt)}</Text>
                         <Text style={s.meta}>{report.objectKey}</Text>
                       </View>
                     );
                   })}
                 </View>
                 <View style={s.panel}>
-                  <Text style={s.panelTitle}>ابدأ التفاوض</Text>
+                  <Text style={s.panelTitle}>إجراء سريع</Text>
                   <Link href="/rfq/new" asChild>
                     <View style={s.button}>
-                      <Text style={s.buttonText}>إرسال طلب عرض</Text>
+                      <Text style={s.buttonText}>إنشاء طلب عرض سعر</Text>
                     </View>
                   </Link>
                 </View>

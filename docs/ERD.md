@@ -1,7 +1,7 @@
-# Souqi Platform — Updated Entity Relationship Diagram (ERD)
+# Safeer Platform — Updated Entity Relationship Diagram (ERD)
 
-**Schema Source:** `prisma/schema.prisma` (52 models, 44 enums)  
-**Latest Migration:** `20261203180000_industrial_wholesale_ai_expansion` (additive, non-destructive)
+**Schema Source:** `prisma/schema.prisma` (56 models, 44 enums)  
+**Latest Migration:** `20261219100000_auth_hardening` (additive, non-destructive)
 
 ---
 

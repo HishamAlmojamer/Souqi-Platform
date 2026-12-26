@@ -1,4 +1,4 @@
-# Souqi Platform — Current Architecture
+# Safeer Platform — Current Architecture
 
 **Evidence Source:** `server/index.ts`, `api/index.ts`, `vercel.json`, `src/app/_layout.tsx`, `src/state/AuthContext.tsx`, `server/domain/*`, `server/services/*`
 
@@ -6,7 +6,7 @@
 
 ## 1. High-Level System Architecture
 
-Souqi operates as a **Modular Monolith** where an Expo/React Native single-page application (`dist/`) communicates over HTTPS/JSON with a single Express 5 API (`server/index.ts`), packaged for Vercel Serverless via `api/index.ts` and backed by PostgreSQL (`prisma/schema.prisma`).
+Safeer operates as a **Modular Monolith** where an Expo/React Native single-page application (`dist/`) communicates over HTTPS/JSON with a single Express 5 API (`server/index.ts`), packaged for Vercel Serverless via `api/index.ts` and backed by PostgreSQL (`prisma/schema.prisma`).
 
 ```mermaid
 flowchart TB
@@ -28,7 +28,7 @@ flowchart TB
 
     subgraph Backend["Express 5 Modular Monolith (server/)"]
         MW["Helmet + CORS + Rate Limit + JSON + RequestId"]
-        ROUTES["16 Express Routers (server/routes/*)"]
+        ROUTES["24 Express Routers (server/routes/*)"]
         DOMAIN["Domain Rules, Transitions, Permissions, Events"]
         SERVICES["Services: storage.ts (R2), email.ts (Resend), outbox.ts"]
         MW --> ROUTES --> DOMAIN
@@ -86,7 +86,7 @@ flowchart TB
    - Preloads 4 weights of `IBMPlexSansArabic`.
 
 2. **Session & API Client (`src/state/AuthContext.tsx`, `src/data/api.ts`)**
-   - Restores `souqi.auth.session.v2` from `AsyncStorage`, hydrates `/api/auth/me`, and transparently rotates expired access tokens on `401` inside `apiFetch`.
+   - Restores `safeer.auth.session.v2` from `AsyncStorage`, hydrates `/api/auth/me`, and transparently rotates expired access tokens on `401` inside `apiFetch`.
    - When `EXPO_PUBLIC_DEMO_MODE === 'true'`, falls back to `src/state/localWorkspace.ts` on network errors; in production (`EXPO_PUBLIC_DEMO_MODE=false`), errors surface cleanly without mock data.
 
 3. **Design System (`src/components/b2b/`)**

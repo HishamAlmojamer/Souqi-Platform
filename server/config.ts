@@ -43,7 +43,8 @@ function collectAllowedOrigins(): string[] {
     process.env.VERCEL_BRANCH_URL,
     process.env.VERCEL_URL,
     "souqi-platform-8imq.vercel.app",
-    "souqi-platform-hcqr.vercel.app",
+    "safeer-platform-8imq.vercel.app",
+    "safeer-platform-hcqr.vercel.app",
   ];
   return [
     ...new Set(
@@ -77,11 +78,20 @@ export const config = {
   rateLimitWindowMs: parsePositiveInt("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000),
   rateLimitMax: parsePositiveInt("RATE_LIMIT_MAX", 300),
   authRateLimitMax: parsePositiveInt("AUTH_RATE_LIMIT_MAX", 30),
+  passwordBcryptCost: parsePositiveInt("PASSWORD_BCRYPT_COST", isProduction ? 13 : 12),
+  passwordBreachCheck:
+    (optionalEnv("PASSWORD_BREACH_CHECK") ?? (isProduction ? "true" : "false")) !== "false",
+  authLockoutThreshold: parsePositiveInt("AUTH_LOCKOUT_THRESHOLD", 8),
+  authLockoutBaseMs: parsePositiveInt("AUTH_LOCKOUT_BASE_MS", 60_000),
+  authMaxLockoutMs: parsePositiveInt("AUTH_MAX_LOCKOUT_MS", 24 * 60 * 60 * 1000),
+  requireAdminTotp: (optionalEnv("REQUIRE_ADMIN_TOTP") ?? (isProduction ? "true" : "false")) !== "false",
+  requireEmailVerification: (optionalEnv("REQUIRE_EMAIL_VERIFICATION") ?? "false") !== "false",
+  requireVerificationDocuments: (optionalEnv("VERIFICATION_REQUIRE_DOCUMENTS") ?? "false") !== "false",
   requestBodyLimit: optionalEnv("REQUEST_BODY_LIMIT") ?? "1mb",
   logRequests: optionalEnv("LOG_REQUESTS") !== "false",
   email: {
     resendApiKey: optionalEnv("RESEND_API_KEY"),
-    from: optionalEnv("EMAIL_FROM") ?? "Souqi <onboarding@resend.dev>",
+    from: optionalEnv("EMAIL_FROM") ?? "Safeer <onboarding@resend.dev>",
   },
   outbox: {
     workerEnabled: (optionalEnv("OUTBOX_WORKER") ?? (isProduction ? "false" : "true")) !== "false",

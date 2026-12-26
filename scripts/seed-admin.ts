@@ -1,6 +1,6 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { assertStrongPassword, hashPassword } from "../server/security/password.js";
 
 const prisma = new PrismaClient();
 
@@ -15,13 +15,11 @@ function required(name: string) {
 async function main() {
   const email = required("ADMIN_EMAIL").toLowerCase();
   const password = required("ADMIN_PASSWORD");
-  if (password.length < 12) {
-    throw new Error("ADMIN_PASSWORD must be at least 12 characters");
-  }
+  await assertStrongPassword(password);
 
   const fullName = process.env.ADMIN_NAME?.trim() || "مدير المنصة";
-  const companyName = process.env.ADMIN_COMPANY?.trim() || "سوقي";
-  const passwordHash = await bcrypt.hash(password, 12);
+  const companyName = process.env.ADMIN_COMPANY?.trim() || "سفير";
+  const passwordHash = await hashPassword(password);
 
   const result = await prisma.$transaction(async (tx) => {
     const account = await tx.platformAccount.upsert({

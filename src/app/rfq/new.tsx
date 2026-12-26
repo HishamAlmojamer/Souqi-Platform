@@ -330,7 +330,6 @@ export default function NewRFQScreen() {
                   onChangeText={setTitle}
                   style={styles.input}
                   placeholder="مثال: قمصان قطنية لعلامة نواة"
-                  placeholderTextColor="#8A948D"
                   textAlign="right"
                 />
               </View>
@@ -345,7 +344,6 @@ export default function NewRFQScreen() {
                     style={styles.input}
                     keyboardType="numeric"
                     placeholder="مثل: 2400"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </View>
@@ -357,7 +355,6 @@ export default function NewRFQScreen() {
                     onChangeText={setUnit}
                     style={styles.input}
                     placeholder="قطعة / عبوة / متر"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </View>
@@ -374,7 +371,6 @@ export default function NewRFQScreen() {
                     maxLength={3}
                     autoCapitalize="characters"
                     placeholder="SAR"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </View>
@@ -386,7 +382,6 @@ export default function NewRFQScreen() {
                     onChangeText={setTargetDate}
                     style={styles.input}
                     placeholder="YYYY-MM-DD"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </View>
@@ -400,7 +395,6 @@ export default function NewRFQScreen() {
                   onChangeText={setDestination}
                   style={styles.input}
                   placeholder="المدينة والدولة"
-                  placeholderTextColor="#8A948D"
                   textAlign="right"
                 />
               </View>
@@ -414,7 +408,6 @@ export default function NewRFQScreen() {
                     onChangeText={setCategory}
                     style={styles.input}
                     placeholder="مثال: ملابس جاهزة"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </View>
@@ -427,7 +420,6 @@ export default function NewRFQScreen() {
                     style={styles.input}
                     keyboardType="numeric"
                     placeholder="مثال: 4500"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </View>
@@ -459,7 +451,6 @@ export default function NewRFQScreen() {
                   style={[styles.input, styles.textArea]}
                   multiline
                   placeholder="الشعار، الألوان، التعبئة، تعليمات التغليف..."
-                  placeholderTextColor="#8A948D"
                   textAlign="right"
                 />
               </View>
@@ -473,7 +464,6 @@ export default function NewRFQScreen() {
                   onChangeText={setAttachmentLabel}
                   style={styles.input}
                   placeholder="مثال: مواصفات المنتج"
-                  placeholderTextColor="#8A948D"
                   textAlign="right"
                 />
                 <View style={styles.choiceList}>
@@ -565,7 +555,6 @@ export default function NewRFQScreen() {
                       onChangeText={(value) => updateField(field.id, value)}
                       style={styles.input}
                       placeholder={field.placeholder}
-                      placeholderTextColor="#8A948D"
                       textAlign="right"
                       keyboardType={field.type === 'number' ? 'numeric' : 'default'}
                       multiline={field.type !== 'number'}
@@ -627,7 +616,7 @@ function makeStyles(colors: any) {
   sectorChip: { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.line, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10 },
   sectorChipActive: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   sectorChipText: { fontSize: 11, fontWeight: '700', color: colors.inkSoft, writingDirection: 'rtl' },
-  sectorChipTextActive: { color: '#FFF', writingDirection: 'rtl' },
+  sectorChipTextActive: { color: colors.buttonPrimaryText, writingDirection: 'rtl' },
   basicFields: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 12 },
   fieldGroup: { flex: 1, minWidth: 150, marginTop: 14 },
   label: { fontSize: 12, fontWeight: '800', color: colors.ink, marginBottom: 8, textAlign: 'right', writingDirection: 'rtl' },

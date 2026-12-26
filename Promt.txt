@@ -1,19 +1,19 @@
-# SOUQI PLATFORM – REPOSITORY-BASED DEVELOPMENT MASTER PROMPT
+﻿# SOUQI PLATFORM â€“ REPOSITORY-BASED DEVELOPMENT MASTER PROMPT
 
 ## PROJECT REPOSITORY
 
 GitHub:
-https://github.com/HishamAlmojamer/Souqi-Platform.git
+https://github.com/HishamAlmojamer/Safeer-Platform.git
 
 Production:
-https://souqi-platform-8imq.vercel.app/
+https://safeer-platform-8imq.vercel.app/
 
 Business Reference:
 https://masnaaconnect.com/
 
 ## MAIN MISSION
 
-Upgrade the existing Souqi Platform into a comprehensive AI-powered B2C, B2B, Wholesale, and Industrial Marketplace.
+Upgrade the existing Safeer Platform into a comprehensive AI-powered B2C, B2B, Wholesale, and Industrial Marketplace.
 
 This is an existing-project enhancement task.
 
@@ -23,7 +23,7 @@ Do not generate an unrelated project.
 
 Do not replace the existing architecture before understanding it.
 
-## STEP 1 – CLONE AND INSPECT
+## STEP 1 â€“ CLONE AND INSPECT
 
 1. Clone the GitHub repository.
 2. Inspect all project directories and files.
@@ -40,7 +40,7 @@ Do not replace the existing architecture before understanding it.
 
 If repository access is denied, stop and request repository access or a ZIP archive. Do not fabricate an audit.
 
-## STEP 2 – CREATE AN EVIDENCE-BASED AUDIT
+## STEP 2 â€“ CREATE AN EVIDENCE-BASED AUDIT
 
 Create these documents:
 
@@ -58,11 +58,11 @@ Every technical conclusion must be supported by actual files, configurations, or
 
 Identify which existing features must be preserved.
 
-## STEP 3 – PRESERVE THE EXISTING PLATFORM
+## STEP 3 â€“ PRESERVE THE EXISTING PLATFORM
 
 Mandatory:
 
-- Preserve Souqi branding.
+- Preserve Safeer branding.
 - Preserve working pages.
 - Preserve existing authentication.
 - Preserve existing users.
@@ -77,7 +77,7 @@ Do not perform destructive database migrations.
 
 Use incremental database migrations and backups.
 
-## STEP 4 – DEVELOP THE NEW PLATFORM MODULES
+## STEP 4 â€“ DEVELOP THE NEW PLATFORM MODULES
 
 Add the following modules to the existing architecture:
 
@@ -112,9 +112,9 @@ Add the following modules to the existing architecture:
 29. Advanced Admin Dashboard.
 30. Analytics and Reporting.
 
-Integrate each module with existing Souqi services instead of duplicating existing functionality.
+Integrate each module with existing Safeer services instead of duplicating existing functionality.
 
-## STEP 5 – USER ROLES
+## STEP 5 â€“ USER ROLES
 
 Implement appropriate role-based access:
 
@@ -135,7 +135,7 @@ Implement appropriate role-based access:
 
 Use organization-based permissions and secure resource isolation.
 
-## STEP 6 – AI INTEGRATION
+## STEP 6 â€“ AI INTEGRATION
 
 Integrate Google Gemini using a secure backend architecture.
 
@@ -154,7 +154,7 @@ Implement provider abstraction, rate limiting, conversation history, and token t
 
 Never fabricate business data.
 
-## STEP 7 – DATABASE DEVELOPMENT
+## STEP 7 â€“ DATABASE DEVELOPMENT
 
 Analyze the existing database before creating new models.
 
@@ -181,9 +181,9 @@ Create the necessary entities for:
 
 Generate updated ERD documentation and migration scripts.
 
-## STEP 8 – FRONTEND DEVELOPMENT
+## STEP 8 â€“ FRONTEND DEVELOPMENT
 
-Maintain the current Souqi visual identity while improving the interface.
+Maintain the current Safeer visual identity while improving the interface.
 
 Requirements:
 
@@ -200,7 +200,7 @@ Requirements:
 
 Do not create disconnected static pages.
 
-## STEP 9 – ADMIN DASHBOARD
+## STEP 9 â€“ ADMIN DASHBOARD
 
 Extend the existing administration dashboard.
 
@@ -210,7 +210,7 @@ All dashboard metrics must come from actual backend queries.
 
 Implement role permissions, approvals, audit logs, and operational reports.
 
-## STEP 10 – BACKEND AND INTEGRATIONS
+## STEP 10 â€“ BACKEND AND INTEGRATIONS
 
 Use the existing backend technology.
 
@@ -224,11 +224,11 @@ Use sandbox environments for payment testing.
 
 Do not claim that escrow, financing, or live shipment tracking is operational without verified provider integration.
 
-## STEP 11 – TESTING
+## STEP 11 â€“ TESTING
 
 Test:
 
-- Existing Souqi functionality.
+- Existing Safeer functionality.
 - Authentication.
 - Authorization.
 - Factory registration.
@@ -247,7 +247,7 @@ Run frontend, backend, integration, and end-to-end tests where supported.
 
 Fix regressions before proceeding.
 
-## STEP 12 – DEPLOYMENT
+## STEP 12 â€“ DEPLOYMENT
 
 Preserve the existing Vercel deployment.
 
@@ -270,7 +270,7 @@ Verify:
 
 Never overwrite production configuration without validation.
 
-## STEP 13 – EXECUTION WORKFLOW
+## STEP 13 â€“ EXECUTION WORKFLOW
 
 Execute incrementally:
 
@@ -301,7 +301,7 @@ Create a final implementation report.
 
 ## FINAL REQUIREMENT
 
-Deliver a working upgraded version of the existing Souqi Platform.
+Deliver a working upgraded version of the existing Safeer Platform.
 
 The final application must retain its original capabilities while supporting advanced industrial commerce, wholesale operations, manufacturing workflows, AI-powered discovery, logistics, and enterprise administration.
 

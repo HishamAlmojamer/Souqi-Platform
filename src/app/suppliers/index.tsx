@@ -7,6 +7,7 @@ import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, useEntranceStyle } from '@/components/b2b/motion';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
+import { RefreshScrollView } from '@/components/b2b/ui';
 import { formatNumber, supplierCapabilities, useApiQuery, type ApiSupplier } from '@/data/api';
 
 import { useTheme } from '@/state/ThemeContext';
@@ -84,7 +85,12 @@ export default function SuppliersDashboardScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <AppHeader active="suppliers" />
-      <ScrollView contentContainerStyle={[styles.page, { paddingHorizontal: gutter }]} showsVerticalScrollIndicator={false}>
+      <RefreshScrollView
+        contentContainerStyle={[styles.page, { paddingHorizontal: gutter }]}
+        showsVerticalScrollIndicator={false}
+        refreshing={suppliersQuery.isFetching}
+        onRefresh={() => { void suppliersQuery.refetch(); }}
+      >
         <ScreenEntrance style={styles.content}>
           <View style={styles.headingRow}>
             <View style={styles.headingCopy}>
@@ -123,7 +129,6 @@ export default function SuppliersDashboardScreen() {
                 value={search}
                 onChangeText={setSearch}
                 placeholder="ابحث بالاسم أو الدولة أو التخصص"
-                placeholderTextColor="#8A948D"
                 style={styles.searchInput}
                 textAlign="right"
                 returnKeyType="search"
@@ -267,7 +272,7 @@ export default function SuppliersDashboardScreen() {
             </View>
           </View>
         </ScreenEntrance>
-      </ScrollView>
+      </RefreshScrollView>
     </SafeAreaView>
   );
 }

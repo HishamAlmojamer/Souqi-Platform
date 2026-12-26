@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { StatusPill } from '@/components/b2b/StatusPill';
 import { lifecycleStyles as s } from '@/components/b2b/lifecycleStyles';
-import { MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
+import { haptic, MotionPressable, ScreenEntrance } from '@/components/b2b/motion';
 import {
   errorMessage,
   ESCROW_STATUS,
@@ -39,6 +39,7 @@ const conditionKinds: ApiEscrowCondition['kind'][] = [
 
 export default function EscrowScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const [error, setError] = useState('');
   const [amount, setAmount] = useState('100000');
   const [carrier, setCarrier] = useState('');
@@ -57,10 +58,25 @@ export default function EscrowScreen() {
   const createShipment = useApiMutation<{ shipment: ApiShipment }>();
   const addEvent = useApiMutation<{ shipment: ApiShipment }>();
 
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (
+    action: () => Promise<unknown>,
+    success?: { title: string; body: string },
+  ) => {
     setError('');
     try {
       await action();
+      haptic('success');
+      if (success) {
+        router.replace({
+          pathname: '/success',
+          params: {
+            title: success.title,
+            body: success.body,
+            action: 'العودة إلى الضمان والشحن',
+            next: `/orders/${id}/escrow`,
+          },
+        } as any);
+      }
     } catch (cause) {
       setError(errorMessage(cause));
     }
@@ -81,7 +97,7 @@ export default function EscrowScreen() {
             </View>
           </View>
 
-          {error ? <View style={[s.panel, { borderColor: '#B24E43' }]}><Text style={{ color: '#B24E43', fontSize: 11, textAlign: 'right' }}>{error}</Text></View> : null}
+          {error ? <View style={[s.panel, s.dangerChip]}><Text style={[s.dangerText, { fontSize: 11, textAlign: 'right' }]}>{error}</Text></View> : null}
           <ApiFeedback
             loading={escrowQuery.isLoading || shipmentsQuery.isLoading || poQuery.isLoading}
             error={escrowQuery.error ?? shipmentsQuery.error ?? poQuery.error}
@@ -134,14 +150,20 @@ export default function EscrowScreen() {
                     <View style={s.detailRow}><Text style={s.detailLabel}>تاريخ التمويل</Text><Text style={s.detailValue}>{formatDate(hold.fundedAt)}</Text></View>
                     <View style={s.buttonRow}>
                       {hold.status === 'AWAITING_PAYMENT' ? (
-                        <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void run(() => fund.mutateAsync({ path: `/api/escrow/${hold.id}/fund` })); }}>
+                        <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void run(
+                          () => fund.mutateAsync({ path: `/api/escrow/${hold.id}/fund` }),
+                          { title: 'تم تمويل الضمان', body: 'أصبح المبلغ محتجزاً وفق شروط التحرير المتفق عليها.' },
+                        ); }}>
                           <Text style={s.buttonText}>تأكيد تمويل الضمان</Text>
                         </MotionPressable>
                       ) : null}
-                      <MotionPressable accessibilityRole="button" style={[s.button, s.buttonDark]} onPress={() => { void run(() => release.mutateAsync({
-                        path: `/api/escrow/${hold.id}/release`,
-                        body: { status: 'COMPLETED', idempotencyKey: `release-${Date.now()}` },
-                      })); }}>
+                      <MotionPressable accessibilityRole="button" style={[s.button, s.buttonDark]} onPress={() => { void run(
+                        () => release.mutateAsync({
+                          path: `/api/escrow/${hold.id}/release`,
+                          body: { status: 'COMPLETED', idempotencyKey: `release-${Date.now()}` },
+                        }),
+                        { title: 'تم تحرير المبلغ', body: 'اكتملت عملية الدفع ويمكن متابعة الشحن من نفس الصفحة.' },
+                      ); }}>
                         <Text style={[s.buttonText, s.buttonTextLight]}>تحرير المبلغ</Text>
                       </MotionPressable>
                     </View>
@@ -179,7 +201,7 @@ export default function EscrowScreen() {
               <View style={s.panel}>
                 <Text style={s.panelTitle}>الشحنات</Text>
                 <Text style={s.label}>الناقل</Text>
-                <TextInput value={carrier} onChangeText={setCarrier} style={s.input} placeholder="اسم شركة الشحن" placeholderTextColor="#8A948D" textAlign="right" />
+                <TextInput value={carrier} onChangeText={setCarrier} style={s.input} placeholder="اسم شركة الشحن" textAlign="right" />
                 <Text style={s.label}>رقم التتبع</Text>
                 <TextInput value={tracking} onChangeText={setTracking} style={s.input} placeholder="Tracking number" textAlign="right" />
                 <MotionPressable

@@ -1,9 +1,9 @@
-# Souqi — Deployment Readiness Status
+﻿# Safeer — Deployment Readiness Status
 
-**Last verified:** 2026-12-18 · **Version:** 1.0.3 (Expo SDK 57) · **Production target:** `https://souqi-platform-8imq.vercel.app`
+**Last verified:** 2026-12-23 · **Version:** 1.0.3 (Expo SDK 57) · **Production target:** `https://souqi-platform-8imq.vercel.app`
 
 This file records what is actually verified in the repository. Docs such as
-`docs/b2b-manufacturing-platform.md` and `docs/souqi-platform-development-plan.md`
+`docs/b2b-manufacturing-platform.md` and `docs/safeer-platform-development-plan.md`
 are architecture proposals, not deployed behavior.
 
 ## Verification results
@@ -12,10 +12,12 @@ are architecture proposals, not deployed behavior.
 |---|---|---|
 | Web + server build | `npm run build:vercel` | ✅ Passed — Prisma client generated, server compiled to `server-dist/`, `expo export -p web` produced `dist/` |
 | App typecheck | `npm run typecheck` | ✅ Passed |
-| Server typecheck | `npx tsc -p tsconfig.server.json` | ✅ Passed |
+| Server typecheck | `npx tsc -p tsconfig.server.json --noEmit` | ✅ Passed |
 | Lint | `npm run lint` | ✅ Passed |
-| Unit tests | `npm test` | ✅ 67 tests / 16 suites, 0 failures |
-| API integration tests | `npm run test:api` | ⏭ Not run here — requires a separate `API_TEST_DATABASE_URL` whose database name contains `test`, with migrations applied |
+| Unit tests | `npm test` | ✅ Passing — backend, verification, storage, auth-hardening and theme suites (incl. password/OTP/TOTP hardening) |
+| DB migrations | `npx prisma migrate deploy` | ✅ 16 migrations applied locally, including `20261219100000_auth_hardening` and `20261223130000_account_verification` |
+| API integration tests | `npm run test:api` | ✅ Passing against a disposable `API_TEST_DATABASE_URL` whose database name contains `test`, with all 16 migrations applied |
+| Local API smoke test | `GET /api/v1/health`, `POST /api/auth/login` | ✅ 200 / 401–200 against the local server on port 4100 |
 
 No server or dev process is assumed to be running. Start them only when needed
 with the commands below.
@@ -46,6 +48,7 @@ Optional, documented demo/sandbox integrations (none required to boot):
 | File uploads | `STORAGE_MODE=r2`, `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `none` — attachments disabled with a clear UI message |
 | Email outbox | `RESEND_API_KEY`, `EMAIL_FROM` | in-app outbox only |
 | AI assistant | `GEMINI_API_KEY`, `GEMINI_MODEL` | deterministic fallback, no external call |
+| Account verification documents | `VERIFICATION_REQUIRE_DOCUMENTS` | `false` — documents optional on submission; set `true` in production once R2 is configured |
 
 `GET /api/integrations/status` (authenticated) reports the active mode for each
 integration. Do not claim live payments, shipping or AI behavior without configuring
@@ -55,15 +58,17 @@ the corresponding provider and verifying its webhooks.
 
 - Backward-compatible: `/api/*` (used by the shipped screens).
 - Preferred public alias: `/api/v1/*` — same routers, handlers, validation and rate limits.
+- 26 route modules (58 Prisma models, 46 enums), mounted via `mountApiRoutes()`.
 - Health: `GET /api/health` and `GET /api/v1/health`; Vercel probe: `GET /api/ping`.
+- Account verification: `/api/verification*` and `/api/admin/verifications*` (post-signup flow for all 5 `RegistrationAccountKind` values).
 - Messaging: authenticated REST with short polling (8s threads, 4s messages); no WebSocket transport.
 
 ## Known limits before public launch
 
 1. No real-time WebSocket/SSE messaging; REST polling is intentional and documented.
-2. External providers are demo/sandbox by default; R2 must be configured for RFQ attachments.
-3. `npm run test:api` has not been executed in this environment because no disposable test database was provided.
-4. Deployment and EAS builds were not triggered; only local build/config verification was performed.
+2. External providers are demo/sandbox by default; R2 must be configured for RFQ attachments and mandatory verification documents.
+3. Deployment and EAS builds were not triggered; only local build/config verification was performed.
+4. Security pre-publication blockers remain in `docs/security-checklist.md` (AsyncStorage tokens, in-memory rate limits, missing UI for email verification/password reset/2FA session management).
 
 ## Local commands
 
@@ -78,11 +83,13 @@ npm run dev              # API + Expo web together (recommended locally)
 npm run api:dev          # API only — http://localhost:4100/api/health
 npm run web              # Expo web only (requires the API to be running)
 npm run typecheck
+npx tsc -p tsconfig.server.json --noEmit
 npm run lint
 npm test
+API_TEST_DATABASE_URL=... npm run test:api   # disposable DB whose name contains "test"
 npm run build:vercel     # validates the Vercel build locally
 ```
 
 ---
 
-**Status:** ✅ Build- and config-ready · ⏭ Deployment not executed · 🧪 Integration tests pending a test database
+**Status:** ✅ Build- and config-ready · ⏳ Deployment not executed · ✅ Verified locally with 16 migrations and API integration tests

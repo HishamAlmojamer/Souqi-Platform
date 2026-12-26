@@ -47,6 +47,17 @@ import type {
   FinancialServiceRequestStatus,
 } from '@/data/business';
 import type { AiCitation, ApiAiConversation, ApiAiMessage } from '@/data/ai';
+import {
+  computeVerificationCompleteness,
+  getMissingRequirements,
+  VERIFICATION_DOCUMENT_MIME_TYPES,
+  VERIFICATION_KINDS,
+  VERIFICATION_SCHEMAS,
+  type VerificationData,
+  type VerificationKind,
+  type VerificationKindSchema,
+  type VerificationStatus,
+} from '../../shared/verification-schema';
 
 export type WorkspaceAccount = {
   id: string;
@@ -83,11 +94,42 @@ type Workspace = {
   financialRequests: ApiFinancialServiceRequest[];
   loyalty: ApiLoyaltyAccount;
   aiConversations: ApiAiConversation[];
+  verification?: LocalVerification | null;
+};
+
+type LocalVerification = {
+  id: string;
+  organizationId: string;
+  accountId: string;
+  kind: VerificationKind;
+  status: VerificationStatus;
+  data: VerificationData;
+  completeness: number;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewerAccountId: string | null;
+  decisionNotes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  documents: {
+    id: string;
+    kind: string;
+    title: string;
+    objectKey: string;
+    checksum: string;
+    mimeType: string;
+    sizeBytes: number;
+    status: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'EXPIRED';
+    createdAt: string;
+  }[];
+  schema?: VerificationKindSchema;
+  requirements?: { fields: string[]; documents: string[] };
+  documentsComplete?: boolean;
 };
 
 type Body = Record<string, unknown>;
 
-const STORAGE_PREFIX = 'souqi.workspace.v1:';
+const STORAGE_PREFIX = 'safeer.workspace.v1:';
 
 function stableUuid(index: number) {
   return `00000000-0000-4000-8000-${index.toString(16).padStart(12, '0')}`;
@@ -569,7 +611,7 @@ function createSeedWorkspace(account: WorkspaceAccount): Workspace {
       demandChangePct: 3.2,
       summaryAr: 'نمو ثابت في الطلب على الأثاث المنزلي القابل للتخصيص.',
       summaryEn: 'Steady growth in demand for customizable home furniture.',
-      sourceNote: 'بيانات منصة سوقي التجميعية',
+      sourceNote: 'بيانات منصة سفير التجميعية',
       publishedAt: now,
     },
     {
@@ -583,7 +625,7 @@ function createSeedWorkspace(account: WorkspaceAccount): Workspace {
       demandChangePct: -1.4,
       summaryAr: 'استقرار الأسعار مع ضغط على حدود الطلب الأدنى.',
       summaryEn: 'Stable pricing with pressure on minimum order quantities.',
-      sourceNote: 'بيانات منصة سوقي التجميعية',
+      sourceNote: 'بيانات منصة سفير التجميعية',
       publishedAt: now,
     },
     {
@@ -597,7 +639,7 @@ function createSeedWorkspace(account: WorkspaceAccount): Workspace {
       demandChangePct: 6.8,
       summaryAr: 'ارتفاع الطلب على الملابس الجاهزة ذات العلامة الخاصة.',
       summaryEn: 'Higher demand for private-label apparel.',
-      sourceNote: 'بيانات منصة سوقي التجميعية',
+      sourceNote: 'بيانات منصة سفير التجميعية',
       publishedAt: now,
     },
   ];
@@ -965,8 +1007,56 @@ function summarizeReviews(reviews: ApiReview[]) {
   };
 }
 
+function demoVerificationKind(account: WorkspaceAccount): VerificationKind {
+  const kind = (account as WorkspaceAccount & { registrationKind?: unknown }).registrationKind;
+  return VERIFICATION_KINDS.includes(kind as VerificationKind)
+    ? (kind as VerificationKind)
+    : 'TRADING_COMPANY';
+}
+
+function formatDemoVerification(verification: LocalVerification): LocalVerification {
+  const schema = VERIFICATION_SCHEMAS[verification.kind];
+  const requirements = getMissingRequirements(
+    verification.kind,
+    verification.data,
+    verification.documents.map((doc) => doc.kind),
+  );
+  return {
+    ...verification,
+    schema,
+    requirements,
+    documentsComplete: requirements.documents.length === 0,
+  };
+}
+
 async function handleGet(account: WorkspaceAccount, path: string, organization: ApiOrganization) {
   const workspace = await readWorkspace(account);
+
+  if (path === '/api/verification') {
+    const kind = demoVerificationKind(account);
+    const verification = workspace.verification
+      ? formatDemoVerification(workspace.verification)
+      : null;
+    return {
+      kind,
+      schema: VERIFICATION_SCHEMAS[kind],
+      organization: {
+        id: organization.id,
+        legalName: organization.legalName,
+        displayName: organization.displayName,
+        countryCode: organization.countryCode,
+      },
+      verification,
+      storageConfigured: false,
+      requireDocuments: false,
+      documentMimeTypes: VERIFICATION_DOCUMENT_MIME_TYPES,
+    };
+  }
+
+  if (path === '/api/admin/verifications') {
+    const items = workspace.verification ? [formatDemoVerification(workspace.verification)] : [];
+    return { total: items.length, verifications: items };
+  }
   if (path === '/api/industries') return { industries: workspace.industries };
   if (path === '/api/suppliers') return { suppliers: workspace.suppliers };
   if (path === '/api/rfqs') {
@@ -1477,6 +1567,149 @@ async function handleMutation(account: WorkspaceAccount, path: string, method: s
       return { milestone };
     }
     return { milestone: null };
+  }
+
+  if (path === '/api/verification/draft' && method === 'PUT') {
+    const data = (body.data && typeof body.data === 'object' ? body.data : {}) as VerificationData;
+    const kind = workspace.verification?.kind ?? demoVerificationKind(account);
+    const now = nowIso();
+    const base = workspace.verification;
+    const status: VerificationStatus =
+      base?.status === 'REJECTED' ? 'DRAFT' : base?.status ?? 'DRAFT';
+    const verification: LocalVerification = {
+      id: base?.id ?? makeId(),
+      organizationId: stringValue(body, 'organizationId', organization.id),
+      accountId: account.id,
+      kind,
+      status,
+      data,
+      completeness: computeVerificationCompleteness(
+        kind,
+        data,
+        base?.documents.map((doc) => doc.kind) ?? [],
+      ),
+      submittedAt: base?.submittedAt ?? null,
+      reviewedAt: null,
+      reviewerAccountId: null,
+      decisionNotes: null,
+      createdAt: base?.createdAt ?? now,
+      updatedAt: now,
+      documents: base?.documents ?? [],
+    };
+    workspace.verification = verification;
+    await writeWorkspace(workspace, account);
+    return { verification: formatDemoVerification(verification) };
+  }
+
+  if (path === '/api/verification/submit' && method === 'POST') {
+    const data = (body.data && typeof body.data === 'object' ? body.data : {}) as VerificationData;
+    const kind = workspace.verification?.kind ?? demoVerificationKind(account);
+    const now = nowIso();
+    const base = workspace.verification;
+    const verification: LocalVerification = {
+      id: base?.id ?? makeId(),
+      organizationId: stringValue(body, 'organizationId', organization.id),
+      accountId: account.id,
+      kind,
+      status: 'SUBMITTED',
+      data,
+      completeness: computeVerificationCompleteness(
+        kind,
+        data,
+        base?.documents.map((doc) => doc.kind) ?? [],
+      ),
+      submittedAt: now,
+      reviewedAt: null,
+      reviewerAccountId: null,
+      decisionNotes: null,
+      createdAt: base?.createdAt ?? now,
+      updatedAt: now,
+      documents: base?.documents ?? [],
+    };
+    workspace.verification = verification;
+    await writeWorkspace(workspace, account);
+    return {
+      verification: formatDemoVerification(verification),
+      missingDocuments: getMissingRequirements(
+        kind,
+        data,
+        verification.documents.map((doc) => doc.kind),
+      ).documents,
+    };
+  }
+
+  if (path === '/api/verification/documents' && method === 'POST') {
+    const base = workspace.verification;
+    const kind = base?.kind ?? demoVerificationKind(account);
+    const now = nowIso();
+    const document = {
+      id: makeId(),
+      kind: stringValue(body, 'kind', 'OTHER'),
+      title: stringValue(body, 'title', 'document.pdf'),
+      objectKey: stringValue(body, 'objectKey', `${organization.id}/account-verification/${makeId()}`),
+      checksum: stringValue(body, 'checksum', 'sha256:demo'),
+      mimeType: stringValue(body, 'mimeType', 'application/pdf'),
+      sizeBytes: numberValue(body, 'sizeBytes', 1),
+      status: 'PENDING' as const,
+      createdAt: now,
+    };
+    const documents = [
+      ...(base?.documents ?? []).filter((item) => item.kind !== document.kind),
+      document,
+    ];
+    const verification: LocalVerification = {
+      id: base?.id ?? makeId(),
+      organizationId: stringValue(body, 'organizationId', organization.id),
+      accountId: account.id,
+      kind,
+      status: base?.status ?? 'DRAFT',
+      data: base?.data ?? {},
+      completeness: computeVerificationCompleteness(kind, base?.data ?? {}, documents.map((item) => item.kind)),
+      submittedAt: base?.submittedAt ?? null,
+      reviewedAt: base?.reviewedAt ?? null,
+      reviewerAccountId: base?.reviewerAccountId ?? null,
+      decisionNotes: base?.decisionNotes ?? null,
+      createdAt: base?.createdAt ?? now,
+      updatedAt: now,
+      documents,
+    };
+    workspace.verification = verification;
+    await writeWorkspace(workspace, account);
+    return { document, verification: formatDemoVerification(verification) };
+  }
+
+  const verificationDocId = routeMatch(path, /^\/api\/verification\/documents\/([^/]+)$/);
+  if (verificationDocId && method === 'DELETE' && workspace.verification) {
+    const documents = workspace.verification.documents.filter((item) => item.id !== verificationDocId);
+    const verification: LocalVerification = {
+      ...workspace.verification,
+      documents,
+      completeness: computeVerificationCompleteness(
+        workspace.verification.kind,
+        workspace.verification.data,
+        documents.map((item) => item.kind),
+      ),
+      updatedAt: nowIso(),
+    };
+    workspace.verification = verification;
+    await writeWorkspace(workspace, account);
+    return { removed: true, verification: formatDemoVerification(verification) };
+  }
+
+  const adminVerificationId = routeMatch(path, /^\/api\/admin\/verifications\/([^/]+)$/);
+  if (adminVerificationId && method === 'PATCH' && workspace.verification?.id === adminVerificationId) {
+    const status = stringValue(body, 'status', workspace.verification.status) as VerificationStatus;
+    const verification: LocalVerification = {
+      ...workspace.verification,
+      status,
+      decisionNotes: typeof body.decisionNotes === 'string' ? body.decisionNotes : null,
+      reviewedAt: nowIso(),
+      reviewerAccountId: account.id,
+      updatedAt: nowIso(),
+    };
+    workspace.verification = verification;
+    await writeWorkspace(workspace, account);
+    return { verification: formatDemoVerification(verification) };
   }
 
   if (path === '/api/uploads/presign' && method === 'POST') {

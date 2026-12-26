@@ -1,13 +1,30 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { applyThemeColors, themePalettes, type ThemeColors, type ThemeMode } from '@/components/b2b/palette';
 
-const STORAGE_KEY = 'souqi.theme.mode.v1';
-const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'blackGold'];
+const STORAGE_KEY = 'safeer.theme.mode.v2';
+const THEME_ORDER: ThemeMode[] = ['light', 'dark'];
 
 function isThemeMode(value: unknown): value is ThemeMode {
-  return value === 'light' || value === 'dark' || value === 'blackGold';
+  return value === 'light' || value === 'dark';
+}
+
+function initialMode(): ThemeMode {
+  // +html.tsx sets data-theme before hydration from the saved web preference.
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const saved = document.documentElement.dataset.theme;
+    if (isThemeMode(saved)) return saved;
+  }
+  return 'light';
+}
+
+function applyWebTheme(mode: ThemeMode) {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.dataset.theme = mode;
+  root.style.colorScheme = mode;
 }
 
 type ThemeContextValue = {
@@ -22,7 +39,7 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>('light');
+  const [mode, setModeState] = useState<ThemeMode>(initialMode);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -33,7 +50,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         const next = isThemeMode(stored) ? stored : 'light';
         if (!active) return;
         setModeState(next);
-        applyThemeColors(next);
       } finally {
         if (active) setReady(true);
       }
@@ -45,7 +61,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setMode = useCallback((next: ThemeMode) => {
     setModeState(next);
-    applyThemeColors(next);
     void AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
@@ -54,10 +69,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setMode(next);
   }, [mode, setMode]);
 
-  const value = useMemo<ThemeContextValue>(() => {
-    const isDark = mode !== 'light';
-    // Keep the singleton in sync for render-time readers of `colors`.
+  useEffect(() => {
     applyThemeColors(mode);
+    applyWebTheme(mode);
+  }, [mode]);
+
+  const value = useMemo<ThemeContextValue>(() => {
+    const isDark = mode === 'dark';
     return {
       mode,
       colors: themePalettes[mode],

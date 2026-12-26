@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+import {
+  REGISTRATION_ACCOUNT_KIND_ROLES,
+  type RegistrationAccountResolution,
+} from "./domain/permissions.js";
+import { VERIFICATION_ALL_DOCUMENT_KINDS, VERIFICATION_KINDS, VERIFICATION_STATUSES } from "../shared/verification-schema.js";
+import { checkPasswordRules } from "./security/password.js";
+
+export const strongPasswordSchema = z.string().min(12).max(128).refine(
+  (value) => checkPasswordRules(value).valid,
+  "كلمة المرور يجب أن تحتوي حرفًا كبيرًا وصغيرًا ورقمًا ورمزًا خاصًا",
+);
+
 const uuid = z.uuid();
 const isoDate = z.iso.datetime();
 const json = z.record(z.string(), z.unknown());
@@ -43,7 +55,32 @@ export const selfAssignableBusinessRoleSchema = z.enum([
   "IMPORTER",
   "EXPORTER",
   "LOGISTICS_PROVIDER",
+  "SUPPLY_CHAIN",
+  "CONSULTING_OFFICE",
 ]);
+
+export const registrationAccountKindSchema = z.enum([
+  "FACTORY",
+  "TRADING_COMPANY",
+  "SUPPLY_CHAIN",
+  "LOGISTICS",
+  "CONSULTING_OFFICE",
+]);
+
+export type RegistrationAccountKind = z.infer<typeof registrationAccountKindSchema>;
+
+export function resolveRegistrationAccount(input: {
+  registrationKind?: RegistrationAccountKind;
+  accountType?: "BUYER" | "SUPPLIER";
+  businessRole?: z.infer<typeof selfAssignableBusinessRoleSchema>;
+}): RegistrationAccountResolution {
+  if (input.registrationKind) {
+    return REGISTRATION_ACCOUNT_KIND_ROLES[input.registrationKind];
+  }
+  const accountType = input.accountType ?? "BUYER";
+  const defaultRole = accountType === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER";
+  return { accountType, businessRole: input.businessRole ?? defaultRole };
+}
 
 function normalizeAccountType(
   value: z.infer<typeof accountTypeInput> | undefined,
@@ -53,15 +90,32 @@ function normalizeAccountType(
   return undefined;
 }
 
+const phoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .refine(
+    (value) => /^\+?[0-9\s\-()]{8,30}$/.test(value) && value.replace(/\D/g, "").length >= 8,
+    "رقم الهاتف غير صحيح",
+  );
+
+const citySchema = z.string().trim().min(2).max(120);
+const locationSchema = z.string().trim().min(2).max(300);
+
 export const registerSchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
     name: z.string().trim().min(2).max(120).optional(),
     companyName: z.string().trim().min(2).max(160),
     email: z.email().max(255),
-    password: z.string().min(8).max(128),
+    phone: phoneSchema.optional(),
+    city: citySchema.optional(),
+    location: locationSchema.optional(),
+    password: strongPasswordSchema,
+    confirmPassword: z.string().optional(),
     accountType: accountTypeInput.optional(),
     role: accountTypeInput.optional(),
+    registrationKind: registrationAccountKindSchema.optional(),
     businessRole: selfAssignableBusinessRoleSchema.optional(),
     preferredLocale: z.enum(["ar", "en"]).default("ar"),
   })
@@ -73,24 +127,38 @@ export const registerSchema = z
         message: "الاسم الكامل مطلوب",
       });
     }
-    if (!normalizeAccountType(value.accountType ?? value.role)) {
+    if (!value.registrationKind && !normalizeAccountType(value.accountType ?? value.role)) {
       ctx.addIssue({
         code: "custom",
-        path: ["accountType"],
+        path: ["registrationKind"],
         message: "نوع الحساب مطلوب",
+      });
+    }
+    if (value.confirmPassword !== undefined && value.confirmPassword !== value.password) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "تأكيد كلمة المرور غير مطابق",
       });
     }
   })
   .transform((value) => {
-    const accountType = normalizeAccountType(value.accountType ?? value.role)!;
-    const defaultRole = accountType === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER";
+    const resolved = resolveRegistrationAccount({
+      registrationKind: value.registrationKind,
+      accountType: normalizeAccountType(value.accountType ?? value.role),
+      businessRole: value.businessRole,
+    });
     return {
       fullName: (value.fullName ?? value.name ?? "").trim(),
       companyName: value.companyName.trim(),
       email: value.email.trim().toLowerCase(),
+      phone: value.phone?.trim() ?? null,
+      city: value.city?.trim() ?? null,
+      location: value.location?.trim() ?? null,
       password: value.password,
-      accountType,
-      businessRole: value.businessRole ?? defaultRole,
+      accountType: resolved.accountType,
+      businessRole: resolved.businessRole,
+      registrationKind: value.registrationKind ?? null,
       preferredLocale: value.preferredLocale,
     };
   });
@@ -100,18 +168,44 @@ export const adminCreateAccountSchema = z
     fullName: z.string().trim().min(2).max(120),
     companyName: z.string().trim().min(2).max(160),
     email: z.email().max(255),
-    password: z.string().min(8).max(128),
-    accountType: accountTypeInput,
+    phone: phoneSchema.optional(),
+    city: citySchema.optional(),
+    location: locationSchema.optional(),
+    password: strongPasswordSchema,
+    accountType: accountTypeInput.optional(),
+    registrationKind: registrationAccountKindSchema.optional(),
+    businessRole: selfAssignableBusinessRoleSchema.optional(),
     isPlatformAdmin: z.boolean().default(false),
   })
-  .transform((value) => ({
-    fullName: value.fullName.trim(),
-    companyName: value.companyName.trim(),
-    email: value.email.trim().toLowerCase(),
-    password: value.password,
-    accountType: normalizeAccountType(value.accountType)!,
-    isPlatformAdmin: value.isPlatformAdmin,
-  }));
+  .superRefine((value, ctx) => {
+    if (!value.registrationKind && !normalizeAccountType(value.accountType)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["registrationKind"],
+        message: "نوع الحساب مطلوب",
+      });
+    }
+  })
+  .transform((value) => {
+    const resolved = resolveRegistrationAccount({
+      registrationKind: value.registrationKind,
+      accountType: normalizeAccountType(value.accountType),
+      businessRole: value.businessRole,
+    });
+    return {
+      fullName: value.fullName.trim(),
+      companyName: value.companyName.trim(),
+      email: value.email.trim().toLowerCase(),
+      phone: value.phone?.trim() ?? null,
+      city: value.city?.trim() ?? null,
+      location: value.location?.trim() ?? null,
+      password: value.password,
+      accountType: resolved.accountType,
+      businessRole: resolved.businessRole,
+      registrationKind: value.registrationKind ?? null,
+      isPlatformAdmin: value.isPlatformAdmin,
+    };
+  });
 
 export const loginSchema = z.object({
   email: z.email().max(255),
@@ -332,6 +426,34 @@ export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(20).max(200),
 });
 
+export const emailRequestSchema = z.object({
+  email: z.email().max(255),
+});
+
+export const emailCodeSchema = emailRequestSchema.extend({
+  code: z.string().trim().regex(/^\d{6}$/, "رمز التحقق يجب أن يتكون من 6 أرقام"),
+});
+
+export const passwordResetConfirmSchema = emailCodeSchema.extend({
+  password: strongPasswordSchema,
+});
+
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(6).max(40),
+});
+
+export const twoFactorChallengeSchema = twoFactorCodeSchema.extend({
+  challenge: z.string().min(10),
+});
+
+export const twoFactorEnrollSchema = twoFactorCodeSchema.extend({
+  challenge: z.string().min(10).optional(),
+});
+
+export const twoFactorDisableSchema = twoFactorCodeSchema.extend({
+  password: z.string().min(8).max(128),
+});
+
 export const addMemberByEmailSchema = z.object({
   email: z.email(),
   role: membershipRole,
@@ -364,6 +486,7 @@ const uploadPurposeMimeTypes: Record<string, readonly string[]> = {
   "product-media": ["image/jpeg", "image/png", "image/webp", "video/mp4"],
   "inspection-reports": ["application/pdf", "image/jpeg", "image/png", "image/webp"],
   "factory-documents": ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+  "account-verification": ["application/pdf", "image/jpeg", "image/png", "image/webp"],
 };
 
 const blockedUploadExtensions = /\.(?:exe|bat|cmd|com|scr|msi|dll|js|mjs|cjs|ts|tsx|jsx|html?|svg|php|sh|ps1|jar)$/i;
@@ -377,6 +500,7 @@ export const uploadRequestSchema = z
       "product-media",
       "inspection-reports",
       "factory-documents",
+      "account-verification",
     ]),
     fileName: z.string().trim().min(1).max(180),
     mimeType: z.string().trim().min(1).max(120),
@@ -514,6 +638,30 @@ export const messageQuerySchema = z.object({
 
 export const messageThreadStatusSchema = z.object({
   status: z.enum(["OPEN", "CLOSED", "ARCHIVED"]),
+});
+
+export const createSupportChatSchema = z.object({
+  subject: z.string().trim().min(2).max(180).optional(),
+  body: z.string().trim().min(1).max(4000).optional(),
+  organizationId: uuid.optional(),
+});
+
+export const sendSupportMessageSchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+  internalNote: z.boolean().optional(),
+});
+
+export const supportChatStatusSchema = z.object({
+  status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]),
+});
+
+export const supportChatQuerySchema = z.object({
+  status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED", "ALL"]).optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+});
+
+export const supportChatAssignSchema = z.object({
+  assignToId: uuid.optional(),
 });
 
 export const createEscrowSchema = z.object({
@@ -1057,4 +1205,30 @@ export const factoryRecommendationQuerySchema = z.object({
   capability: z.string().trim().max(80).optional(),
   privateLabel: z.enum(["true", "false"]).optional(),
   limit: z.coerce.number().int().min(1).max(20).optional(),
+});
+
+export const verificationDraftSchema = z.object({
+  organizationId: uuid,
+  data: z.record(z.string(), z.unknown()),
+});
+
+export const verificationDocumentSchema = z.object({
+  organizationId: uuid,
+  kind: z.enum(VERIFICATION_ALL_DOCUMENT_KINDS),
+  title: z.string().trim().min(2).max(180),
+  ...artifactFields,
+});
+
+export const verificationQuerySchema = z.object({
+  kind: z.enum(VERIFICATION_KINDS).optional(),
+});
+
+export const adminVerificationQuerySchema = z.object({
+  status: z.enum(VERIFICATION_STATUSES).optional(),
+  kind: z.enum(VERIFICATION_KINDS).optional(),
+});
+
+export const adminVerificationDecisionSchema = z.object({
+  status: z.enum(["IN_REVIEW", "APPROVED", "REJECTED", "SUSPENDED"]),
+  decisionNotes: z.string().trim().max(1000).optional().nullable(),
 });

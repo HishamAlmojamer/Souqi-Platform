@@ -126,9 +126,9 @@ export default function AdminWholesaleScreen() {
                       accessibilityRole="button"
                       disabled={decide.isPending}
                       onPress={() => { void updateAccount(account.id, 'REJECTED'); }}
-                      style={[s.chip, { borderColor: '#C97B63' }]}
+                      style={[s.chip, s.dangerChip]}
                     >
-                      <Text style={[s.chipText, { color: '#9B4A32' }]}>رفض</Text>
+                      <Text style={[s.chipText, s.dangerButtonText]}>رفض</Text>
                     </MotionPressable>
                   </View>
                 ) : null}

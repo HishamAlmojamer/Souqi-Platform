@@ -124,14 +124,14 @@ async function buildAssistantContext(input: {
 function systemPrompt(locale: "ar" | "en"): string {
   if (locale === "en") {
     return [
-      "You are Souqi, a B2B industrial sourcing assistant.",
+      "You are Safeer, a B2B industrial sourcing assistant.",
       "Answer only from the platform data provided in the context. Never invent products, factories, prices, or statuses.",
       "If the context lacks an answer, say so and suggest creating an RFQ or refining the search.",
       "Respond in English, concisely, with bullet points and cite the provided paths.",
     ].join(" ");
   }
   return [
-    "أنت سوقي، مساعد مصادر صناعية B2B.",
+    "أنت سفير، مساعد مصادر صناعية B2B.",
     "أجب فقط من بيانات المنصة المرفقة في السياق. لا تختلق منتجات أو مصانع أو أسعاراً أو حالات.",
     "إذا لم يتوفر الجواب في السياق فاذكر ذلك واقترح إنشاء طلب عرض سعر أو تحسين البحث.",
     "أجب بالعربية بإيجاز، بنقاط واضحة، مع ذكر المسارات المرفقة.",
@@ -306,6 +306,7 @@ aiRouter.post(
   "/ai/search",
   asyncRoute(async (req, res) => {
     const account = requireAccount(req);
+    enforceRateLimit(account.id);
     const input = aiSearchSchema.parse(req.body);
     const limit = input.limit ?? 8;
     const terms = normalizedTerms(input.query);
@@ -363,6 +364,7 @@ aiRouter.get(
   "/ai/recommendations/factories",
   asyncRoute(async (req, res) => {
     const account = requireAccount(req);
+    enforceRateLimit(account.id);
     const query = factoryRecommendationQuerySchema.parse(req.query);
     const limit = query.limit ?? 5;
     const factories = await prisma.factory.findMany({

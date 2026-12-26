@@ -102,11 +102,11 @@ export default function AdminFactoriesScreen() {
                     <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void updateVerification(verification.id, 'APPROVED'); }}>
                       <Text style={s.buttonText}>اعتماد</Text>
                     </MotionPressable>
-                    <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#E9F0FB' }]} onPress={() => { void updateVerification(verification.id, 'IN_REVIEW'); }}>
-                      <Text style={[s.buttonText, { color: '#1E4E8C' }]}>قيد المراجعة</Text>
+                    <MotionPressable accessibilityRole="button" style={[s.button, s.infoButton]} onPress={() => { void updateVerification(verification.id, 'IN_REVIEW'); }}>
+                      <Text style={[s.buttonText, s.infoButtonText]}>قيد المراجعة</Text>
                     </MotionPressable>
-                    <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void updateVerification(verification.id, 'REJECTED'); }}>
-                      <Text style={[s.buttonText, { color: '#8A4A29' }]}>رفض</Text>
+                    <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void updateVerification(verification.id, 'REJECTED'); }}>
+                      <Text style={[s.buttonText, s.dangerButtonText]}>رفض</Text>
                     </MotionPressable>
                   </View>
                 </View>
@@ -145,8 +145,8 @@ export default function AdminFactoriesScreen() {
                     <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void updateCertificate(certificate.id, 'VERIFIED'); }}>
                       <Text style={s.buttonText}>توثيق</Text>
                     </MotionPressable>
-                    <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void updateCertificate(certificate.id, 'REJECTED'); }}>
-                      <Text style={[s.buttonText, { color: '#8A4A29' }]}>رفض</Text>
+                    <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void updateCertificate(certificate.id, 'REJECTED'); }}>
+                      <Text style={[s.buttonText, s.dangerButtonText]}>رفض</Text>
                     </MotionPressable>
                   </View>
                 </View>

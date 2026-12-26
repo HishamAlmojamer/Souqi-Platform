@@ -1,4 +1,4 @@
-# Souqi Platform — Existing Features Inventory
+# Safeer Platform — Existing Features Inventory
 
 **Evidence Source:** `server/routes/*.ts`, `src/app/**/*.tsx`, `src/components/b2b/**/*.tsx`
 
@@ -52,8 +52,8 @@ All features below are implemented in code today and verified by codebase inspec
 ## 7. Messaging, Escrow (Demo), Shipments, Notifications & Storage
 - **Negotiation Messaging (`/rfq/[id]/messages`, `server/routes/messages.ts`):**
   - Multi-org `MessageThread` linked to RFQ/Quote/PO/Sample/Escrow/Shipment, idempotent `Message` creation with optional structured `offerJson` negotiation cards, and `MessageRead` tracking.
-- **Escrow (`DEMO` mode only, `/orders/[id]/escrow`, `server/routes/escrow.ts`):**
-  - `EscrowHold` + percentage-sum-100 `EscrowCondition` milestones + append-only `EscrowLedgerEntry` (`HOLD_CREATED`, `CONDITION_MET`, `RELEASED`, `REFUNDED`, `DISPUTED`). Enforces `ESCROW_MODE === "DEMO"`.
+- **Escrow (`DEMO` or `STRIPE_SANDBOX`, `/orders/[id]/escrow`, `server/routes/escrow.ts`):**
+  - `EscrowHold` + percentage-sum-100 `EscrowCondition` milestones + append-only `EscrowLedgerEntry` (`HOLD_CREATED`, `CONDITION_MET`, `RELEASED`, `REFUNDED`, `DISPUTED`). DEMO mode is fully local; `STRIPE_SANDBOX` adds a verified webhook and idempotent ledger binding (production/live mode is not enabled).
 - **Shipments (`/orders/[id]/escrow`, `server/routes/shipments.ts`):**
   - `Shipment` creation (`carrier`, `trackingNumber`, `origin`, `destination`) and idempotent `ShipmentEvent` timeline (`CREATED` -> `PICKED_UP` -> `IN_TRANSIT` -> `DELIVERED` / `EXCEPTION`), plus buyer delivery confirmation (`POST /api/shipments/:id/deliver`).
 - **Notifications & Outbox (`/notifications`, `server/routes/notifications.ts`, `server/services/outbox.ts`):**

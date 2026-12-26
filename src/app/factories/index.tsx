@@ -1,12 +1,13 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
+import { Animated, StyleSheet, Text, TextInput, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiFeedback } from '@/components/b2b/ApiFeedback';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { MotionPressable, ScreenEntrance, Stagger, useEntranceStyle } from '@/components/b2b/motion';
 import { containerStyle, useResponsive } from '@/components/b2b/responsive';
+import { RefreshScrollView } from '@/components/b2b/ui';
 import { formatNumber, statusInfo, useApiQuery, VERIFICATION_STATUS } from '@/data/api';
 import {
   factoryCountryLabel,
@@ -51,7 +52,15 @@ export default function FactoriesScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <AppHeader active="factories" />
-      <ScrollView contentContainerStyle={[styles.page, { paddingHorizontal: gutter }]} showsVerticalScrollIndicator={false}>
+      <RefreshScrollView
+        contentContainerStyle={[styles.page, { paddingHorizontal: gutter }]}
+        showsVerticalScrollIndicator={false}
+        refreshing={factoriesQuery.isFetching || mineQuery.isFetching}
+        onRefresh={() => {
+          void factoriesQuery.refetch();
+          void mineQuery.refetch();
+        }}
+      >
         <ScreenEntrance style={styles.content}>
           <View style={styles.headingRow}>
             <View style={styles.headingCopy}>
@@ -109,7 +118,6 @@ export default function FactoriesScreen() {
                 value={search}
                 onChangeText={setSearch}
                 placeholder="ابحث بالاسم أو المدينة أو النشاط"
-                placeholderTextColor="#8A948D"
                 style={styles.searchInput}
                 textAlign="right"
                 returnKeyType="search"
@@ -204,7 +212,7 @@ export default function FactoriesScreen() {
             })}
           </View>
         </ScreenEntrance>
-      </ScrollView>
+      </RefreshScrollView>
     </SafeAreaView>
   );
 }

@@ -198,7 +198,6 @@ export default function SupplierQuoteScreen() {
                     onChangeText={setValidUntil}
                     style={styles.input}
                     placeholder="YYYY-MM-DD"
-                    placeholderTextColor="#8A948D"
                     textAlign="right"
                   />
                 </Field>
@@ -210,7 +209,6 @@ export default function SupplierQuoteScreen() {
                   onChangeText={setNotes}
                   style={[styles.input, styles.textArea]}
                   placeholder="اشرح الخامة أو شروط الإنتاج أو الاستثناءات"
-                  placeholderTextColor="#8A948D"
                   textAlign="right"
                   multiline
                 />

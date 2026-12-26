@@ -119,8 +119,23 @@ businessRouter.post(
       throw new ApiError(400, "المورّد غير متاح.", "INVALID_SELLER");
     }
     if (input.factoryId) {
-      const factory = await prisma.factory.findUnique({ where: { id: input.factoryId }, select: { id: true } });
+      const factory = await prisma.factory.findUnique({
+        where: { id: input.factoryId },
+        select: { id: true, organizationId: true },
+      });
       if (!factory) throw new ApiError(400, "المصنع غير موجود.", "INVALID_FACTORY");
+      if (factory.organizationId !== input.sellerOrgId) {
+        throw new ApiError(400, "المصنع لا يتبع المورّد المحدد.", "INVALID_FACTORY");
+      }
+    }
+    if (input.purchaseOrderId) {
+      const purchaseOrder = await prisma.purchaseOrder.findUnique({
+        where: { id: input.purchaseOrderId },
+        select: { buyerOrgId: true, supplierOrgId: true },
+      });
+      if (!purchaseOrder || purchaseOrder.buyerOrgId !== buyerOrgId || purchaseOrder.supplierOrgId !== input.sellerOrgId) {
+        throw new ApiError(403, "أمر الشراء لا يطرفي الطلب.", "INVALID_PURCHASE_ORDER");
+      }
     }
     const subtotal = input.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
     const shippingCents = input.shippingCents ?? 0;
@@ -203,11 +218,13 @@ businessRouter.post(
     const organizationIds = await activeOrganizationIds(account.id);
     const isBuyer = order.buyerAccountId === account.id || (order.buyerOrgId ? organizationIds.includes(order.buyerOrgId) : false);
     const isSeller = organizationIds.includes(order.sellerOrgId);
-    const orgId = isSeller ? order.sellerOrgId : order.buyerOrgId ?? order.sellerOrgId;
-    const context = await requireOrgAccess(req, orgId, ROLE_SETS.manageOrder);
-    assertPermission(context, "businessOrder.manage");
     if (!account.isPlatformAdmin && !isBuyer && !isSeller) {
       throw new ApiError(403, "لا تملك صلاحية تحديث أمر العمل.", "FORBIDDEN");
+    }
+    const orgId = isSeller && !isBuyer ? order.sellerOrgId : order.buyerOrgId ?? order.sellerOrgId;
+    if (!account.isPlatformAdmin) {
+      const context = await requireOrgAccess(req, orgId, ROLE_SETS.manageOrder);
+      assertPermission(context, "businessOrder.manage");
     }
     assertTransition(BUSINESS_ORDER_TRANSITIONS, order.status, input.status, "أمر العمل");
     const updated = await prisma.businessOrder.update({

@@ -108,7 +108,7 @@ export default function EntrepreneurScreen() {
                                   {plan.industryCode ?? 'قطاع غير محدد'} · إطلاق {plan.targetLaunchDate ? formatDate(plan.targetLaunchDate) : 'غير محدد'}
                                 </Text>
                               </View>
-                              <Text style={{ color: '#1E4E8C', fontSize: 10, fontWeight: '800' }}>
+                              <Text style={[s.infoText, { fontSize: 10, fontWeight: '800' }]}>
                                 {plan.estimatedBudgetCents ? formatMoney(plan.estimatedBudgetCents, 'SAR') : 'بدون ميزانية'}
                               </Text>
                             </View>
@@ -116,8 +116,8 @@ export default function EntrepreneurScreen() {
                               <Text style={s.body}>{items.map((item, itemIndex) => `${itemIndex + 1}. ${item}`).join('\n')}</Text>
                             ) : null}
                             <View style={s.buttonRow}>
-                              <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void deletePlan(plan.id); }}>
-                                <Text style={[s.buttonText, { color: '#8A4A29' }]}>حذف</Text>
+                              <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void deletePlan(plan.id); }}>
+                                <Text style={[s.buttonText, s.dangerButtonText]}>حذف</Text>
                               </MotionPressable>
                             </View>
                           </View>
@@ -129,11 +129,11 @@ export default function EntrepreneurScreen() {
 
                 <View style={[s.panel, { marginTop: 16 }]}>
                   <Text style={s.panelTitle}>أنشئ خطة إطلاق</Text>
-                  <TextInput accessibilityLabel="عنوان الخطة" value={title} onChangeText={setTitle} placeholder="عنوان الخطة" placeholderTextColor="#8A948D" style={s.input} textAlign="right" />
-                  <TextInput accessibilityLabel="رمز القطاع" value={industryCode} onChangeText={setIndustryCode} placeholder="رمز القطاع (مثال: home)" placeholderTextColor="#8A948D" style={s.input} textAlign="right" />
-                  <TextInput accessibilityLabel="الميزانية بالريال" value={budget} onChangeText={setBudget} placeholder="الميزانية التقديرية بالريال" placeholderTextColor="#8A948D" style={s.input} textAlign="right" keyboardType="numeric" />
-                  <TextInput accessibilityLabel="تاريخ الإطلاق" value={launchDate} onChangeText={setLaunchDate} placeholder="تاريخ الإطلاق (YYYY-MM-DD)" placeholderTextColor="#8A948D" style={s.input} textAlign="right" />
-                  <TextInput accessibilityLabel="أهداف الخطة" value={goals} onChangeText={setGoals} placeholder="خطوات التنفيذ، كل خطوة في سطر" placeholderTextColor="#8A948D" style={[s.input, s.inputMultiline]} textAlign="right" multiline />
+                  <TextInput accessibilityLabel="عنوان الخطة" value={title} onChangeText={setTitle} placeholder="عنوان الخطة" style={s.input} textAlign="right" />
+                  <TextInput accessibilityLabel="رمز القطاع" value={industryCode} onChangeText={setIndustryCode} placeholder="رمز القطاع (مثال: home)" style={s.input} textAlign="right" />
+                  <TextInput accessibilityLabel="الميزانية بالريال" value={budget} onChangeText={setBudget} placeholder="الميزانية التقديرية بالريال" style={s.input} textAlign="right" keyboardType="numeric" />
+                  <TextInput accessibilityLabel="تاريخ الإطلاق" value={launchDate} onChangeText={setLaunchDate} placeholder="تاريخ الإطلاق (YYYY-MM-DD)" style={s.input} textAlign="right" />
+                  <TextInput accessibilityLabel="أهداف الخطة" value={goals} onChangeText={setGoals} placeholder="خطوات التنفيذ، كل خطوة في سطر" style={[s.input, s.inputMultiline]} textAlign="right" multiline />
                   {notice ? <Text style={s.meta}>{notice}</Text> : null}
                   <View style={s.buttonRow}>
                     <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void createPlan(); }}>

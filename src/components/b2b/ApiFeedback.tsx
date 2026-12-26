@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from '@/components/b2b/rn';
 
-import { LoadingDots, MotionPressable } from './motion';
+import { MotionPressable } from './motion';
 import { gradients, radii, shadows, spacing, withAlpha } from './palette';
+import { SkeletonLines } from './ui/Skeleton';
 import { fonts } from './typography';
 import { errorMessage } from '@/data/api';
 import { useLanguage } from '@/state/LanguageContext';
@@ -33,8 +34,13 @@ export function ApiFeedback({
   if (loading) {
     return (
       <LinearGradient colors={soft} style={[styles.state, styles.loadingState]}>
-        <View style={styles.loadingBadge}>
-          <LoadingDots color={colors.accent} label={t('feedback.loading')} />
+        <View
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={t('feedback.loading')}
+          style={styles.loadingSkeleton}
+        >
+          <SkeletonLines lines={3} />
         </View>
       </LinearGradient>
     );
@@ -95,13 +101,17 @@ function makeStyles(colors: any) {
       minHeight: 96,
       justifyContent: 'center',
     },
-    loadingBadge: {
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: radii.pill,
-      backgroundColor: colors.accentSoft,
+    loadingSkeleton: {
+      width: '100%',
+      maxWidth: 360,
+      minHeight: 72,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radii.md,
+      backgroundColor: withAlpha(colors.surface, 0.62),
       borderWidth: 1,
-      borderColor: withAlpha(colors.accent, 0.18),
+      borderColor: colors.border,
     },
     errorState: {
       backgroundColor: withAlpha(colors.danger, 0.06),

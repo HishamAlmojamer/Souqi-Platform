@@ -4,6 +4,7 @@ import { requirePlatformAdmin, type AccessContext, type AuthAccount } from "./au
 import {
   assertPermission,
   assertRole,
+  effectivePermissions,
   hasPermission,
   hasRole,
   highestRole,
@@ -68,6 +69,8 @@ import {
   membershipStatusSchema,
   messageThreadStatusSchema,
   registerSchema,
+  registrationAccountKindSchema,
+  resolveRegistrationAccount,
   replaceWholesaleTiersSchema,
   wholesaleAccountApplicationSchema,
   wholesaleAccountDecisionSchema,
@@ -234,7 +237,7 @@ describe("request validation", () => {
       name: "Test User",
       companyName: "Test Co",
       email: "Test@Example.com",
-      password: "password123",
+      password: "StrongPass123!",
       accountType: "buyer",
     });
     assert.equal(parsed.accountType, "BUYER");
@@ -246,10 +249,43 @@ describe("request validation", () => {
       fullName: "Test User",
       companyName: "Test Co",
       email: "test@example.com",
-      password: "password123",
+      password: "StrongPass123!",
       role: "merchant",
     });
     assert.equal(parsed.accountType, "SUPPLIER");
+  });
+
+  it("accepts and normalizes registration contact details and matching password confirmation", () => {
+    const parsed = registerSchema.parse({
+      fullName: "Test User",
+      companyName: "Test Co",
+      email: "Test@Example.com",
+      phone: " +967 777529994 ",
+      city: " صنعاء ",
+      location: "صنعاء، شارع الستين",
+      password: "StrongPass123!",
+      confirmPassword: "StrongPass123!",
+      registrationKind: "FACTORY",
+    });
+    assert.equal(parsed.phone, "+967 777529994");
+    assert.equal(parsed.city, "صنعاء");
+    assert.equal(parsed.location, "صنعاء، شارع الستين");
+    assert.equal(parsed.registrationKind, "FACTORY");
+  });
+
+  it("rejects mismatched password confirmation and invalid phone numbers", () => {
+    const base = {
+      fullName: "Test User",
+      companyName: "Test Co",
+      email: "test@example.com",
+      phone: "+967777529994",
+      city: "Sanaa",
+      location: "Sanaa, 60th Street",
+      password: "StrongPass123!",
+      registrationKind: "FACTORY" as const,
+    };
+    assert.throws(() => registerSchema.parse({ ...base, confirmPassword: "DifferentPass123!" }));
+    assert.throws(() => registerSchema.parse({ ...base, phone: "not-a-phone" }));
   });
 
   it("normalizes admin-created accounts", () => {
@@ -257,7 +293,7 @@ describe("request validation", () => {
       fullName: " Admin User ",
       companyName: " Admin Co ",
       email: "Admin@Example.com",
-      password: "password123",
+      password: "StrongPass123!",
       accountType: "supplier",
       isPlatformAdmin: true,
     });
@@ -265,6 +301,74 @@ describe("request validation", () => {
     assert.equal(parsed.email, "admin@example.com");
     assert.equal(parsed.fullName, "Admin User");
     assert.equal(parsed.isPlatformAdmin, true);
+  });
+
+  it("resolves all five user-selectable registration account kinds with distinct permissions", () => {
+    const expected = [
+      { registrationKind: "FACTORY", accountType: "SUPPLIER", businessRole: "FACTORY_OWNER" },
+      { registrationKind: "TRADING_COMPANY", accountType: "BUYER", businessRole: "TRADER" },
+      { registrationKind: "SUPPLY_CHAIN", accountType: "BUYER", businessRole: "SUPPLY_CHAIN" },
+      { registrationKind: "LOGISTICS", accountType: "BUYER", businessRole: "LOGISTICS_PROVIDER" },
+      { registrationKind: "CONSULTING_OFFICE", accountType: "BUYER", businessRole: "CONSULTING_OFFICE" },
+    ] as const;
+
+    assert.deepEqual(registrationAccountKindSchema.options, expected.map((item) => item.registrationKind));
+    const rolePermissionSets = new Set<string>();
+
+    for (const item of expected) {
+      const parsed = registerSchema.parse({
+        fullName: "Test User",
+        companyName: "Test Co",
+        email: `${item.registrationKind.toLowerCase()}@example.com`,
+        password: "StrongPass123!",
+        registrationKind: item.registrationKind,
+      });
+      assert.equal(parsed.accountType, item.accountType);
+      assert.equal(parsed.businessRole, item.businessRole);
+      assert.equal(parsed.registrationKind, item.registrationKind);
+      assert.deepEqual(
+        resolveRegistrationAccount({ registrationKind: item.registrationKind }),
+        { accountType: item.accountType, businessRole: item.businessRole },
+      );
+      const permissions = permissionsForRole(item.businessRole);
+      assert.ok(permissions.includes("dashboard.view"));
+      assert.deepEqual(
+        effectivePermissions({ role: "OWNER", isPlatformAdmin: false, registrationKind: item.registrationKind }),
+        permissions,
+      );
+      rolePermissionSets.add(permissions.join(","));
+    }
+
+    assert.equal(rolePermissionSets.size, expected.length);
+    const ownerContext = (registrationKind: (typeof expected)[number]["registrationKind"]) => ({
+      role: "OWNER" as const,
+      isPlatformAdmin: false,
+      registrationKind,
+    });
+    assert.equal(hasPermission(ownerContext("FACTORY"), "quote.create"), true);
+    assert.equal(hasPermission(ownerContext("FACTORY"), "rfq.create"), false);
+    assert.equal(hasPermission(ownerContext("TRADING_COMPANY"), "rfq.create"), true);
+    assert.equal(hasPermission(ownerContext("TRADING_COMPANY"), "shipment.manage"), false);
+    assert.equal(hasPermission(ownerContext("SUPPLY_CHAIN"), "shipment.manage"), true);
+    assert.equal(hasPermission(ownerContext("SUPPLY_CHAIN"), "quote.create"), false);
+    assert.equal(hasPermission(ownerContext("LOGISTICS"), "logistics.manage"), true);
+    assert.equal(hasPermission(ownerContext("LOGISTICS"), "rfq.create"), false);
+    assert.equal(hasPermission(ownerContext("CONSULTING_OFFICE"), "observatory.view"), true);
+    assert.equal(hasPermission(ownerContext("CONSULTING_OFFICE"), "rfq.create"), false);
+  });
+
+  it("accepts registration kinds in admin-created accounts", () => {
+    const parsed = adminCreateAccountSchema.parse({
+      fullName: "Consultant",
+      companyName: "Advisory Co",
+      email: "advisory@example.com",
+      password: "StrongPass123!",
+      registrationKind: "CONSULTING_OFFICE",
+      isPlatformAdmin: false,
+    });
+    assert.equal(parsed.accountType, "BUYER");
+    assert.equal(parsed.businessRole, "CONSULTING_OFFICE");
+    assert.equal(parsed.registrationKind, "CONSULTING_OFFICE");
   });
 
   it("requires a membership status", () => {
@@ -632,7 +736,7 @@ describe("manufacturing and quality inspection validation", () => {
       unit: "قطعة",
       currency: "sar",
       targetBudgetCents: 7500000,
-      brandingSpecs: { logo: "souqi-mark.svg", colors: ["#1F5C4A"] },
+      brandingSpecs: { logo: "safeer-mark.svg", colors: ["#1F5C4A"] },
     });
     assert.equal(project.currency, "SAR");
     assert.equal(project.targetQuantity, 5000);
@@ -775,6 +879,7 @@ describe("business orders, payments, finance and loyalty validation", () => {
       status: "ACTIVE",
       platformRole: null,
       primaryRole: "CUSTOMER",
+      registrationKind: null,
       preferredLocale: "ar",
     };
     assert.equal(requirePlatformAdmin({ account: admin }).id, admin.id);

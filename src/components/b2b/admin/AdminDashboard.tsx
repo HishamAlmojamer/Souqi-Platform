@@ -171,12 +171,20 @@ const DEFAULT_SCHEMA = `{
   "ui": []
 }`;
 
+const REGISTRATION_KIND_OPTIONS = [
+  { kind: 'FACTORY', label: 'مصنع' },
+  { kind: 'TRADING_COMPANY', label: 'شركة تجارية' },
+  { kind: 'SUPPLY_CHAIN', label: 'سلاسل امداد وتوريد' },
+  { kind: 'LOGISTICS', label: 'شركة خدمات لوجستية' },
+  { kind: 'CONSULTING_OFFICE', label: 'مكتب استشاري' },
+] as const;
+
 const EMPTY_ACCOUNT_FORM = {
   fullName: '',
   companyName: '',
   email: '',
   password: '',
-  accountType: 'BUYER' as 'BUYER' | 'SUPPLIER',
+  registrationKind: 'TRADING_COMPANY' as (typeof REGISTRATION_KIND_OPTIONS)[number]['kind'],
   isPlatformAdmin: false,
 };
 
@@ -419,13 +427,13 @@ export function AdminDashboard() {
           companyName: accountForm.companyName.trim(),
           email: accountForm.email.trim(),
           password: accountForm.password,
-          accountType: accountForm.accountType,
+          registrationKind: accountForm.registrationKind,
           isPlatformAdmin: accountForm.isPlatformAdmin,
         },
       },
       'تم إنشاء الحساب ومؤسسته المالكة.',
     );
-    if (ok) setAccountForm({ ...EMPTY_ACCOUNT_FORM, accountType: accountForm.accountType });
+    if (ok) setAccountForm({ ...EMPTY_ACCOUNT_FORM, registrationKind: accountForm.registrationKind });
   }
 
   async function toggleAdmin(target: AdminAccount) {
@@ -605,6 +613,13 @@ export function AdminDashboard() {
               </MotionPressable>
               <MotionPressable
                 accessibilityRole="button"
+                onPress={() => router.navigate('/admin/verifications' as any)}
+                style={styles.secondaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
+              >
+                <Text style={styles.secondaryButtonText}>توثيق الحسابات</Text>
+              </MotionPressable>
+              <MotionPressable
+                accessibilityRole="button"
                 onPress={() => router.navigate('/admin/factories' as any)}
                 style={styles.secondaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
               >
@@ -637,6 +652,13 @@ export function AdminDashboard() {
                 style={styles.secondaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
               >
                 <Text style={styles.secondaryButtonText}>التحليلات الإدارية</Text>
+              </MotionPressable>
+              <MotionPressable
+                accessibilityRole="button"
+                onPress={() => router.navigate('/messages' as any)}
+                style={styles.secondaryButton} pressedStyle={styles.pressed} hoverStyle={styles.pressed}
+              >
+                <Text style={styles.secondaryButtonText}>محادثات المستخدمين</Text>
               </MotionPressable>
               <MotionPressable
                 accessibilityRole="button"
@@ -812,18 +834,18 @@ export function AdminDashboard() {
                     style={styles.input}
                   />
                   <View style={styles.selectorRow}>
-                    {(['BUYER', 'SUPPLIER'] as const).map((type) => (
+                    {REGISTRATION_KIND_OPTIONS.map((option) => (
                       <MotionPressable
-                        key={type}
+                        key={option.kind}
                         accessibilityRole="button"
-                        onPress={() => setAccountForm({ ...accountForm, accountType: type })}
+                        onPress={() => setAccountForm({ ...accountForm, registrationKind: option.kind })}
                         style={[
                           styles.selectorChip,
-                          accountForm.accountType === type && styles.selectorChipActive,
+                          accountForm.registrationKind === option.kind && styles.selectorChipActive,
                         ]}
                       >
-                        <Text style={[styles.selectorText, accountForm.accountType === type && styles.selectorTextActive]}>
-                          {type === 'BUYER' ? 'مشتري' : 'مورد'}
+                        <Text style={[styles.selectorText, accountForm.registrationKind === option.kind && styles.selectorTextActive]}>
+                          {option.label}
                         </Text>
                       </MotionPressable>
                     ))}
@@ -1462,7 +1484,7 @@ export function AdminDashboard() {
             </View>
           ) : null}
 
-          <Text style={styles.footer}>سوقي · لوحة الإدارة · جميع التغييرات موثقة في سجل التدقيق</Text>
+          <Text style={styles.footer}>سفير · لوحة الإدارة · جميع التغييرات موثقة في سجل التدقيق</Text>
         </ScreenEntrance>
       </ScrollView>
     </SafeAreaView>

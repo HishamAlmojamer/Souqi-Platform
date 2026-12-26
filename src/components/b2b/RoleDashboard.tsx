@@ -1,14 +1,16 @@
 import { Link } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, View } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AssistantIcon } from './AssistantIcon';
 import { ApiFeedback } from './ApiFeedback';
 import { AppHeader } from './AppHeader';
 import { LoadingDots, MotionPressable, ScreenEntrance, useEntranceStyle } from './motion';
 import { radii, shadows, spacing, withAlpha } from './palette';
 import { containerStyle, useResponsive } from './responsive';
 import { StatusPill } from './StatusPill';
+import { AnimatedNumber } from './ui/AnimatedNumber';
 import { fonts } from './typography';
 import { formatNumber, RFQ_STATUS, statusInfo } from '@/data/api';
 import { usePlatformOverview } from '@/hooks/usePlatformOverview';
@@ -16,9 +18,11 @@ import { useAuth } from '@/state/AuthContext';
 import { useTheme } from '@/state/ThemeContext';
 
 import {
+  accountProfileFor,
   dashboardCopy,
   permissionLabel,
   roleLabel,
+  routeAccess,
   type PermissionKey,
 } from '@/state/permissions';
 
@@ -26,7 +30,8 @@ type QuickAction = {
   label: string;
   detail: string;
   href: string;
-  glyph: string;
+  glyph?: string;
+  icon?: ReactNode;
   permission?: PermissionKey;
 };
 
@@ -43,10 +48,12 @@ export function RoleDashboard() {
     activeOrganization,
     permissions,
     hasPermission,
+    selectOrganization,
     logout,
   } = useAuth();
   const { rfqs, metrics, activity, loading, error, refetch } = usePlatformOverview();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [switchingOrg, setSwitchingOrg] = useState<string | null>(null);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -59,11 +66,44 @@ export function RoleDashboard() {
 
   const copy = dashboardCopy(role, account?.accountType);
   const accountType = account?.accountType;
+  const profile = accountProfileFor(account?.registrationKind);
+  const canOpen = useMemo(
+    () => (href: string) => routeAccess(href, permissions, isPlatformAdmin).status !== 'denied',
+    [permissions, isPlatformAdmin],
+  );
+
+  const handleSelectOrganization = async (organizationId: string) => {
+    if (switchingOrg || activeOrganization?.id === organizationId) return;
+    setSwitchingOrg(organizationId);
+    try {
+      await selectOrganization(organizationId);
+    } finally {
+      setSwitchingOrg(null);
+    }
+  };
 
   const quickActions = useMemo<QuickAction[]>(() => {
     const actions: QuickAction[] = [];
     if (isPlatformAdmin) {
       actions.push({ label: 'لوحة الإدارة', detail: 'الحسابات والمؤسسات والاعتماد', href: '/admin', glyph: '◈' });
+    }
+    if (canOpen('/permissions')) {
+      actions.push({ label: 'مركز الصلاحيات', detail: 'صلاحياتك، مقارنة الحسابات، ومساراتك', href: '/permissions', glyph: '⚿' });
+    }
+    if (hasPermission('ai.use')) {
+      actions.push({ label: 'المساعد الذكي', detail: 'بحث واستفسار مبني على بياناتك', href: '/assistant', icon: <AssistantIcon size={24} /> });
+    }
+    if (canOpen('/messages')) {
+      actions.push({ label: 'الدردشة مع الإدارة', detail: 'مراسلة مباشرة لفريق إدارة المنصة', href: '/messages', glyph: '✉' });
+    }
+    if (account?.registrationKind === 'FACTORY' && canOpen('/factories/new')) {
+      actions.push({ label: 'إضافة مصنع', detail: 'تسجيل منشأة تصنيع جديدة', href: '/factories/new', glyph: '◈' });
+    }
+    if ((account?.registrationKind === 'SUPPLY_CHAIN' || account?.registrationKind === 'LOGISTICS') && canOpen('/production')) {
+      actions.push({ label: 'متابعة الشحن والإنتاج', detail: 'المراحل والشحنات المرتبطة', href: '/production', glyph: '➤' });
+    }
+    if (account?.registrationKind === 'CONSULTING_OFFICE' && canOpen('/marketplace')) {
+      actions.push({ label: 'استكشاف السوق', detail: 'المصانع والقدرات ومؤشرات السوق', href: '/marketplace', glyph: '✦' });
     }
     if (hasPermission('rfq.create')) {
       actions.push({ label: 'طلب عروض جديد', detail: 'مواصفات ومتطلبات', href: '/rfq/new', glyph: '＋', permission: 'rfq.create' });
@@ -78,7 +118,7 @@ export function RoleDashboard() {
       actions.push({ label: 'دليل الموردين', detail: 'الملفات والاعتماد', href: '/suppliers', glyph: '◇' });
     }
     return actions;
-  }, [accountType, hasPermission, isPlatformAdmin]);
+  }, [account?.registrationKind, accountType, canOpen, hasPermission, isPlatformAdmin]);
 
   const visiblePermissions = permissions.filter((permission) => permission !== 'dashboard.view');
 
@@ -96,6 +136,11 @@ export function RoleDashboard() {
                 <View style={styles.roleBadge}>
                   <Text style={styles.roleBadgeText}>{roleLabel(role)}</Text>
                 </View>
+                {profile ? (
+                  <View style={styles.roleBadge}>
+                    <Text style={styles.roleBadgeText}>{profile.glyph} {profile.titleAr}</Text>
+                  </View>
+                ) : null}
                 {activeOrganization ? (
                   <Text style={styles.organizationName}>{activeOrganization.displayName}</Text>
                 ) : null}
@@ -116,14 +161,28 @@ export function RoleDashboard() {
 
           <View style={styles.membershipPanel}>
             <Text style={styles.panelTitle}>مساراتك في المنصة</Text>
-            <Text style={styles.panelSubtitle}>تظهر لك اللوحة حسب أعلى دور لديك في المؤسسات النشطة.</Text>
+            <Text style={styles.panelSubtitle}>اضغط على مؤسسة للتبديل بين أدوارك؛ تتحدث صلاحياتك وإجراءاتك تلقائياً.</Text>
             <View style={styles.membershipRow}>
-              {memberships.length > 0 ? memberships.map((membership) => (
-                <View key={membership.id} style={styles.membershipChip}>
-                  <Text style={styles.membershipOrg}>{membership.organization.displayName}</Text>
-                  <Text style={styles.membershipRole}>{roleLabel(membership.role)}</Text>
-                </View>
-              )) : (
+              {memberships.length > 0 ? memberships.map((membership) => {
+                const selected = membership.organization.id === activeOrganization?.id;
+                return (
+                  <MotionPressable
+                    key={membership.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    disabled={switchingOrg !== null || memberships.length === 1}
+                    onPress={() => { void handleSelectOrganization(membership.organization.id); }}
+                    style={[styles.membershipChip, selected && styles.membershipChipActive]}
+                    pressedStyle={styles.membershipChipActive}
+                  >
+                    <Text style={styles.membershipOrg}>{membership.organization.displayName}</Text>
+                    <Text style={styles.membershipRole}>
+                      {roleLabel(membership.role)} · {membership.organization.type === 'SUPPLIER' ? 'مورد' : 'مشتري'}
+                      {selected ? ' · نشطة' : ''}
+                    </Text>
+                  </MotionPressable>
+                );
+              }) : (
                 <Text style={styles.emptyInline}>لا توجد عضويات مؤسسية مرتبطة بهذا الحساب.</Text>
               )}
             </View>
@@ -132,10 +191,10 @@ export function RoleDashboard() {
           <ApiFeedback loading={loading} error={error} onRetry={refetch} />
 
           <View style={styles.statsRow}>
-            <MetricCard label="طلبات توريد مفتوحة" value={formatNumber(metrics.openRfqs).padStart(2, '0')} detail="من الخادم" accent="green" delay={40} />
-            <MetricCard label="العروض الواردة" value={formatNumber(metrics.quoteCount).padStart(2, '0')} detail="للمقارنة والمراجعة" accent="amber" delay={85} />
-            <MetricCard label="صلاحياتك الفعّالة" value={formatNumber(permissions.length).padStart(2, '0')} detail={`الدور: ${roleLabel(role)}`} accent="blue" delay={130} />
-            <MetricCard label="عضوياتك النشطة" value={formatNumber(memberships.length).padStart(2, '0')} detail="مؤسسات مرتبطة بحسابك" accent="ink" delay={175} />
+            <MetricCard label="طلبات توريد مفتوحة" value={metrics.openRfqs} detail="من الخادم" accent="green" delay={40} />
+            <MetricCard label="العروض الواردة" value={metrics.quoteCount} detail="للمقارنة والمراجعة" accent="amber" delay={85} />
+            <MetricCard label="صلاحياتك الفعّالة" value={permissions.length} detail={`الدور: ${roleLabel(role)}`} accent="blue" delay={130} />
+            <MetricCard label="عضوياتك النشطة" value={memberships.length} detail="مؤسسات مرتبطة بحسابك" accent="ink" delay={175} />
           </View>
 
           <View style={styles.sectionBlock}>
@@ -149,7 +208,7 @@ export function RoleDashboard() {
               {quickActions.map((action) => (
                 <Link key={action.href + action.label} href={action.href as any} asChild>
                   <MotionPressable accessibilityRole="link" style={styles.actionCard} pressedStyle={styles.actionCardPressed} hoverStyle={styles.actionCardHover}>
-                    <Text style={styles.actionGlyph}>{action.glyph}</Text>
+                    {action.icon ?? <Text style={styles.actionGlyph}>{action.glyph}</Text>}
                     <Text style={styles.actionLabel}>{action.label}</Text>
                     <Text style={styles.actionDetail}>{action.detail}</Text>
                   </MotionPressable>
@@ -201,16 +260,25 @@ export function RoleDashboard() {
                     <Text style={styles.sectionTitle}>صلاحياتك</Text>
                     <Text style={styles.sectionSubTitle}>هذه الصلاحيات تتحكم فيما يظهر لك من إجراءات وبيانات.</Text>
                   </View>
-                  <Text style={styles.itemCount}>{formatNumber(visiblePermissions.length)}</Text>
+                  <Link href={'/permissions' as any} asChild>
+                    <MotionPressable accessibilityRole="link" style={styles.permissionCenterLink} pressedStyle={styles.membershipChipActive}>
+                      <Text style={styles.permissionCenterText}>مركز الصلاحيات ←</Text>
+                    </MotionPressable>
+                  </Link>
                 </View>
                 <View style={styles.permissionList}>
-                  {visiblePermissions.map((permission) => (
+                  {visiblePermissions.slice(0, 12).map((permission) => (
                     <View key={permission} style={styles.permissionChip}>
                       <Text style={styles.permissionCheck}>✓</Text>
                       <Text style={styles.permissionText}>{permissionLabel(permission)}</Text>
                     </View>
                   ))}
                 </View>
+                {visiblePermissions.length > 12 ? (
+                  <Text style={styles.emptyInline}>
+                    و{formatNumber(visiblePermissions.length - 12)} صلاحية إضافية في مركز الصلاحيات.
+                  </Text>
+                ) : null}
               </View>
 
               <View style={styles.sectionBlockCompact}>
@@ -234,17 +302,17 @@ export function RoleDashboard() {
             </View>
           </View>
 
-          <Text style={styles.footer}>سوقي · لوحة مخصصة حسب دورك · الصلاحيات مطبقة من الخادم</Text>
+          <Text style={styles.footer}>سفير · لوحة مخصصة حسب دورك · الصلاحيات مطبقة من الخادم</Text>
         </ScreenEntrance>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string; value: string; detail: string; accent: 'green' | 'amber' | 'blue' | 'ink'; delay?: number }) {
+function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string; value: number; detail: string; accent: 'green' | 'amber' | 'blue' | 'ink'; delay?: number }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const accentColor = accent === 'green' ? colors.green : accent === 'amber' ? colors.amber : accent === 'blue' ? colors.blue : colors.inkSoft;
+  const accentColor = accent === 'green' ? colors.success : accent === 'amber' ? colors.warning : accent === 'blue' ? colors.info : colors.text;
   const entranceStyle = useEntranceStyle({ delay, duration: 300, translateY: 8 });
   return (
     <Animated.View style={[styles.metricCard, entranceStyle]}>
@@ -252,7 +320,7 @@ function MetricCard({ label, value, detail, accent, delay = 0 }: { label: string
         <View style={[styles.metricAccent, { backgroundColor: accentColor }]} />
         <Text style={styles.metricLabel}>{label}</Text>
       </View>
-      <Text style={styles.metricValue}>{value}</Text>
+      <AnimatedNumber value={value} style={styles.metricValue} />
       <Text style={styles.metricDetail}>{detail}</Text>
     </Animated.View>
   );
@@ -307,6 +375,10 @@ function makeStyles(colors: any) {
     paddingVertical: spacing.sm,
     alignItems: 'flex-end',
   },
+  membershipChipActive: {
+    borderColor: colors.accentDark,
+    backgroundColor: colors.primarySoft,
+  },
   membershipOrg: { color: colors.text, fontFamily: fonts.semiBold, fontSize: 11, writingDirection: 'rtl' },
   membershipRole: { color: colors.accentDark, fontFamily: fonts.medium, fontSize: 10, marginTop: 3, writingDirection: 'rtl' },
   emptyInline: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 11, writingDirection: 'rtl' },
@@ -325,7 +397,7 @@ function makeStyles(colors: any) {
   metricTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm - 1 },
   metricAccent: { width: 7, height: 7, borderRadius: 4 },
   metricLabel: { color: colors.textMuted, fontFamily: fonts.semiBold, fontSize: 11, textAlign: 'right', writingDirection: 'rtl' },
-  metricValue: { color: colors.text, fontFamily: fonts.bold, fontSize: 26, marginTop: spacing.md, textAlign: 'right' },
+  metricValue: { color: colors.text, fontFamily: fonts.bold, fontSize: 26, marginTop: spacing.md, textAlign: 'right', fontVariant: ['tabular-nums'] as ('tabular-nums')[] },
   metricDetail: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 10, marginTop: spacing.xs, textAlign: 'right', writingDirection: 'rtl' },
   sectionBlock: { marginTop: spacing.xl },
   sectionBlockCompact: { marginTop: spacing.xl - 4 },
@@ -370,6 +442,15 @@ function makeStyles(colors: any) {
   requestTitle: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.semiBold, fontSize: 13, textAlign: 'right', writingDirection: 'rtl' },
   requestSummary: { color: colors.textSoft, fontFamily: fonts.medium, fontSize: 11, lineHeight: 19, marginTop: spacing.md, textAlign: 'right', writingDirection: 'rtl' },
   requestMeta: { color: colors.textMuted, fontFamily: fonts.medium, fontSize: 10, marginTop: spacing.sm, textAlign: 'right', writingDirection: 'rtl' },
+  permissionCenterLink: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.accentDark,
+    backgroundColor: colors.primarySoft,
+  },
+  permissionCenterText: { color: colors.accentDark, fontFamily: fonts.semiBold, fontSize: 10, writingDirection: 'rtl' },
   permissionList: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   permissionChip: {
     flexDirection: 'row-reverse',

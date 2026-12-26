@@ -182,7 +182,7 @@ export default function AdminAnalyticsScreen() {
             ))}
             <MotionPressable
               accessibilityRole="button"
-              onPress={() => void exportCsv(`souqi-analytics-summary-${days}d.csv`, summaryCsv)}
+              onPress={() => void exportCsv(`safeer-analytics-summary-${days}d.csv`, summaryCsv)}
               style={styles.exportButton}
             >
               <Text style={styles.exportButtonText}>تصدير الملخص (CSV)</Text>
@@ -255,7 +255,7 @@ export default function AdminAnalyticsScreen() {
           <View style={styles.panel}>
             <View style={styles.panelHeaderRow}>
               <Text style={styles.panelTitle}>آخر استخدامات الذكاء الاصطناعي</Text>
-              <MotionPressable accessibilityRole="button" onPress={() => void exportCsv(`souqi-ai-usage-${days}d.csv`, usageCsv)} style={styles.smallExportButton}>
+              <MotionPressable accessibilityRole="button" onPress={() => void exportCsv(`safeer-ai-usage-${days}d.csv`, usageCsv)} style={styles.smallExportButton}>
                 <Text style={styles.smallExportButtonText}>تصدير CSV</Text>
               </MotionPressable>
             </View>

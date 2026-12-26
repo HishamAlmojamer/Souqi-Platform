@@ -21,6 +21,7 @@ import { wholesaleRouter } from "./routes/wholesale.js";
 import { jobsRouter } from "./routes/jobs.js";
 import { inspectionsRouter } from "./routes/inspections.js";
 import { messagesRouter } from "./routes/messages.js";
+import { supportChatsRouter } from "./routes/supportChats.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { organizationsRouter } from "./routes/organizations.js";
 import { productsRouter } from "./routes/products.js";
@@ -30,7 +31,19 @@ import { rfqsRouter } from "./routes/rfqs.js";
 import { shipmentsRouter } from "./routes/shipments.js";
 import { suppliersRouter } from "./routes/suppliers.js";
 import { uploadsRouter } from "./routes/uploads.js";
+import { adminVerificationRouter, verificationRouter } from "./routes/verification.js";
 import { startOutboxWorker } from "./services/outbox.js";
+
+function isLocalDevOrigin(origin: string) {
+  try {
+    const { hostname, protocol } = new URL(origin);
+    if (protocol !== 'http:' && protocol !== 'https:') return false;
+    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1') return true;
+    return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname);
+  } catch {
+    return false;
+  }
+}
 
 export function createApp() {
   const app = express();
@@ -57,14 +70,18 @@ export function createApp() {
           return;
         }
         if (config.allowedOrigins.length === 0) {
-        if (config.isProduction) {
+          if (config.isProduction) {
             callback(new ApiError(403, "Origin not allowed. Add the origin to ALLOWED_ORIGINS.", "CORS_ORIGIN_DENIED"));
             return;
-        }
+          }
           callback(null, true);
           return;
         }
         if (config.allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        if (!config.isProduction && isLocalDevOrigin(origin)) {
           callback(null, true);
           return;
         }
@@ -162,10 +179,13 @@ export function createApp() {
     app.use(prefix, productsRouter);
     app.use(prefix, inspectionsRouter);
     app.use(prefix, messagesRouter);
+    app.use(prefix, supportChatsRouter);
     app.use(prefix, escrowRouter);
     app.use(prefix, shipmentsRouter);
     app.use(prefix, notificationsRouter);
     app.use(prefix, uploadsRouter);
+    app.use(`${prefix}/admin/verifications`, adminVerificationRouter);
+    app.use(`${prefix}/verification`, verificationRouter);
     app.use(prefix, adminRouter);
   };
   mountApiRoutes("/api");
@@ -195,7 +215,7 @@ if (require.main === module) {
     }
   })();
   const server = app.listen(config.port, () => {
-    console.log(`Souqi API listening on http://localhost:${config.port}`);
+    console.log(`Safeer API listening on http://localhost:${config.port}`);
   });
   const stopOutboxWorker = startOutboxWorker();
 

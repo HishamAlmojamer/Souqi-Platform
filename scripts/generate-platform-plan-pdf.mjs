@@ -8,9 +8,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const root = process.cwd();
-const sourcePath = path.join(root, 'docs', 'souqi-platform-development-plan.md');
-const pdfPath = path.join(root, 'docs', 'souqi-project-guide-ar.pdf');
-const mockupDirectory = path.join(root, 'docs', 'souqi-future-interface-concepts');
+const sourcePath = path.join(root, 'docs', 'safeer-platform-development-plan.md');
+const pdfPath = path.join(root, 'docs', 'safeer-project-guide-ar.pdf');
+const mockupDirectory = path.join(root, 'docs', 'safeer-future-interface-concepts');
 const chromePath = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const markdown = await readFile(sourcePath, 'utf8');
 const mockupFiles = (await readdir(mockupDirectory)).filter((file) => file.endsWith('.png')).sort();
@@ -21,7 +21,7 @@ const mockupPages = (await Promise.all(mockupFiles.map(async (file, index) => {
   const concept = getConceptDetails(id) ?? { title: id.replaceAll('-', ' '), description: 'تصور مرئي مستقبلي لإحدى لوحات المنصة.' };
   return `<section class="concept-page"><div class="concept-heading"><span>تصور واجهة مستقبلية ${String(index + 1).padStart(2, '0')}</span><h2>${escapeHtml(concept.title)}</h2><p>${escapeHtml(concept.description)}</p></div><img src="data:image/png;base64,${image.toString('base64')}" alt="${escapeHtml(concept.title)} - تصور مستقبلي"><div class="concept-caption">هذه صورة تصورية ببيانات اصطناعية، وليست شاشة منفذة أو متصلة بخدمات فعلية.</div></section>`;
 }))).join('');
-const htmlPathDirectory = await mkdtemp(path.join(tmpdir(), 'souqi-plan-pdf-'));
+const htmlPathDirectory = await mkdtemp(path.join(tmpdir(), 'safeer-plan-pdf-'));
 const htmlPath = path.join(htmlPathDirectory, 'plan.html');
 const port = await findAvailablePort();
 const profilePath = path.join(htmlPathDirectory, 'chrome-profile');
@@ -69,7 +69,7 @@ try {
     preferCSSPageSize: true,
     displayHeaderFooter: true,
     headerTemplate: '<div></div>',
-    footerTemplate: '<div style="font:8px Tahoma;color:#68756d;width:100%;text-align:center;direction:rtl">سوقي | خطة تطوير المنصة · صفحة <span class="pageNumber"></span> من <span class="totalPages"></span></div>',
+    footerTemplate: '<div style="font:8px Tahoma;color:#68756d;width:100%;text-align:center;direction:rtl">سفير | خطة تطوير المنصة · صفحة <span class="pageNumber"></span> من <span class="totalPages"></span></div>',
     transferMode: 'ReturnAsBase64',
   });
   const pdfBytes = Buffer.from(output.data, 'base64');
@@ -128,7 +128,7 @@ async function waitForDocument() {
 }
 
 function createHtml(source, mockupPages) {
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>خطة تطوير منصة سوقي</title><style>
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>خطة تطوير منصة سفير</title><style>
 @page { size: A4; margin: 17mm 17mm 19mm; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; direction: rtl; color: #23332a; font: 10.2pt/1.72 Tahoma, "Segoe UI", sans-serif; }
@@ -174,7 +174,7 @@ function getConceptDetails(id) {
   'finance-reconciliation': { title: 'المالية والتسوية', description: 'مطابقة مرجعية مع مزود الدفع، مشروطة بالمراجعة القانونية.' },
   'disputes-support': { title: 'النزاعات والدعم', description: 'ملف حالة وأدلة وأطراف وخطوات قرار واستئناف.' },
   analytics: { title: 'التحليلات والتقارير', description: 'مؤشرات مجمعة وتحويلات الطلبات وتقارير محكومة بالصلاحيات.' },
-  'public-home': { title: 'بوابة سوقي العامة', description: 'بوابة تعريفية للمنصة والقطاعات ورحلة التوريد.' },
+  'public-home': { title: 'بوابة سفير العامة', description: 'بوابة تعريفية للمنصة والقطاعات ورحلة التوريد.' },
   'supplier-directory': { title: 'دليل المصانع والموردين', description: 'بحث في الملفات العامة والقدرات المنشورة للموردين.' },
   'auth-login': { title: 'تسجيل الدخول', description: 'الوصول الآمن إلى مساحة المؤسسة والحساب.' },
   'auth-register': { title: 'إنشاء حساب ومؤسسة', description: 'تسجيل مستخدم جديد واختيار نوع المؤسسة.' },

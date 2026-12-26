@@ -16,10 +16,10 @@ type StatusPillProps = {
 export function StatusPill({ label, tone = 'muted', small = false, delay = 0 }: StatusPillProps) {
   const { colors } = useTheme();
   const toneStyle = {
-    green: { view: { backgroundColor: colors.greenLight, borderColor: withAlpha(colors.success, 0.22) }, text: { color: colors.success } },
-    amber: { view: { backgroundColor: colors.amberLight, borderColor: withAlpha(colors.warning, 0.24) }, text: { color: colors.warning } },
-    blue: { view: { backgroundColor: colors.blueLight, borderColor: withAlpha(colors.info, 0.22) }, text: { color: colors.info } },
-    muted: { view: { backgroundColor: colors.stone, borderColor: colors.line }, text: { color: colors.textSoft } },
+    green: { view: { backgroundColor: colors.successBg, borderColor: withAlpha(colors.success, 0.22) }, text: { color: colors.successText } },
+    amber: { view: { backgroundColor: colors.warningBg, borderColor: withAlpha(colors.warning, 0.24) }, text: { color: colors.warningText } },
+    blue: { view: { backgroundColor: colors.infoBg, borderColor: withAlpha(colors.info, 0.22) }, text: { color: colors.infoText } },
+    muted: { view: { backgroundColor: colors.section, borderColor: colors.border }, text: { color: colors.textSecondary } },
   }[tone];
   const entranceStyle = useEntranceStyle({ delay, duration: 240, translateY: 4 });
   return (

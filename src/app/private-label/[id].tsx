@@ -222,9 +222,9 @@ export default function PrivateLabelProjectScreen() {
                         accessibilityRole="button"
                         disabled={changeStatus.isPending}
                         onPress={() => { void moveTo(status); }}
-                        style={[s.button, status === 'CANCELLED' && { backgroundColor: '#FBECE2' }]}
+                        style={[s.button, status === 'CANCELLED' && s.dangerButton]}
                       >
-                        <Text style={[s.buttonText, status === 'CANCELLED' && { color: '#8A4A29' }]}>
+                        <Text style={[s.buttonText, status === 'CANCELLED' && s.dangerButtonText]}>
                           {status === 'CANCELLED' ? 'إلغاء المشروع' : `نقل إلى ${projectStatusLabels[status]}`}
                         </Text>
                       </MotionPressable>
@@ -264,8 +264,8 @@ export default function PrivateLabelProjectScreen() {
                           <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void decide(inspection, 'PASSED'); }}>
                             <Text style={s.buttonText}>ناجح</Text>
                           </MotionPressable>
-                          <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void decide(inspection, 'FAILED'); }}>
-                            <Text style={[s.buttonText, { color: '#8A4A29' }]}>فاشل</Text>
+                          <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void decide(inspection, 'FAILED'); }}>
+                            <Text style={[s.buttonText, s.dangerButtonText]}>فاشل</Text>
                           </MotionPressable>
                           <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void decide(inspection, 'CONDITIONAL_PASS'); }}>
                             <Text style={s.buttonText}>نجاح مشروط</Text>

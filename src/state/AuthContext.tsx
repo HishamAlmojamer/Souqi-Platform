@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQueryClient } from '@tanstack/react-query';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import {
   createContext,
@@ -11,13 +13,18 @@ import {
 } from 'react';
 
 import {
+  effectivePermissions,
   highestRole,
-  ROLE_PERMISSION_KEYS,
+  PERMISSION_KEYS,
+  REGISTRATION_ACCOUNT_KIND_ROLES,
   type AppRole,
+  type BusinessRole,
   type PermissionKey,
+  type RegistrationKind,
 } from './permissions';
 
-const SESSION_KEY = 'souqi.auth.session.v2';
+const SESSION_KEY = 'safeer.auth.session.v2';
+const ORGANIZATION_KEY = 'safeer.auth.organization.v1';
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
 
 type AccountType = 'buyer' | 'supplier';
@@ -27,9 +34,16 @@ type AuthAccount = {
   fullName: string;
   companyName: string;
   email: string;
+  phone?: string | null;
+  city?: string | null;
+  location?: string | null;
   accountType: AccountType;
   createdAt: string;
   isPlatformAdmin?: boolean;
+  registrationKind?: RegistrationKind | null;
+  businessRole?: BusinessRole | null;
+  emailVerifiedAt?: string | null;
+  twoFactorEnabled?: boolean;
 };
 
 type OrganizationSummary = {
@@ -63,13 +77,31 @@ type RegisterInput = {
   fullName: string;
   companyName: string;
   email: string;
+  phone: string;
+  city: string;
+  location: string;
   password: string;
-  accountType: AccountType;
+  confirmPassword?: string;
+  accountType?: AccountType;
+  registrationKind?: RegistrationKind;
 };
 
 type AuthErrorCode = 'EMAIL_ALREADY_EXISTS';
 
 type AuthError = Error & { code?: AuthErrorCode };
+
+/** Raised when the server accepted the password but requires a 2FA step. */
+export class TwoFactorRequiredError extends Error {
+  constructor(
+    public readonly challenge: string,
+    public readonly enrollmentRequired: boolean = false,
+  ) {
+    super(enrollmentRequired
+      ? 'يتطلب حسابك تفعيل التحقق الثنائي قبل الدخول.'
+      : 'أدخل رمز التحقق الثنائي للمتابعة.');
+    this.name = 'TwoFactorRequiredError';
+  }
+}
 
 type ErrorPayload = {
   code?: string;
@@ -86,12 +118,20 @@ type AuthContextValue = {
   memberships: OrganizationMembership[];
   permissions: PermissionKey[];
   activeOrganization: OrganizationSummary | null;
+  selectOrganization: (organizationId: string) => Promise<void>;
   ready: boolean;
   hasPermission: (permission: PermissionKey) => boolean;
   hasAnyPermission: (permissions: PermissionKey[]) => boolean;
   apiFetch: <T>(path: string, init?: RequestInit) => Promise<T>;
   login: (email: string, password: string) => Promise<MeResult>;
   register: (input: RegisterInput) => Promise<MeResult>;
+  completeTwoFactor: (
+    challenge: string,
+    code: string,
+    enrollment?: boolean,
+  ) => Promise<MeResult & { recoveryCodes?: string[] }>;
+  startTwoFactorEnrollment: (challenge: string) => Promise<{ secret: string; uri: string }>;
+  revokeOtherSessions: () => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -107,10 +147,40 @@ type MeResult = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Rewrites a localhost API URL to the host currently serving the app (web or Expo Go LAN). */
+function resolveConfiguredApiUrl(configured: string) {
+  let url: URL;
+  try {
+    url = new URL(configured);
+  } catch {
+    return configured.replace(/\/$/, '');
+  }
+  if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+    return configured.replace(/\/$/, '');
+  }
+
+  const location = (globalThis as { location?: { hostname?: string } }).location;
+  if (Platform.OS === 'web' && location?.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    url.hostname = location.hostname;
+    return url.toString().replace(/\/$/, '');
+  }
+
+  if (Platform.OS !== 'web') {
+    const hostUri = Constants.expoConfig?.hostUri;
+    const host = hostUri?.split(':')[0];
+    if (host && /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+      url.hostname = host;
+      return url.toString().replace(/\/$/, '');
+    }
+  }
+
+  return configured.replace(/\/$/, '');
+}
+
 function apiBaseUrl() {
   const configured = (process.env.EXPO_PUBLIC_API_URL ?? '').trim();
   if (configured) {
-    return configured.replace(/\/$/, '');
+    return resolveConfiguredApiUrl(configured);
   }
   const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
   if (Platform.OS === 'web' && origin) {
@@ -145,8 +215,8 @@ function normalizeFetchError(error: unknown): Error {
   }
   return new Error(
     base
-      ? `تعذّر الاتصال بخادم API على ${base}. شغّل npm run dev لتشغيل الخادم والواجهة معًا، أو npm run api:dev ثم أعد المحاولة.`
-      : 'تعذّر الاتصال بخادم API. تأكد من تشغيل الخادم وإعداد EXPO_PUBLIC_API_URL ثم أعد المحاولة.',
+      ? `تعذر الاتصال بخادم API على ${base}. تأكد من تشغيل الخادم باستخدام "npm run dev" (يشغّل الواجهة والخادم معًا) ومن تشغيل قاعدة البيانات بـ "npm run db:up". إذا عدّلت EXPO_PUBLIC_API_URL فأعد تشغيل التطبيق، ثم حاول تسجيل الدخول مجددًا.`
+      : 'تعذر الاتصال بخادم API. تأكد من تشغيل الخادم وضبط المتغير EXPO_PUBLIC_API_URL في ملف البيئة، ثم أعد المحاولة.',
   );
 }
 
@@ -162,6 +232,37 @@ function fallbackOrganizationFor(account: AuthAccount): OrganizationSummary {
   };
 }
 
+/** Resolve effective permissions for the active organization/membership,
+ *  using server-provided sets when available and the shared matrix otherwise. */
+function resolvePermissions(identity: {
+  account?: AuthAccount | null;
+  role: AppRole;
+  permissions?: readonly PermissionKey[];
+  memberships?: readonly OrganizationMembership[];
+  organizationId?: string | null;
+}): PermissionKey[] {
+  const account = identity.account;
+  if (account?.isPlatformAdmin || identity.role === 'PLATFORM_ADMIN') return [...PERMISSION_KEYS];
+  const activeMembership = identity.memberships?.find(
+    (item) => item.organization.id === identity.organizationId,
+  );
+  if (activeMembership) {
+    if (activeMembership.permissions.length > 0) return [...activeMembership.permissions];
+    return [...effectivePermissions({
+      role: activeMembership.role,
+      organizationType: activeMembership.organization.type,
+      accountType: account?.accountType ?? null,
+    })];
+  }
+  if (identity.permissions && identity.permissions.length > 0) return [...identity.permissions];
+  return [...effectivePermissions({
+    role: identity.role,
+    registrationKind: account?.registrationKind ?? null,
+    businessRole: account?.businessRole ?? null,
+    accountType: account?.accountType ?? null,
+  })];
+}
+
 function ensureJson(response: Response) {
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
@@ -169,7 +270,7 @@ function ensureJson(response: Response) {
   }
 }
 
-const LOCAL_ACCOUNTS_KEY = 'souqi.auth.local-accounts.v1';
+const LOCAL_ACCOUNTS_KEY = 'safeer.auth.local-accounts.v1';
 
 type LocalAccountRecord = AuthAccount & { passwordSalt: string; passwordHash: string };
 
@@ -205,12 +306,23 @@ async function localRegister(input: RegisterInput): Promise<AuthResult> {
     throw error;
   }
   const salt = randomHex(16);
+  const resolved = input.registrationKind
+    ? REGISTRATION_ACCOUNT_KIND_ROLES[input.registrationKind]
+    : {
+        accountType: (input.accountType ?? 'buyer') as AccountType,
+        businessRole: null as BusinessRole | null,
+      };
   const account: AuthAccount = {
     id: randomHex(16),
     fullName: input.fullName,
     companyName: input.companyName,
     email,
-    accountType: input.accountType,
+    phone: input.phone,
+    city: input.city,
+    location: input.location,
+    accountType: resolved.accountType.toLowerCase() as AccountType,
+    registrationKind: input.registrationKind ?? null,
+    businessRole: resolved.businessRole,
     createdAt: new Date().toISOString(),
   };
   accounts.push({ ...account, passwordSalt: salt, passwordHash: await hashPassword(input.password, salt) });
@@ -230,7 +342,12 @@ async function localLogin(email: string, password: string): Promise<AuthResult> 
     fullName: record.fullName,
     companyName: record.companyName,
     email: record.email,
+    phone: record.phone,
+    city: record.city,
+    location: record.location,
     accountType: record.accountType,
+    registrationKind: record.registrationKind,
+    businessRole: record.businessRole,
     createdAt: record.createdAt,
     isPlatformAdmin: record.isPlatformAdmin,
   };
@@ -321,6 +438,7 @@ function staticFallbackForPath(path: string): Record<string, unknown> {
   }
   if (clean === '/api/admin/ai-usage') return { usages: [], total: 0 };
   if (clean === '/api/notifications') return { notifications: [], unreadCount: 0 };
+  if (clean === '/api/auth/sessions') return { sessions: [] };
   if (clean === '/api/supplier-invitations') return { invitations: [] };
   if (clean === '/api/admin/overview') {
     return {
@@ -353,11 +471,15 @@ async function fetchMe(token: string, account?: AuthAccount): Promise<MeResult> 
     if (!DEMO_MODE) {
       throw normalizeFetchError(error);
     }
-    const role: AppRole = account?.isPlatformAdmin ? 'PLATFORM_ADMIN' : 'MEMBER';
+    const role: AppRole = account?.isPlatformAdmin
+      ? 'PLATFORM_ADMIN'
+      : account?.registrationKind
+        ? REGISTRATION_ACCOUNT_KIND_ROLES[account.registrationKind].businessRole
+        : account?.businessRole ?? 'MEMBER';
     return {
       account: account as AuthAccount,
       role,
-      permissions: ROLE_PERMISSION_KEYS[role],
+      permissions: resolvePermissions({ account, role }),
       memberships: [],
     };
   }
@@ -370,10 +492,23 @@ async function fetchMe(token: string, account?: AuthAccount): Promise<MeResult> 
   const meAccount = (result.account ?? {}) as AuthAccount;
   const fallbackRole = account?.isPlatformAdmin || meAccount.isPlatformAdmin ? 'PLATFORM_ADMIN' : 'MEMBER';
   const memberships = Array.isArray(result.memberships) ? result.memberships as OrganizationMembership[] : [];
-  const role = (result.role as AppRole | undefined) ?? highestRole(memberships.map((item) => item.role)) ?? fallbackRole;
+  const role = (result.role as AppRole | undefined)
+    ?? meAccount.businessRole
+    ?? highestRole(memberships.map((item) => item.role))
+    ?? fallbackRole;
+  const storedOrg = await AsyncStorage.getItem(ORGANIZATION_KEY);
+  const organizationId = memberships.some((item) => item.organization.id === storedOrg)
+    ? storedOrg
+    : memberships[0]?.organization.id ?? null;
   const permissions = Array.isArray(result.permissions)
-    ? result.permissions as PermissionKey[]
-    : ROLE_PERMISSION_KEYS[role];
+    ? resolvePermissions({
+        account: { ...account, ...meAccount },
+        role,
+        permissions: result.permissions as PermissionKey[],
+        memberships,
+        organizationId,
+      })
+    : resolvePermissions({ account: { ...account, ...meAccount }, role, memberships, organizationId });
 
   return {
     account: { ...account, ...meAccount },
@@ -403,7 +538,20 @@ async function rotateTokens(refreshToken: string): Promise<AuthResult> {
   return result as unknown as AuthResult;
 }
 
-function parseStoredSession(raw: string): AuthSession | null {
+/** Share one refresh request when several API calls expire at the same time. */
+let inFlightRefresh: { token: string; promise: Promise<AuthResult> } | null = null;
+
+function rotateTokensOnce(refreshToken: string): Promise<AuthResult> {
+  if (inFlightRefresh?.token !== refreshToken) {
+    const promise = rotateTokens(refreshToken).finally(() => {
+      if (inFlightRefresh?.token === refreshToken) inFlightRefresh = null;
+    });
+    inFlightRefresh = { token: refreshToken, promise };
+  }
+  return inFlightRefresh.promise;
+}
+
+function parseStoredSession(raw: string, organizationId?: string | null): AuthSession | null {
   try {
     const value = JSON.parse(raw) as AuthSession;
     if (!value?.token || !value.account) return null;
@@ -412,7 +560,13 @@ function parseStoredSession(raw: string): AuthSession | null {
       ...value,
       refreshToken: value.refreshToken ?? null,
       role,
-      permissions: value.permissions ?? ROLE_PERMISSION_KEYS[role],
+      permissions: resolvePermissions({
+        account: value.account,
+        role,
+        permissions: value.permissions,
+        memberships: value.memberships,
+        organizationId,
+      }),
       memberships: value.memberships ?? [],
     };
   } catch {
@@ -422,19 +576,46 @@ function parseStoredSession(raw: string): AuthSession | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Derive the active organization instead of synchronizing state in an effect:
+  // a stale stored organization must never outlive the current session.
+  const effectiveOrgId = useMemo(() => {
+    if (session?.memberships.some((item) => item.organization.id === activeOrgId)) return activeOrgId;
+    return session?.memberships[0]?.organization.id ?? null;
+  }, [session, activeOrgId]);
 
   const persist = useCallback(async (next: AuthSession) => {
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSession(next);
   }, []);
 
+  const clearSession = useCallback(async () => {
+    inFlightRefresh = null;
+    queryClient.clear();
+    await AsyncStorage.removeItem(SESSION_KEY);
+    await AsyncStorage.removeItem(ORGANIZATION_KEY);
+    setActiveOrgId(null);
+    setSession(null);
+  }, [queryClient]);
+
+  const commitAuthResult = useCallback(async (authResult: AuthResult) => {
+    const me = await fetchMe(authResult.token, authResult.account);
+    queryClient.clear();
+    await persist({ ...me, token: authResult.token, refreshToken: authResult.refreshToken });
+    return me;
+  }, [persist, queryClient]);
+
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
         const raw = await AsyncStorage.getItem(SESSION_KEY);
-        const stored = raw ? parseStoredSession(raw) : null;
+        const organizationId = await AsyncStorage.getItem(ORGANIZATION_KEY);
+        if (active) setActiveOrgId(organizationId);
+        const stored = raw ? parseStoredSession(raw, organizationId) : null;
         if (!stored) {
           if (raw) await AsyncStorage.removeItem(SESSION_KEY);
           return;
@@ -447,11 +628,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           try {
             if (!stored.refreshToken) throw new Error('No refresh token');
-            const rotated = await rotateTokens(stored.refreshToken);
+            const rotated = await rotateTokensOnce(stored.refreshToken);
             const fresh = await fetchMe(rotated.token, rotated.account);
             if (active) await persist({ ...fresh, token: rotated.token, refreshToken: rotated.refreshToken });
           } catch {
-            if (active) setSession(stored);
+            // Both credentials failed: drop the stale session instead of
+            // leaving the app in a fake "signed in" state.
+            if (active) await clearSession();
           }
         }
       } finally {
@@ -461,7 +644,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [persist]);
+  }, [clearSession, persist]);
 
   const requestAuth = useCallback(async (path: string, body: unknown): Promise<MeResult> => {
     let response: Response;
@@ -489,15 +672,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!response.ok) {
       throw toAuthError(result as ErrorPayload);
     }
+    if (result.twoFactorRequired && typeof result.challenge === 'string') {
+      throw new TwoFactorRequiredError(result.challenge, Boolean(result.enrollmentRequired));
+    }
     if (!result.token || !result.refreshToken || !result.account) {
       throw new Error('استجابة المصادقة غير مكتملة من الخادم.');
     }
 
-    const authResult = result as unknown as AuthResult;
-    const me = await fetchMe(authResult.token, authResult.account);
-    await persist({ ...me, token: authResult.token, refreshToken: authResult.refreshToken });
-    return me;
-  }, [persist]);
+    return commitAuthResult(result as unknown as AuthResult);
+  }, [commitAuthResult, persist]);
 
   const login = useCallback(async (email: string, password: string) => {
     return requestAuth('/api/auth/login', { email, password });
@@ -506,6 +689,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(async (input: RegisterInput) => {
     return requestAuth('/api/auth/register', input);
   }, [requestAuth]);
+
+  const postAuthJson = useCallback(async <T,>(path: string, body: unknown): Promise<T> => {
+    let response: Response;
+    try {
+      response = await fetch(`${apiBaseUrl()}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      ensureJson(response);
+    } catch (error) {
+      throw normalizeFetchError(error);
+    }
+    const payload = await parseJson(response);
+    if (!response.ok) throw toAuthError(payload as ErrorPayload);
+    return payload as T;
+  }, []);
+
+  const completeTwoFactor = useCallback(async (
+    challenge: string,
+    code: string,
+    enrollment = false,
+  ): Promise<MeResult & { recoveryCodes?: string[] }> => {
+    const result = await postAuthJson<Record<string, unknown>>(
+      enrollment ? '/api/auth/2fa/confirm' : '/api/auth/2fa/verify',
+      { challenge, code },
+    );
+    if (!result.token || !result.refreshToken || !result.account) {
+      throw new Error('استجابة التحقق الثنائي غير مكتملة من الخادم.');
+    }
+    const me = await commitAuthResult(result as unknown as AuthResult);
+    const recoveryCodes = Array.isArray(result.recoveryCodes)
+      ? result.recoveryCodes.filter((value): value is string => typeof value === 'string')
+      : undefined;
+    return { ...me, ...(recoveryCodes ? { recoveryCodes } : {}) };
+  }, [commitAuthResult, postAuthJson]);
+
+  const startTwoFactorEnrollment = useCallback(async (challenge: string) => {
+    const result = await postAuthJson<{ secret?: unknown; uri?: unknown }>('/api/auth/2fa/enroll', { challenge });
+    if (typeof result.secret !== 'string' || typeof result.uri !== 'string') {
+      throw new Error('تعذر بدء تفعيل التحقق الثنائي.');
+    }
+    return { secret: result.secret, uri: result.uri };
+  }, [postAuthJson]);
 
   const logout = useCallback(async () => {
     const refreshToken = session?.refreshToken;
@@ -520,14 +747,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void 0;
       }
     }
-    await AsyncStorage.removeItem(SESSION_KEY);
-    setSession(null);
-  }, [session]);
+    await clearSession();
+  }, [clearSession, session]);
 
   const refresh = useCallback(async () => {
     if (!session?.token) return;
     if (session.refreshToken) {
-      const rotated = await rotateTokens(session.refreshToken);
+      const rotated = await rotateTokensOnce(session.refreshToken);
       const me = await fetchMe(rotated.token, rotated.account);
       await persist({ ...me, token: rotated.token, refreshToken: rotated.refreshToken });
       return;
@@ -535,6 +761,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const fresh = await fetchMe(session.token, session.account);
     await persist({ ...fresh, token: session.token, refreshToken: null });
   }, [persist, session]);
+
+  const selectOrganization = useCallback(async (organizationId: string) => {
+    if (!session) return;
+    const membership = session.memberships.find((item) => item.organization.id === organizationId);
+    if (!membership) return;
+    await AsyncStorage.setItem(ORGANIZATION_KEY, organizationId);
+    setActiveOrgId(organizationId);
+    queryClient.clear();
+    await persist({
+      ...session,
+      role: membership.role,
+      permissions: resolvePermissions({
+        account: session.account,
+        role: membership.role,
+        memberships: session.memberships,
+        organizationId,
+      }),
+    });
+  }, [persist, queryClient, session]);
 
   const hasPermission = useCallback((permission: PermissionKey) => {
     return session?.permissions.includes(permission) ?? false;
@@ -562,10 +807,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       let response = await send(session.token);
       if (response.status === 401 && session.refreshToken) {
-        const rotated = await rotateTokens(session.refreshToken);
-        const me = await fetchMe(rotated.token, rotated.account);
-        await persist({ ...me, token: rotated.token, refreshToken: rotated.refreshToken });
-        response = await send(rotated.token);
+        try {
+          const rotated = await rotateTokensOnce(session.refreshToken);
+          const me = await fetchMe(rotated.token, rotated.account);
+          await persist({ ...me, token: rotated.token, refreshToken: rotated.refreshToken });
+          response = await send(rotated.token);
+        } catch {
+          await clearSession();
+          throw new Error('انتهت جلسة الدخول. سجّل الدخول من جديد.');
+        }
       }
 
       ensureJson(response);
@@ -589,7 +839,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       throw normalizeFetchError(error);
     }
-  }, [persist, session]);
+  }, [clearSession, persist, session]);
+
+  const revokeOtherSessions = useCallback(async () => {
+    const refreshToken = session?.refreshToken;
+    if (!refreshToken) throw new Error('لا توجد جلسة حالية لإدارة الجلسات الأخرى.');
+    await apiFetch<{ ok: boolean }>('/api/auth/sessions/revoke-others', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken }),
+    });
+  }, [apiFetch, session?.refreshToken]);
 
   const value = useMemo<AuthContextValue>(() => ({
     account: session?.account ?? null,
@@ -598,17 +857,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isPlatformAdmin: Boolean(session?.account.isPlatformAdmin || session?.role === 'PLATFORM_ADMIN'),
     memberships: session?.memberships ?? [],
     permissions: session?.permissions ?? [],
-    activeOrganization: session?.memberships[0]?.organization
+    activeOrganization: session?.memberships.find((item) => item.organization.id === effectiveOrgId)?.organization
+      ?? session?.memberships[0]?.organization
       ?? (DEMO_MODE && session?.account ? fallbackOrganizationFor(session.account) : null),
+    selectOrganization,
     ready,
     hasPermission,
     hasAnyPermission,
     apiFetch,
     login,
     register,
+    completeTwoFactor,
+    startTwoFactorEnrollment,
+    revokeOtherSessions,
     logout,
     refresh,
-  }), [session, ready, hasPermission, hasAnyPermission, apiFetch, login, register, logout, refresh]);
+  }), [session, effectiveOrgId, ready, selectOrganization, hasPermission, hasAnyPermission, apiFetch, login, register, completeTwoFactor, startTwoFactorEnrollment, revokeOtherSessions, logout, refresh]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -266,6 +266,49 @@ export type ApiMessage = {
   sender?: { id: string; fullName: string; companyName: string | null } | null;
 };
 
+export type ApiSupportMessage = {
+  id: string;
+  ticketId: string;
+  senderAccountId: string;
+  body: string;
+  internalNote: boolean;
+  createdAt: string;
+  sender?: {
+    id: string;
+    fullName: string;
+    companyName: string | null;
+    isPlatformAdmin: boolean;
+  } | null;
+};
+
+export type ApiSupportChat = {
+  id: string;
+  subject: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+  category: string;
+  priority: string;
+  openedByAccountId: string;
+  assignedToId: string | null;
+  organizationId: string | null;
+  openedBy?: {
+    id: string;
+    fullName: string;
+    companyName: string;
+    email: string;
+  } | null;
+  organization?: {
+    id: string;
+    displayName: string;
+    legalName: string;
+  } | null;
+  lastMessage?: ApiSupportMessage | null;
+  lastMessageAt: string;
+  messageCount: number;
+  unreadCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ApiEscrowCondition = {
   id: string;
   escrowHoldId: string;
@@ -422,9 +465,9 @@ export function supplierCapabilities(profile: ApiSupplierProfile | null | undefi
 }
 
 export function useApiQuery<T>(path: string | null, staleTime = 30_000, refetchInterval: number | false = false) {
-  const { apiFetch, token } = useAuth();
+  const { apiFetch, token, account } = useAuth();
   return useQuery<T, Error>({
-    queryKey: ['api', path, Boolean(token)],
+    queryKey: ['api', account?.id ?? 'anonymous', path, Boolean(token)],
     queryFn: () => apiFetch<T>(path as string),
     enabled: Boolean(path && token),
     staleTime,

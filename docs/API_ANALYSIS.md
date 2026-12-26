@@ -1,6 +1,6 @@
-# Souqi Platform — API Analysis
+# Safeer Platform — API Analysis
 
-**Evidence Source:** `server/index.ts`, `server/routes/*.ts` (23 routers), `server/validation.ts`, `server/http.ts`, `server/services/integrations.ts`, `api/index.ts`, `api/ping.js`
+**Evidence Source:** `server/index.ts`, `server/routes/*.ts` (25 routers), `server/validation.ts`, `server/http.ts`, `server/services/integrations.ts`, `api/index.ts`, `api/ping.js`
 
 ---
 
@@ -29,11 +29,38 @@
 | Method & Path | Auth | Handler | Purpose |
 |---|---|---|---|
 | `POST /api/auth/register` | Public (rate-limited `30/15m`) | `server/routes/auth.ts` | Create account + org + `OWNER` membership, issue JWT + refresh token |
-| `POST /api/auth/login` | Public (rate-limited `30/15m`) | `server/routes/auth.ts` | Verify bcrypt password, issue session |
-| `POST /api/auth/refresh` | Public | `server/routes/auth.ts` | Rotate refresh token |
+| `POST /api/auth/login` | Public (rate-limited `30/15m`) | `server/routes/auth.ts` | Verify password with timing equalization and progressive lockout; issue session or a `twoFactorRequired` challenge |
+| `POST /api/auth/refresh` | Public | `server/routes/auth.ts` | Rotate refresh token with reuse/device detection |
 | `POST /api/auth/logout` | Public | `server/routes/auth.ts` | Revoke refresh token |
-| `GET /api/auth/me` | `authenticate` | `server/routes/auth.ts` | Return account, highest role, permissions, memberships, organizations |
+| `GET /api/auth/me` | `authenticate` | `server/routes/auth.ts` | Return account, highest role, permissions, memberships, organizations, verification and 2FA flags |
+| `PATCH /api/auth/preferences` | `authenticate` | `server/routes/auth.ts` | Update `preferredLocale` (`ar` \| `en`) |
+| `POST /api/auth/2fa/enroll` | Session or 2FA challenge | `server/routes/auth.ts` | Generate TOTP secret + otpauth URI |
+| `POST /api/auth/2fa/confirm` | Session or 2FA challenge | `server/routes/auth.ts` | Verify first code, enable TOTP, return recovery codes (and session when completing a challenge) |
+| `POST /api/auth/2fa/verify` | 2FA challenge | `server/routes/auth.ts` | Verify TOTP or recovery code, issue session |
+| `POST /api/auth/2fa/disable` | `authenticate` | `server/routes/auth.ts` | Disable TOTP after password + code verification |
+| `POST /api/auth/2fa/recovery-codes` | `authenticate` | `server/routes/auth.ts` | Regenerate recovery codes after password verification |
+| `POST /api/auth/email/verify` | Public | `server/routes/auth.ts` | Consume a purpose-salted `verify` OTP and mark the email verified |
+| `POST /api/auth/email/resend` | Public | `server/routes/auth.ts` | Resend verification code (uniform response, mail failures swallowed) |
+| `POST /api/auth/password-reset/request` | Public | `server/routes/auth.ts` | Send a `reset` OTP (uniform response) |
+| `POST /api/auth/password-reset/confirm` | Public | `server/routes/auth.ts` | Consume reset OTP, set strong password, reset lockout, revoke all sessions |
+| `GET /api/auth/sessions` | `authenticate` | `server/routes/auth.ts` | List active sessions with device metadata |
+| `DELETE /api/auth/sessions/:id` | `authenticate` | `server/routes/auth.ts` | Revoke one session owned by the caller |
+| `POST /api/auth/sessions/revoke-others` | `authenticate` | `server/routes/auth.ts` | Revoke all sibling sessions after validating the presented refresh token |
 | `GET /api/permissions` | `authenticate` | `server/routes/admin.ts` | Return `PERMISSION_CATALOG` and `ROLE_LABELS` |
+
+### Account Verification (post-registration)
+Shared field/document schemas live in `shared/verification-schema.ts` and cover all five `RegistrationAccountKind` values (`FACTORY`, `TRADING_COMPANY`, `SUPPLY_CHAIN`, `LOGISTICS`, `CONSULTING_OFFICE`). Lifecycle: `UNVERIFIED → DRAFT → SUBMITTED → IN_REVIEW → APPROVED | REJECTED | SUSPENDED`; only `UNVERIFIED`, `DRAFT` and `REJECTED` are editable. Documents are required only when `VERIFICATION_REQUIRE_DOCUMENTS=true` (default `false`) and object keys must be `${organizationId}/account-verification/…`.
+
+| Method & Path | Auth | Handler | Purpose |
+|---|---|---|---|
+| `GET /api/verification` | `authenticate` | `server/routes/verification.ts` | Kind, schema, org, current verification, storage/document requirements |
+| `GET /api/verification/schema?kind=…` | `authenticate` (own kind or `PLATFORM_ADMIN`) | `server/routes/verification.ts` | Fetch the kind-specific schema |
+| `PUT /api/verification/draft` | Org `manageOrganization` | `server/routes/verification.ts` | Save partial `data`, compute completeness, keep `DRAFT` |
+| `POST /api/verification/submit` | Org `manageOrganization` | `server/routes/verification.ts` | Validate required fields + `declarationAccepted`, set `SUBMITTED`, write audit/outbox/notification |
+| `POST /api/verification/documents` | Org `manageOrganization` | `server/routes/verification.ts` | Register an uploaded document (`201`), replace existing document of the same `(verification, kind)` |
+| `DELETE /api/verification/documents/:documentId` | Org `manageOrganization` | `server/routes/verification.ts` | Remove a document from an editable verification |
+| `GET /api/admin/verifications` | `PLATFORM_ADMIN` | `server/routes/verification.ts` | Review queue with optional `status` / `kind` filters |
+| `PATCH /api/admin/verifications/:id` | `PLATFORM_ADMIN` | `server/routes/verification.ts` | `IN_REVIEW` / `APPROVED` / `REJECTED` / `SUSPENDED` with `decisionNotes`; approval syncs `SupplierProfile`, `Factory`/`FactoryDocument` or `LogisticsProvider` |
 
 ### Organizations & Suppliers
 | Method & Path | Auth | Handler | Purpose |
@@ -195,9 +222,9 @@
 | `GET / POST /api/purchase-orders/:id/escrow`, `POST /api/escrow/:id/{fund,conditions/:cid/met,release}`, `GET /api/escrow/:id/ledger` | PO parties (`DEMO` mode enforced) | `server/routes/escrow.ts` | Demo escrow ledger |
 | `GET / POST /api/purchase-orders/:id/shipments`, `POST /api/shipments/:id/{events,deliver}` | PO parties | `server/routes/shipments.ts` | Shipment tracking & delivery confirmation |
 | `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all` | `authenticate` | `server/routes/notifications.ts` | Account notifications |
-| `GET /api/uploads/config`, `POST /api/uploads/presign` | `config` public; `presign` `authenticate` + purpose permission | `server/routes/uploads.ts` | R2 upload config & presigned URLs (purposes: rfq-attachments, evidence, product-media, inspection-reports, factory-documents) |
+| `GET /api/uploads/config`, `POST /api/uploads/presign` | `config` public; `presign` `authenticate` + purpose permission | `server/routes/uploads.ts` | R2 upload config & presigned URLs (purposes: rfq-attachments, evidence, product-media, inspection-reports, factory-documents, account-verification) |
 | `GET /api/integrations/status` | `authenticate` | `server/routes/integrations.ts` | Declares demo/sandbox/live/internal mode for payments, storage, email, AI, messaging and logistics |
-| `GET / POST / PATCH / DELETE /api/admin/*` | `PLATFORM_ADMIN` | `server/routes/admin.ts`, `inspections.ts` | Overview, accounts, orgs, members, verification, industries, audit, outbox, inspection queue |
+| `GET / POST / PATCH / DELETE /api/admin/*` | `PLATFORM_ADMIN` | `server/routes/admin.ts`, `inspections.ts`, `verification.ts` | Overview, accounts, orgs, members, verification, industries, audit, outbox, inspection queue, account verification reviews |
 
 ---
 

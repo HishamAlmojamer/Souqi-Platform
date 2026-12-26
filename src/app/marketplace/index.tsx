@@ -101,7 +101,6 @@ export default function MarketplaceScreen() {
             value={search}
             onChangeText={setSearch}
             placeholder="ابحث باسم المنتج أو المصنع أو المدينة"
-            placeholderTextColor="#8A948D"
             style={s.input}
             textAlign="right"
           />

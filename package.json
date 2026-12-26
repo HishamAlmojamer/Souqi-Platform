@@ -1,8 +1,10 @@
 {
-  "name": "souqi",
+  "name": "safeer",
   "version": "1.0.3",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/cairo": "^0.4.2",
+    "@expo-google-fonts/inter": "^0.4.3",
     "@prisma/client": "^6.19.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "^5.104.0",
@@ -16,6 +18,7 @@
     "expo-document-picker": "~57.0.3",
     "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
+    "expo-haptics": "~57.0.3",
     "expo-linear-gradient": "~57.0.2",
     "expo-linking": "~57.0.14",
     "expo-router": "~57.0.32",
@@ -24,6 +27,7 @@
     "express-rate-limit": "^8.7.4",
     "helmet": "^8.3.0",
     "jose": "^6.2.17",
+    "moti": "^0.30.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -61,10 +65,11 @@
     "seed:admin": "node --import tsx scripts/seed-admin.ts",
     "seed:demo": "node --import tsx scripts/seed-demo.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test server/backend.test.ts server/storage.test.ts",
+    "test": "node --import tsx --test server/backend.test.ts server/permissions.test.ts server/verification.test.ts server/storage.test.ts server/security/auth-hardening.test.ts src/theme/design.test.ts src/theme/motion.test.ts",
     "test:api": "node --import tsx --test server/api.test.ts",
     "lint": "npx expo lint",
-    "build:vercel": "npx --yes prisma@6.19.0 generate && tsc -p tsconfig.server.json && node -e \"const fs=require('fs');for(const p of ['.expo','node_modules/.cache/metro','node_modules/.cache/expo']){fs.rmSync(p,{recursive:true,force:true})}\" && (npx expo export -p web || echo \"Web export skipped (expo CLI unavailable); server build complete.\")"
+    "build:vercel": "npx --yes prisma@6.19.0 generate && tsc -p tsconfig.server.json && node -e \"const fs=require('fs');for(const p of ['.expo','node_modules/.cache/metro','node_modules/.cache/expo']){fs.rmSync(p,{recursive:true,force:true})}\" && npx expo export -p web --clear && node -e \"const fs=require('fs');if(!fs.existsSync('dist/index.html')){console.error('Web export did not produce dist/index.html');process.exit(1)}\"",
+    "deploy:vercel": "node scripts/deploy-vercel.mjs"
   },
   "private": true
 }

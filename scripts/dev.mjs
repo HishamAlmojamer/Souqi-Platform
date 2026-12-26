@@ -50,14 +50,45 @@ function portIsOpen(port) {
   });
 }
 
+function waitForPort(port, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve) => {
+    const check = async () => {
+      if (await portIsOpen(port)) {
+        resolve(true);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        resolve(false);
+        return;
+      }
+      setTimeout(() => void check(), 400);
+    };
+    void check();
+  });
+}
+
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => stop(0));
 }
 
-start('API', ['run', 'api:dev']);
+const apiPort = Number(process.env.API_PORT ?? 4100) || 4100;
+const webPort = 8081;
 
-if (await portIsOpen(8081)) {
-  console.log('[WEB] Expo is already listening on http://localhost:8081; skipping a second web server.');
+if (await portIsOpen(apiPort)) {
+  console.log(`[API] Already listening on http://localhost:${apiPort}; skipping a second API server.`);
+} else {
+  start('API', ['run', 'api:dev']);
+  const ready = await waitForPort(apiPort);
+  if (ready) {
+    console.log(`[API] Ready at http://localhost:${apiPort}`);
+  } else {
+    console.warn(`[API] Still starting on port ${apiPort}; check the API logs above if login reports a connection error.`);
+  }
+}
+
+if (await portIsOpen(webPort)) {
+  console.log(`[WEB] Expo is already listening on http://localhost:${webPort}; skipping a second web server.`);
 } else {
   start('WEB', ['run', 'web']);
 }

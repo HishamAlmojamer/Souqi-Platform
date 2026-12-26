@@ -4,12 +4,14 @@ import type {
   MembershipRole,
   OrganizationStatus,
   OrganizationType,
+  RegistrationAccountKind,
 } from "@prisma/client";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { RequestHandler } from "express";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { ApiError, asyncRoute } from "./http.js";
+import { writeAudit } from "./domain/events.js";
 
 function getSecretKey() {
   return new TextEncoder().encode(config.jwtSecret);
@@ -22,6 +24,7 @@ export interface AuthAccount {
   status: AccountStatus;
   platformRole: BusinessRole | null;
   primaryRole: BusinessRole;
+  registrationKind: RegistrationAccountKind | null;
   preferredLocale: string;
 }
 
@@ -39,6 +42,7 @@ export interface AccessContext {
   organizationId: string;
   role: MembershipRole;
   businessRole?: BusinessRole | null;
+  registrationKind?: RegistrationAccountKind | null;
   organization: OrganizationContext;
   isPlatformAdmin: boolean;
 }
@@ -68,47 +72,108 @@ export async function issueToken(account: AuthAccount): Promise<string> {
     .sign(getSecretKey());
 }
 
+export async function issueTwoFactorChallenge(accountId: string): Promise<string> {
+  const jose = await getJose();
+  return new jose.SignJWT({ purpose: "2fa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(accountId)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(getSecretKey());
+}
+
+export async function verifyTwoFactorChallenge(token: string): Promise<string> {
+  const jose = await getJose();
+  const { payload } = await jose.jwtVerify(token, getSecretKey(), { algorithms: ["HS256"] });
+  if (payload.purpose !== "2fa" || !payload.sub) {
+    throw new ApiError(401, "طلب التحقق الثنائي غير صالح", "INVALID_2FA_CHALLENGE");
+  }
+  return payload.sub;
+}
+
 const refreshTokenTtlMs = 30 * 24 * 60 * 60 * 1000;
+
+export interface SessionMetadata {
+  deviceId?: string;
+  userAgent?: string;
+  ipAddress?: string;
+}
 
 function hashRefreshToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export async function issueSession(account: AuthAccount) {
+export function sessionMetadata(input: {
+  header: (name: string) => string | undefined;
+  ip?: string;
+}): SessionMetadata {
+  const deviceId = input.header("x-device-id")?.trim().slice(0, 120) || undefined;
+  const userAgent = input.header("user-agent")?.trim().slice(0, 300) || undefined;
+  return { deviceId, userAgent, ipAddress: input.ip?.slice(0, 64) || undefined };
+}
+
+async function revokeFamily(familyId: string, accountId: string, reason: string) {
+  await prisma.refreshToken.updateMany({
+    where: { familyId, accountId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  await writeAudit({
+    actorAccountId: accountId,
+    action: "SESSION_FAMILY_REVOKED",
+    resourceType: "RefreshToken",
+    resourceId: familyId,
+    metadata: { reason },
+  }).catch((error) => console.warn("[auth] audit write failed:", (error as Error).message));
+}
+
+export async function issueSession(account: AuthAccount, metadata: SessionMetadata = {}) {
   const token = await issueToken(account);
   const refreshToken = randomBytes(32).toString("base64url");
   await prisma.refreshToken.create({
     data: {
       accountId: account.id,
       tokenHash: hashRefreshToken(refreshToken),
+      familyId: randomUUID(),
+      deviceId: metadata.deviceId,
+      userAgent: metadata.userAgent,
+      ipAddress: metadata.ipAddress,
       expiresAt: new Date(Date.now() + refreshTokenTtlMs),
     },
   });
   return { token, refreshToken };
 }
 
-export async function rotateSession(refreshToken: string) {
+export async function rotateSession(refreshToken: string, metadata: SessionMetadata = {}) {
   const stored = await prisma.refreshToken.findUnique({
     where: { tokenHash: hashRefreshToken(refreshToken) },
   });
-  if (!stored || stored.revokedAt || stored.expiresAt.getTime() <= Date.now()) {
+  if (!stored) {
     throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "UNAUTHORIZED");
+  }
+  // Presenting an already-rotated token means it was stolen and replayed: revoke the whole family.
+  if (stored.revokedAt) {
+    if (stored.familyId) await revokeFamily(stored.familyId, stored.accountId, "refresh_token_reuse");
+    throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "SESSION_REUSE_DETECTED");
+  }
+  if (stored.expiresAt.getTime() <= Date.now()) {
+    throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "UNAUTHORIZED");
+  }
+  if (stored.deviceId && metadata.deviceId && stored.deviceId !== metadata.deviceId) {
+    if (stored.familyId) await revokeFamily(stored.familyId, stored.accountId, "device_mismatch");
+    throw new ApiError(401, "جلسة الدخول غير صالحة أو منتهية", "DEVICE_MISMATCH");
   }
 
   const account = await prisma.platformAccount.findUnique({
     where: { id: stored.accountId },
     select: {
       id: true,
-      fullName: true,
-      companyName: true,
-      email: true,
       accountType: true,
       isPlatformAdmin: true,
       status: true,
       platformRole: true,
       primaryRole: true,
+      registrationKind: true,
       preferredLocale: true,
-      createdAt: true,
     },
   });
   if (!account) {
@@ -118,12 +183,36 @@ export async function rotateSession(refreshToken: string) {
     throw new ApiError(403, "تم تعليق هذا الحساب", "ACCOUNT_SUSPENDED");
   }
 
-  await prisma.refreshToken.update({
-    where: { id: stored.id },
-    data: { revokedAt: new Date() },
+  const deviceId = metadata.deviceId ?? stored.deviceId ?? undefined;
+  const session = await prisma.$transaction(async (tx) => {
+    await tx.refreshToken.update({
+      where: { id: stored.id },
+      data: { revokedAt: new Date() },
+    });
+    const token = await issueToken(account);
+    const nextRefreshToken = randomBytes(32).toString("base64url");
+    await tx.refreshToken.create({
+      data: {
+        accountId: account.id,
+        tokenHash: hashRefreshToken(nextRefreshToken),
+        familyId: stored.familyId ?? stored.id,
+        deviceId,
+        userAgent: metadata.userAgent ?? stored.userAgent ?? undefined,
+        ipAddress: metadata.ipAddress ?? stored.ipAddress ?? undefined,
+        expiresAt: new Date(Date.now() + refreshTokenTtlMs),
+      },
+    });
+    return { token, refreshToken: nextRefreshToken };
   });
-  const session = await issueSession(account);
   return { ...session, account };
+}
+
+export async function getSessionAccountId(refreshToken: string): Promise<string | null> {
+  const stored = await prisma.refreshToken.findUnique({
+    where: { tokenHash: hashRefreshToken(refreshToken) },
+    select: { accountId: true },
+  });
+  return stored?.accountId ?? null;
 }
 
 export async function revokeSession(refreshToken: string) {
@@ -133,7 +222,51 @@ export async function revokeSession(refreshToken: string) {
   });
 }
 
-export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) => {
+export async function listSessions(accountId: string) {
+  const sessions = await prisma.refreshToken.findMany({
+    where: { accountId, revokedAt: null, expiresAt: { gt: new Date() } },
+    select: { id: true, deviceId: true, userAgent: true, ipAddress: true, createdAt: true, expiresAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  return sessions.map((session) => ({
+    id: session.id,
+    deviceId: session.deviceId,
+    userAgent: session.userAgent,
+    ipAddress: session.ipAddress,
+    createdAt: session.createdAt.toISOString(),
+    expiresAt: session.expiresAt.toISOString(),
+  }));
+}
+
+export async function revokeSessionById(accountId: string, sessionId: string) {
+  const result = await prisma.refreshToken.updateMany({
+    where: { id: sessionId, accountId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  if (result.count === 0) throw new ApiError(404, "الجلسة غير موجودة", "NOT_FOUND");
+}
+
+export async function revokeOtherSessions(accountId: string, currentRefreshToken: string) {
+  const current = await prisma.refreshToken.findUnique({
+    where: { tokenHash: hashRefreshToken(currentRefreshToken) },
+    select: { id: true },
+  });
+  await prisma.refreshToken.updateMany({
+    where: {
+      accountId,
+      revokedAt: null,
+      ...(current ? { id: { not: current.id } } : {}),
+    },
+    data: { revokedAt: new Date() },
+  });
+}
+
+/** Resolve the account behind a Bearer access token, for routes that also
+ *  support an unauthenticated 2FA challenge and therefore cannot use the
+ *  `authenticate` middleware unconditionally. */
+export async function accountFromBearer(
+  req: { header: (name: string) => string | undefined },
+): Promise<AuthAccount> {
   const authorization = req.header("Authorization") ?? "";
   const token = authorization.startsWith("Bearer ")
     ? authorization.slice(7).trim()
@@ -161,6 +294,7 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
         status: true,
         platformRole: true,
         primaryRole: true,
+        registrationKind: true,
         preferredLocale: true,
       },
     });
@@ -170,15 +304,18 @@ export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) =
     if (account.status === "SUSPENDED") {
       throw new ApiError(403, "تم تعليق هذا الحساب", "ACCOUNT_SUSPENDED");
     }
-
-    req.account = account;
-    next();
+    return account;
   } catch (err) {
     if (err instanceof ApiError) {
       throw err;
     }
     throw new ApiError(401, "Invalid or expired session", "UNAUTHORIZED");
   }
+}
+
+export const authenticate: RequestHandler = asyncRoute(async (req, _res, next) => {
+  req.account = await accountFromBearer(req);
+  next();
 });
 
 export function requireAccount(req: { account?: AuthAccount }): AuthAccount {
@@ -224,6 +361,7 @@ export async function requireOrgAccess(
       organizationId,
       role: "ADMIN",
       businessRole: account.platformRole ?? "SUPER_ADMIN",
+      registrationKind: account.registrationKind,
       organization,
       isPlatformAdmin: true,
     };
@@ -247,6 +385,7 @@ export async function requireOrgAccess(
     organizationId,
     role: membership.role,
     businessRole: membership.businessRole ?? organization.businessRole ?? account.primaryRole,
+    registrationKind: account.registrationKind,
     organization,
     isPlatformAdmin: false,
   };

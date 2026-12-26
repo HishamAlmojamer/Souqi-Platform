@@ -275,10 +275,22 @@ enum BusinessRole {
   IMPORTER
   EXPORTER
   LOGISTICS_PROVIDER
+  SUPPLY_CHAIN
+  CONSULTING_OFFICE
   QUALITY_INSPECTOR
   SUPPORT_AGENT
 
   @@map("business_role")
+}
+
+enum RegistrationAccountKind {
+  FACTORY
+  TRADING_COMPANY
+  SUPPLY_CHAIN
+  LOGISTICS
+  CONSULTING_OFFICE
+
+  @@map("registration_account_kind")
 }
 
 enum FactoryDocumentKind {
@@ -300,6 +312,24 @@ enum DocumentVerificationStatus {
   EXPIRED
 
   @@map("document_verification_status")
+}
+
+enum AccountVerificationDocumentKind {
+  COMMERCIAL_REGISTER
+  INDUSTRIAL_LICENSE
+  TAX_CERTIFICATE
+  ISO_CERTIFICATE
+  SAFETY_PERMIT
+  FACILITY_PHOTO
+  IMPORT_EXPORT_LICENSE
+  TRANSPORT_LICENSE
+  INSURANCE_CERTIFICATE
+  PROFESSIONAL_LICENSE
+  PORTFOLIO
+  SERVICE_CONTRACTS
+  OTHER
+
+  @@map("account_verification_document_kind")
 }
 
 enum WholesaleBusinessType {
@@ -454,13 +484,23 @@ model PlatformAccount {
   fullName        String              @map("full_name")
   companyName     String              @map("company_name")
   email           String              @unique
+  phone           String?
+  city            String?
+  location        String?
   passwordHash    String              @map("password_hash")
   accountType     PlatformAccountType @map("account_type")
   isPlatformAdmin Boolean             @default(false) @map("is_platform_admin")
   status          AccountStatus       @default(ACTIVE)
   platformRole    BusinessRole?       @map("platform_role")
   primaryRole     BusinessRole        @default(CUSTOMER) @map("primary_role")
+  registrationKind RegistrationAccountKind? @map("registration_kind")
   preferredLocale String              @default("ar") @map("preferred_locale")
+  emailVerifiedAt DateTime?           @map("email_verified_at") @db.Timestamptz(6)
+  failedLoginAttempts Int             @default(0) @map("failed_login_attempts")
+  lockedUntil     DateTime?           @map("locked_until") @db.Timestamptz(6)
+  twoFactorEnabled Boolean            @default(false) @map("two_factor_enabled")
+  totpSecret      String?             @map("totp_secret")
+  recoveryCodeHashes Json?            @map("recovery_code_hashes")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
 
   memberships               Membership[]
@@ -469,6 +509,7 @@ model PlatformAccount {
   decidedSamples            Sample[]                  @relation("DecidedSamples")
   uploadedEvidence          EvidenceFile[]            @relation("UploadedEvidence")
   auditEvents               AuditEvent[]              @relation("ActorAuditEvents")
+  emailVerificationCodes    EmailVerificationCode[]
   refreshTokens             RefreshToken[]
   createdProducts           Product[]                 @relation("CreatedProducts")
   uploadedRfqFiles          RfqAttachment[]           @relation("UploadedRfqAttachments")
@@ -481,6 +522,9 @@ model PlatformAccount {
   createdShipments          Shipment[]                @relation("CreatedShipments")
   notifications             Notification[]
   uploadedFactoryDocs       FactoryDocument[]         @relation("UploadedFactoryDocs")
+  submittedAccountVerifications AccountVerification[] @relation("SubmittedAccountVerifications")
+  reviewedAccountVerifications   AccountVerification[] @relation("ReviewedAccountVerifications")
+  uploadedVerificationDocs  AccountVerificationDocument[] @relation("UploadedVerificationDocuments")
   reviewedVerifications     FactoryVerification[]     @relation("ReviewedFactoryVerifications")
   inspectedVerifications    FactoryVerification[]     @relation("InspectedFactoryVerifications")
   verifiedCertificates      Certificate[]             @relation("VerifiedCertificates")
@@ -536,6 +580,8 @@ model Organization {
   notifications            Notification[]
   factories                Factory[]
   factoryDocuments         FactoryDocument[]
+  accountVerification      AccountVerification?
+  accountVerificationDocuments AccountVerificationDocument[]
   factoryVerifications     FactoryVerification[]
   certificates             Certificate[]
   wholesaleAccount         WholesaleAccount?
@@ -1177,14 +1223,33 @@ model RefreshToken {
   id        String    @id @default(uuid()) @db.Uuid
   accountId String    @map("account_id") @db.Uuid
   tokenHash String    @unique @map("token_hash")
+  familyId  String?   @map("family_id") @db.Uuid
+  deviceId  String?   @map("device_id")
+  userAgent String?   @map("user_agent")
+  ipAddress String?   @map("ip_address")
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
   account   PlatformAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId])
+  @@index([familyId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+model EmailVerificationCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  accountId  String    @map("account_id") @db.Uuid
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  account    PlatformAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@map("email_verification_codes")
 }
 
 model Factory {
@@ -1279,6 +1344,53 @@ model FactoryVerification {
   @@index([factoryId, status])
   @@index([status, submittedAt])
   @@map("factory_verifications")
+}
+
+model AccountVerification {
+  id                String                 @id @default(uuid()) @db.Uuid
+  organizationId    String                 @unique @map("organization_id") @db.Uuid
+  accountId         String                 @map("account_id") @db.Uuid
+  kind              RegistrationAccountKind
+  status            VerificationStatus     @default(UNVERIFIED)
+  data              Json?                  @db.JsonB
+  completeness      Int                    @default(0)
+  submittedAt       DateTime?              @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt        DateTime?              @map("reviewed_at") @db.Timestamptz(6)
+  reviewerAccountId String?                @map("reviewer_account_id") @db.Uuid
+  decisionNotes     String?                @map("decision_notes")
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization                   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account      PlatformAccount                @relation("SubmittedAccountVerifications", fields: [accountId], references: [id], onDelete: Restrict)
+  reviewer     PlatformAccount?               @relation("ReviewedAccountVerifications", fields: [reviewerAccountId], references: [id], onDelete: SetNull)
+  documents    AccountVerificationDocument[]
+
+  @@index([status, kind])
+  @@index([accountId])
+  @@map("account_verifications")
+}
+
+model AccountVerificationDocument {
+  id                 String                           @id @default(uuid()) @db.Uuid
+  verificationId     String                           @map("verification_id") @db.Uuid
+  organizationId     String                           @map("organization_id") @db.Uuid
+  uploadedByAccountId String                          @map("uploaded_by_account_id") @db.Uuid
+  kind               AccountVerificationDocumentKind
+  title              String
+  objectKey          String                           @map("object_key")
+  checksum           String
+  mimeType           String                           @map("mime_type")
+  sizeBytes          Int                              @map("size_bytes")
+  status             DocumentVerificationStatus       @default(PENDING)
+  createdAt          DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  verification AccountVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   PlatformAccount     @relation("UploadedVerificationDocuments", fields: [uploadedByAccountId], references: [id], onDelete: Restrict)
+
+  @@index([verificationId, kind])
+  @@map("account_verification_documents")
 }
 
 model Certificate {
@@ -1687,6 +1799,8 @@ model SupportTicket {
   subject           String
   resourceType      String?             @map("resource_type")
   resourceId        String?             @map("resource_id")
+  userLastReadAt    DateTime?           @map("user_last_read_at") @db.Timestamptz(6)
+  adminLastReadAt   DateTime?           @map("admin_last_read_at") @db.Timestamptz(6)
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
 

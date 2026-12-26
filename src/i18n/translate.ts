@@ -24,8 +24,8 @@ const brandPatterns: Record<Exclude<TranslationLanguage, 'ar'>, RegExp> = {
 
 /** Keep the product name consistent when the translator localises it. */
 function normalizeBrand(source: string, result: string, language: TranslationLanguage) {
-  if (language === 'ar' || !source.includes('سوقي')) return result;
-  return result.replace(brandPatterns[language], 'Souqi');
+  if (language === 'ar' || !source.includes('سفير')) return result;
+  return result.replace(brandPatterns[language], 'Safeer');
 }
 
 /** Punctuation that may be appended to a label but is not part of the key. */

@@ -17,6 +17,9 @@ import {
 import { radii, spacing, withAlpha } from './palette';
 import { fonts } from './typography';
 import { useTheme } from '@/state/ThemeContext';
+import { haptic } from './haptics';
+
+export { haptic } from './haptics';
 
 type EntranceOptions = {
   delay?: number;
@@ -234,6 +237,8 @@ type MotionPressableProps = Omit<PressableProps, 'style'> & {
   pressScale?: number;
   duration?: number;
   glow?: boolean;
+  /** Emit a light haptic on press (native only). Disable for haptic-free controls. */
+  hapticsEnabled?: boolean;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -250,6 +255,7 @@ export function MotionPressable({
   pressScale = 0.985,
   duration = 110,
   glow = true,
+  hapticsEnabled = true,
   ...rest
 }: MotionPressableProps) {
   const reducedMotion = useReducedMotion();
@@ -292,6 +298,7 @@ export function MotionPressable({
       onPressIn={(event) => {
         setPressed(true);
         animateInteraction(true, hovered);
+        if (hapticsEnabled && !rest.disabled) haptic('light');
         onPressIn?.(event);
       }}
       onPressOut={(event) => {

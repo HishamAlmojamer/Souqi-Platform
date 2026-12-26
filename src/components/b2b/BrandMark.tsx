@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from '@/components/b2b/rn';
+import { Image, StyleSheet, View } from '@/components/b2b/rn';
 
 import { withAlpha } from './palette';
-import { fonts } from './typography';
 import { useTheme } from '@/state/ThemeContext';
+
+const logo = require('../../../assets/brand-mark.png');
 
 type BrandMarkProps = {
   size?: number;
@@ -10,6 +11,7 @@ type BrandMarkProps = {
 
 export function BrandMark({ size = 44 }: BrandMarkProps) {
   const { colors } = useTheme();
+  const radius = Math.round(size * 0.28);
 
   return (
     <View
@@ -18,18 +20,23 @@ export function BrandMark({ size = 44 }: BrandMarkProps) {
         {
           width: size,
           height: size,
-          borderRadius: Math.round(size * 0.32),
+          borderRadius: radius,
           backgroundColor: colors.cardBg,
-          borderColor: withAlpha(colors.accent, 0.55),
+          borderColor: withAlpha(colors.accent, 0.45),
+          padding: Math.max(2, Math.round(size * 0.08)),
         },
       ]}
     >
-      <Text style={[styles.text, { fontSize: Math.round(size * 0.52), color: colors.accent }]}>س</Text>
+      <Image
+        source={logo}
+        resizeMode="contain"
+        style={{ width: '100%', height: '100%', borderRadius: Math.max(2, radius - 4) }}
+        accessibilityLabel="شعار سفير"
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  mark: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  text: { fontFamily: fonts.bold, writingDirection: 'rtl', marginTop: -2 },
+  mark: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, overflow: 'hidden' },
 });

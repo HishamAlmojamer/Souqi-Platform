@@ -96,7 +96,7 @@ export default function RfqMessagesScreen() {
                   <View key={message.id} style={[s.messageBubble, message.senderAccountId === account?.id && s.messageMine]}>
                     <Text style={s.messageText}>{message.body}</Text>
                     {message.offerJson ? (
-                      <Text style={[s.messageText, { color: '#8A6529', marginTop: 6 }]}>
+                      <Text style={[s.messageText, s.warningText, { marginTop: 6 }]}>
                         عرض: {message.offerJson.title} · {message.offerJson.quantity} × {message.offerJson.unitPriceCents} · {message.offerJson.leadTimeDays} يوم
                       </Text>
                     ) : null}
@@ -109,7 +109,6 @@ export default function RfqMessagesScreen() {
                 value={body}
                 onChangeText={setBody}
                 placeholder="اكتب رسالة أو عرضًا تفاوضيًا..."
-                placeholderTextColor="#8A948D"
                 style={[s.input, s.inputMultiline]}
                 multiline
                 textAlign="right"

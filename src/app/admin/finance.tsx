@@ -125,9 +125,9 @@ export default function AdminFinanceScreen() {
                       accessibilityRole="button"
                       disabled={decide.isPending}
                       onPress={() => { void updateRequest(request, 'DECLINED'); }}
-                      style={[s.chip, { borderColor: '#C97B63' }]}
+                      style={[s.chip, s.dangerChip]}
                     >
-                      <Text style={[s.chipText, { color: '#9B4A32' }]}>رفض</Text>
+                      <Text style={[s.chipText, s.dangerButtonText]}>رفض</Text>
                     </MotionPressable>
                   </View>
                 ) : null}

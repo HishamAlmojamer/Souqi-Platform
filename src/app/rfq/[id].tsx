@@ -369,10 +369,10 @@ export default function RFQDetailScreen() {
 function StatusPill({ label, tone }: { label: string; tone: 'green' | 'amber' | 'blue' | 'muted' }) {  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const stylesMap = {
-    green: { bg: '#E6F0EB', text: colors.green },
-    amber: { bg: '#F8E9D7', text: '#8E5B1D' },
-    blue: { bg: '#E8F1F5', text: '#356477' },
-    muted: { bg: '#F1F2EF', text: colors.muted },
+    green: { bg: colors.successBg, text: colors.success },
+    amber: { bg: colors.warningBg, text: colors.warning },
+    blue: { bg: colors.infoBg, text: colors.info },
+    muted: { bg: colors.surfaceAlt, text: colors.textMuted },
   };
   const palette = stylesMap[tone];
   return (

@@ -1,6 +1,6 @@
-# Souqi Platform — Database Analysis
+# Safeer Platform — Database Analysis
 
-**Evidence Source:** `prisma/schema.prisma` (913 lines), `prisma/migrations/*` (8 migrations), `docker-compose.yml`
+**Evidence Source:** `prisma/schema.prisma` (56 models, 44 enums), `prisma/migrations/*` (12 migrations), `docker-compose.yml`
 
 ---
 

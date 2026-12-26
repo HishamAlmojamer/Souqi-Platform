@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "سوقي",
-    "slug": "souqi",
+    "name": "سفير",
+    "slug": "safeer",
     "version": "1.0.3",
     "orientation": "portrait",
-    "scheme": "souqi",
+    "scheme": "safeer",
     "plugins": ["expo-router"],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

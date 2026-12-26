@@ -28,7 +28,7 @@ escrowRouter.post(
       throw new ApiError(400, "Missing raw webhook body", "INVALID_WEBHOOK_BODY");
     }
     verifyStripeSignature(raw, req.header("stripe-signature"));
-    const event = parseEvent(raw) as { type?: string; data?: { object?: any } } | null;
+    const event = parseEvent(raw) as { id?: string; type?: string; data?: { object?: any } } | null;
     if (event?.type !== "checkout.session.completed") {
       res.json({ received: true, ignored: true });
       return;
@@ -45,6 +45,26 @@ escrowRouter.post(
       res.json({ received: true, duplicate: true });
       return;
     }
+    if (session.payment_status && session.payment_status !== "paid") {
+      res.json({ received: true, ignored: true });
+      return;
+    }
+    const paidAmount = Number(session.amount_total);
+    if (Number.isFinite(paidAmount) && paidAmount > 0 && paidAmount !== Number(hold.amountCents)) {
+      throw new ApiError(400, "Webhook amount does not match the escrow hold", "ESCROW_AMOUNT_MISMATCH");
+    }
+    if (typeof session.currency === "string" && session.currency.toLowerCase() !== hold.currency.toLowerCase()) {
+      throw new ApiError(400, "Webhook currency does not match the escrow hold", "ESCROW_CURRENCY_MISMATCH");
+    }
+    const idempotencyKey = `stripe:${session.id ?? event?.id ?? hold.id}`;
+    const seen = await prisma.escrowLedgerEntry.findUnique({
+      where: { idempotencyKey },
+      select: { id: true },
+    });
+    if (seen) {
+      res.json({ received: true, duplicate: true });
+      return;
+    }
     assertTransition(ESCROW_HOLD_TRANSITIONS, hold.status, "FUNDS_HELD_IN_ESCROW", "الضمان");
     await prisma.$transaction(async (tx) => {
       await tx.escrowHold.update({
@@ -58,7 +78,7 @@ escrowRouter.post(
           amountCents: hold.amountCents,
           balanceAfterCents: hold.amountCents,
           currency: hold.currency,
-          idempotencyKey: `stripe:${session.id ?? hold.id}`,
+          idempotencyKey,
           actorAccountId: hold.createdByAccountId,
           metadata: { provider: "stripe", sessionId: session.id ?? null },
         },

@@ -26,8 +26,16 @@ if not exist "node_modules\expo\package.json" (
   )
 )
 
-echo Starting Souqi in the web browser...
-call npm run web
+echo Starting PostgreSQL database...
+call npm run db:up
+if errorlevel 1 (
+  echo Could not start the database. Check Docker Desktop, then try again.
+  pause
+  exit /b 1
+)
+
+echo Starting Safeer API and web interface...
+call npm run dev
 if errorlevel 1 (
   echo The platform stopped with an error.
   pause

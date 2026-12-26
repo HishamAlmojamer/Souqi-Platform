@@ -70,7 +70,6 @@ export default function ProductsScreen() {
               value={search}
               onChangeText={setSearch}
               placeholder="ابحث بالاسم أو رمز المنتج"
-              placeholderTextColor="#8A948D"
               style={s.input}
               textAlign="right"
             />

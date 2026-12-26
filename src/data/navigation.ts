@@ -23,7 +23,13 @@ const ALLOWED_PREFIXES = [
   '/rewards',
   '/entrepreneur',
   '/assistant',
+  '/messages',
   '/notifications',
+  '/security',
+  '/permissions',
+  '/verification',
+  '/style-guide',
+  '/onboarding',
 ] as const;
 
 function normalizePath(value: string) {
@@ -92,5 +98,5 @@ export function homeDestination(identity?: HomeIdentity | null) {
 }
 
 export function isPublicPath(pathname: string) {
-  return pathname === '/' || pathname === '/login' || pathname === '/register' || pathname === '/+not-found';
+  return pathname === '/' || pathname === '/login' || pathname === '/register' || pathname === '/+not-found' || pathname === '/style-guide' || pathname === '/onboarding';
 }

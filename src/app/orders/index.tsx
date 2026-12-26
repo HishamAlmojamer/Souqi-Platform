@@ -105,7 +105,6 @@ export default function OrdersScreen() {
                 value={search}
                 onChangeText={setSearch}
                 placeholder="ابحث بالاسم أو الرقم أو القطاع"
-                placeholderTextColor="#8A958E"
                 style={styles.searchInput}
                 textAlign="right"
                 returnKeyType="search"
@@ -184,7 +183,7 @@ export default function OrdersScreen() {
             );
           })}
 
-          <Text style={styles.footer}>سوقي · سجل الطلبات من الخادم · الحالات لا تمثل التزامات تجارية</Text>
+          <Text style={styles.footer}>سفير · سجل الطلبات من الخادم · الحالات لا تمثل التزامات تجارية</Text>
         </ScreenEntrance>
       </ScrollView>
     </SafeAreaView>

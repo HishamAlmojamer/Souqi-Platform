@@ -26,6 +26,7 @@ const kindLabels: Record<ApiNotification['kind'], string> = {
   invitation: 'دعوة مورد',
   order: 'أمر شراء',
   sample: 'عينة',
+  message: 'محادثة',
   system: 'النظام',
 };
 

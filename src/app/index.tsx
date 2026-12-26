@@ -15,6 +15,7 @@ import {
 } from '@/components/b2b/rn';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AssistantIcon } from '@/components/b2b/AssistantIcon';
 import { AppHeader } from '@/components/b2b/AppHeader';
 import { AppFooter } from '@/components/b2b/AppFooter';
 import {
@@ -222,6 +223,26 @@ export default function LandingScreen() {
                   hoverStyle={styles.secondaryButtonHover}
                 >
                   <Text style={styles.secondaryButtonText}>{t('landing.ctaSecondary')}</Text>
+                </MotionPressable>
+                <MotionPressable
+                  accessibilityRole="button"
+                  onPress={() => router.navigate('/register' as any)}
+                  style={[styles.secondaryButton, styles.registerButton]}
+                  pressedStyle={styles.secondaryButtonPressed}
+                  hoverStyle={styles.secondaryButtonHover}
+                >
+                  <Text style={[styles.secondaryButtonText, styles.registerButtonText]}>{t('auth.register')}</Text>
+                </MotionPressable>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('nav.assistant')}
+                  onPress={() => router.navigate('/assistant' as any)}
+                  style={styles.assistantButton}
+                  pressedStyle={styles.secondaryButtonPressed}
+                  hoverStyle={styles.secondaryButtonHover}
+                >
+                  <AssistantIcon size={22} tone="onDark" />
+                  <Text style={styles.secondaryButtonText}>{t('nav.assistant')}</Text>
                 </MotionPressable>
               </View>
               <Text style={[typeScale.caption, styles.heroFootnote]}>{t('landing.footnote')}</Text>
@@ -448,7 +469,7 @@ export default function LandingScreen() {
             <View style={styles.processLead}>
               <Text style={styles.processKicker}>طريقة عمل أوضح</Text>
               <Text style={[typeScale.heading, styles.processTitle]}>خطوات مرتّبة،{'\n'}وقرارك يبقى بيدك.</Text>
-              <Text style={[typeScale.bodySmall, styles.processBody]}>سوقي ينظم رحلة التوريد في مساحة واحدة؛ لا يختار مصنعًا نيابة عنك ولا يضمن جودة أو أسعارًا.</Text>
+              <Text style={[typeScale.bodySmall, styles.processBody]}>سفير ينظم رحلة التوريد في مساحة واحدة؛ لا يختار مصنعًا نيابة عنك ولا يضمن جودة أو أسعارًا.</Text>
             </View>
             <View style={styles.processSteps}>
               <ProcessStep number="١" title="صف احتياجك" body="عبّئ مواصفات قطاعك وأرسلها للموردين." last={false} />
@@ -693,7 +714,7 @@ function makeStyles(colors: any, isRTL: boolean) {
     textAlign: isRTL ? 'right' : 'left',
     writingDirection: isRTL ? 'rtl' : 'ltr',
   },
-  heroActions: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12, marginTop: 34 },
+  heroActions: { flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 34 },
   heroActionsStack: { flexDirection: 'column', alignItems: 'stretch' },
   primaryButton: {
     backgroundColor: colors.gold,
@@ -745,6 +766,26 @@ function makeStyles(colors: any, isRTL: boolean) {
     fontSize: 13,
     lineHeight: 19,
     writingDirection: 'rtl',
+  },
+  registerButton: {
+    borderColor: colors.highlight,
+    backgroundColor: withAlpha(colors.gold, 0.14),
+  },
+  registerButtonText: {
+    color: colors.heroText,
+    fontFamily: fonts.semiBold,
+  },
+  assistantButton: {
+    minHeight: 52,
+    paddingHorizontal: 18,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: withAlpha(colors.highlight, 0.55),
+    backgroundColor: withAlpha(colors.gold, 0.12),
+    flexDirection: isRTL ? 'row-reverse' : 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
   heroFootnote: { color: withAlpha(colors.heroMuted, 0.9), marginTop: 18, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' },
   scrollHint: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 26 },

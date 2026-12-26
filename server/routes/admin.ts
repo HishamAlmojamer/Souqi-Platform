@@ -1,13 +1,15 @@
-import bcrypt from "bcryptjs";
+
 import { Router } from "express";
+import { assertStrongPassword, hashPassword } from "../security/password";
 import { authenticate, requirePlatformAdmin } from "../auth";
 import { prisma } from "../db";
 import { writeAudit } from "../domain/events";
 import { assertLastActiveOwner } from "../domain/memberships";
 import {
+  effectivePermissions,
   highestRole,
   PERMISSION_CATALOG,
-  permissionsForRole,
+  REGISTRATION_ACCOUNT_KIND_ROLES,
   ROLE_LABELS,
   type PlatformRole,
 } from "../domain/permissions";
@@ -266,7 +268,7 @@ adminRouter.get(
     const dataset = String(req.query.dataset ?? "summary");
     const days = Math.min(90, Math.max(1, Number(req.query.days ?? "30") || 30));
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-    const filename = `souqi-analytics-${dataset}-${days}d.csv`;
+    const filename = `safeer-analytics-${dataset}-${days}d.csv`;
     let rows: Record<string, unknown>[] = [];
 
     if (dataset === "summary") {
@@ -418,6 +420,8 @@ adminRouter.get(
         companyName: true,
         email: true,
         accountType: true,
+        primaryRole: true,
+        registrationKind: true,
         isPlatformAdmin: true,
         createdAt: true,
         memberships: {
@@ -440,12 +444,32 @@ adminRouter.get(
         const roles: PlatformRole[] = account.isPlatformAdmin
           ? ["PLATFORM_ADMIN"]
           : account.memberships.map((membership) => membership.role);
-        const role = highestRole(roles);
+        const role = account.isPlatformAdmin
+          ? "PLATFORM_ADMIN"
+          : account.registrationKind
+            ? REGISTRATION_ACCOUNT_KIND_ROLES[account.registrationKind].businessRole
+            : highestRole(roles);
+        const permissions = account.isPlatformAdmin
+          ? effectivePermissions({ role: "PLATFORM_ADMIN", isPlatformAdmin: true })
+          : account.registrationKind
+            ? effectivePermissions({
+                role: "OWNER",
+                isPlatformAdmin: false,
+                registrationKind: account.registrationKind,
+              })
+            : role
+              ? effectivePermissions({
+                  role,
+                  isPlatformAdmin: false,
+                  businessRole: account.primaryRole,
+                  accountType: account.accountType,
+                })
+              : [];
         return {
           ...account,
           role,
           roleLabel: role ? ROLE_LABELS[role] : null,
-          permissions: role ? permissionsForRole(role) : [],
+          permissions,
         };
       }),
     });
@@ -464,28 +488,40 @@ adminRouter.post(
     if (existing) {
       throw new ApiError(409, "البريد الإلكتروني مستخدم بالفعل", "EMAIL_ALREADY_EXISTS");
     }
-    const passwordHash = await bcrypt.hash(input.password, 12);
+    await assertStrongPassword(input.password);
+    const passwordHash = await hashPassword(input.password);
     const account = await prisma.$transaction(async (tx) => {
       const created = await tx.platformAccount.create({
         data: {
           fullName: input.fullName,
           companyName: input.companyName,
           email: input.email,
+          phone: input.phone,
+          city: input.city,
+          location: input.location,
           passwordHash,
           accountType: input.accountType,
+          primaryRole: input.businessRole,
+          registrationKind: input.registrationKind ?? null,
           isPlatformAdmin: input.isPlatformAdmin,
         },
       });
       const organization = await tx.organization.create({
         data: {
           type: input.accountType,
+          businessRole: input.businessRole,
           legalName: input.companyName,
           displayName: input.companyName,
           countryCode: "SA",
         },
       });
       await tx.membership.create({
-        data: { organizationId: organization.id, accountId: created.id, role: "OWNER" },
+        data: {
+          organizationId: organization.id,
+          accountId: created.id,
+          role: "OWNER",
+          businessRole: input.businessRole,
+        },
       });
       return created;
     });
@@ -497,6 +533,8 @@ adminRouter.post(
       metadata: {
         email: account.email,
         accountType: account.accountType,
+        primaryRole: input.businessRole,
+        registrationKind: account.registrationKind,
         isPlatformAdmin: account.isPlatformAdmin,
       },
     });
@@ -507,6 +545,8 @@ adminRouter.post(
         companyName: account.companyName,
         email: account.email,
         accountType: account.accountType,
+        primaryRole: account.primaryRole,
+        registrationKind: account.registrationKind,
         isPlatformAdmin: account.isPlatformAdmin,
         createdAt: account.createdAt,
       },

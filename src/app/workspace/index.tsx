@@ -21,7 +21,7 @@ export default function BuyerWorkspaceScreen() {
   const { account } = useAuth();
   const { rfqs, orderDetails, metrics, activity, loading, error, refetch } = usePlatformOverview();
   const activeOrder = orderDetails.find((order) => order.status !== 'COMPLETED' && order.status !== 'CANCELLED') ?? orderDetails[0];
-  const firstName = account?.fullName?.trim().split(/\s+/)[0] ?? 'فريق سوقي';
+  const firstName = account?.fullName?.trim().split(/\s+/)[0] ?? 'فريق سفير';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -213,7 +213,7 @@ export default function BuyerWorkspaceScreen() {
               </View>
             </View>
           </View>
-          <Text style={styles.footer}>سوقي · بيانات الخادم · الحالات لا تمثل التزامات تجارية</Text>
+          <Text style={styles.footer}>سفير · بيانات الخادم · الحالات لا تمثل التزامات تجارية</Text>
         </ScreenEntrance>
       </ScrollView>
     </SafeAreaView>

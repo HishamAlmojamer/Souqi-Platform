@@ -47,7 +47,7 @@ export function AuthLayout({ children, title, subtitle, asideTitle, asideText }:
           <MotionPressable accessibilityRole="link" style={styles.brand} hoverStyle={styles.brandHover}>
             <BrandMark size={isCompact ? 34 : 40} />
             <View>
-              <Text style={styles.brandName}>سوقي</Text>
+              <Text style={styles.brandName}>سفير</Text>
               <Text style={styles.brandMeta}>الوصول إلى منصة التصنيع</Text>
             </View>
           </MotionPressable>
@@ -72,7 +72,7 @@ export function AuthLayout({ children, title, subtitle, asideTitle, asideText }:
               <View style={styles.formBody}>{children}</View>
             </View>
             <View style={[styles.panel, styles.asidePanel, wide ? styles.asidePanelWide : undefined]}>
-              <Text style={styles.asideKicker}>سوقي · للتوريد بين الشركات</Text>
+              <Text style={styles.asideKicker}>سفير · للتوريد بين الشركات</Text>
               <Text style={styles.asideTitle}>{asideTitle}</Text>
               <Text style={styles.asideText}>{asideText}</Text>
               <View style={styles.benefits}>
@@ -181,72 +181,6 @@ function makeStyles(colors: any, isRTL: boolean) {
     noteText: { color: colors.textSoft, fontSize: 11, fontFamily: fonts.medium, lineHeight: 21, marginTop: 8, textAlign: align, writingDirection: direction },
   });
 }
-
-// Keep static export for compatibility; screens should prefer useThemedAuthStyles().
-export const authStyles = StyleSheet.create({
-  card: {},
-  cardCompact: {},
-  field: { marginBottom: spacing.lg },
-  label: { color: '#4B5563', fontSize: 11, fontFamily: fonts.semiBold, marginBottom: 8, textAlign: 'right', writingDirection: 'rtl' },
-  input: { minHeight: 52, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: radii.md, paddingHorizontal: 16, backgroundColor: '#FCFCFD', color: '#1F2933', fontFamily: fonts.medium, fontSize: 13, textAlign: 'right', writingDirection: 'rtl' },
-  inputRow: { position: 'relative', justifyContent: 'center' },
-  inputWithAction: { minHeight: 52, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: radii.md, paddingHorizontal: 16, paddingLeft: 74, backgroundColor: '#FCFCFD', color: '#1F2933', fontFamily: fonts.medium, fontSize: 13, textAlign: 'right', writingDirection: 'rtl' },
-  passwordWrap: { position: 'relative', justifyContent: 'center' },
-  passwordWrapCompact: {},
-  passwordInput: { minHeight: 52, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: radii.md, paddingHorizontal: 16, paddingLeft: 74, backgroundColor: '#FCFCFD', color: '#1F2933', fontFamily: fonts.medium, fontSize: 13, textAlign: 'right', writingDirection: 'rtl' },
-  visibilityButton: { position: 'absolute', left: 10, minHeight: 34, paddingHorizontal: 10, justifyContent: 'center', borderRadius: radii.sm, backgroundColor: '#F3F4F6' },
-  toggleBtn: { position: 'absolute', left: 10, minHeight: 34, paddingHorizontal: 10, justifyContent: 'center', borderRadius: radii.sm, backgroundColor: '#F3F4F6' },
-  toggleBtnCompact: { minHeight: 30, paddingHorizontal: 8 },
-  visibilityText: { color: '#4B5563', fontSize: 10, fontFamily: fonts.semiBold, writingDirection: 'rtl' },
-  toggleText: { color: '#4B5563', fontSize: 10, fontFamily: fonts.semiBold, writingDirection: 'rtl' },
-  helperText: { color: '#6B7280', fontSize: 10, fontFamily: fonts.medium, marginTop: 8, textAlign: 'right', writingDirection: 'rtl' },
-  primaryButton: { minHeight: 52, backgroundColor: '#374151', borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
-  primaryButtonPressed: { opacity: 0.9 },
-  primaryButtonHover: { opacity: 0.95 },
-  primaryButtonDisabled: { opacity: 0.65 },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontFamily: fonts.semiBold, writingDirection: 'rtl' },
-  primaryBtn: { minHeight: 52, backgroundColor: '#374151', borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
-  primaryBtnDisabled: { opacity: 0.65 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontFamily: fonts.semiBold, writingDirection: 'rtl' },
-  roleLabel: { color: '#4B5563', fontSize: 11, fontFamily: fonts.semiBold, marginBottom: 8, textAlign: 'right', writingDirection: 'rtl' },
-  roleRow: { flexDirection: 'row-reverse', gap: 8, marginBottom: spacing.lg },
-  roleRowCompact: { flexDirection: 'column' },
-  roleButton: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: radii.md, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  roleButtonActive: { borderColor: '#6B7280', backgroundColor: '#F3F4F6' },
-  roleButtonHover: { backgroundColor: '#F9FAFB' },
-  roleButtonText: { color: '#4B5563', fontSize: 11, fontFamily: fonts.medium, writingDirection: 'rtl', textAlign: 'center' },
-  roleButtonTextActive: { color: '#1F2933', fontFamily: fonts.semiBold },
-  roleHint: { color: '#6B7280', fontSize: 10, fontFamily: fonts.medium, marginTop: 8, textAlign: 'right', writingDirection: 'rtl' },
-  termsRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: spacing.md },
-  checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: '#D1D5DB', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  checkboxActive: { backgroundColor: '#374151', borderColor: '#374151' },
-  checkboxChecked: { backgroundColor: '#374151', borderColor: '#374151' },
-  checkboxText: { color: '#FFFFFF', fontSize: 11, fontFamily: fonts.bold },
-  checkboxTick: { color: '#FFFFFF', fontSize: 11, fontFamily: fonts.bold },
-  termsText: { flex: 1, color: '#4B5563', fontSize: 10, fontFamily: fonts.medium, lineHeight: 18, textAlign: 'right', writingDirection: 'rtl' },
-  inlineRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginTop: spacing.lg, alignItems: 'center' },
-  footerRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginTop: spacing.lg, alignItems: 'center' },
-  inlineText: { color: '#4B5563', fontSize: 11, fontFamily: fonts.medium, textAlign: 'right', writingDirection: 'rtl' },
-  footerText: { color: '#4B5563', fontSize: 11, fontFamily: fonts.medium, textAlign: 'right', writingDirection: 'rtl' },
-  inlineLink: { color: '#374151', fontSize: 11, fontFamily: fonts.bold, textAlign: 'right', writingDirection: 'rtl' },
-  footerLink: { color: '#374151', fontSize: 11, fontFamily: fonts.bold, textAlign: 'right', writingDirection: 'rtl' },
-  feedback: { color: '#B24E43', fontSize: 11, fontFamily: fonts.medium, textAlign: 'right', marginTop: spacing.md, writingDirection: 'rtl' },
-  message: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: radii.md, marginBottom: spacing.md, borderWidth: 1 },
-  error: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
-  successBox: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' },
-  errorText: { color: '#B24E43', fontSize: 11, fontFamily: fonts.medium, textAlign: 'right', marginBottom: spacing.md, writingDirection: 'rtl' },
-  success: { color: '#1E7A5C', fontSize: 11, fontFamily: fonts.medium, textAlign: 'right', marginTop: spacing.md, writingDirection: 'rtl' },
-  successText: { color: '#1E7A5C', fontSize: 11, fontFamily: fonts.medium, textAlign: 'right', marginBottom: spacing.md, writingDirection: 'rtl' },
-  note: { color: '#6B7280', fontSize: 10, fontFamily: fonts.medium, lineHeight: 20, marginTop: spacing.lg, textAlign: 'right', writingDirection: 'rtl' },
-  divider: { height: 1, backgroundColor: '#D1D5DB', marginVertical: spacing.lg },
-  separator: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginTop: spacing.lg },
-  separatorLine: { flex: 1, height: 1, backgroundColor: '#D1D5DB' },
-  separatorText: { color: '#6B7280', fontSize: 10, fontFamily: fonts.medium, writingDirection: 'rtl' },
-  switchText: { color: '#4B5563', fontSize: 11, fontFamily: fonts.medium, marginTop: spacing.lg, textAlign: 'right', writingDirection: 'rtl' },
-  switchLink: { color: '#374151', fontSize: 11, fontFamily: fonts.bold, writingDirection: 'rtl' },
-  secondaryAction: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  secondaryActionText: { color: '#374151', fontSize: 11, fontFamily: fonts.semiBold, writingDirection: 'rtl' },
-});
 
 export function useThemedAuthStyles() {
   const { colors } = useTheme();

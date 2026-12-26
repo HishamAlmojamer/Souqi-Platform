@@ -1,4 +1,4 @@
-# Souqi Platform — Feature Gap Analysis
+# Safeer Platform — Feature Gap Analysis
 
 **Comparison Baseline:** Current repository vs. 30 Target Modules, 14 User Roles, Gemini AI Integration, Bilingual Arabic RTL + English LTR Enterprise UI, and MasnaaConnect-inspired Industrial/Wholesale Commerce Scope.
 

@@ -1,7 +1,7 @@
 import { StyleSheet } from '@/components/b2b/rn';
 import { useMemo } from 'react';
 
-import { colors as staticColors, radii, spacing } from './palette';
+import { colors as staticColors, getThemeMode, radii, spacing, withAlpha } from './palette';
 import { containerStyle } from './responsive';
 import { useTheme } from '@/state/ThemeContext';
 
@@ -29,7 +29,7 @@ function make(colors: any) {
     rowMeta: { color: colors.textMuted, fontSize: 9, textAlign: 'right', lineHeight: 17, writingDirection: 'rtl' },
     metricGrid: { marginTop: 14, flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
     metricCard: { minWidth: 96, flex: 1, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radii.md, backgroundColor: colors.surfaceAlt, padding: 12, alignItems: 'flex-end', gap: 4 },
-    metricValue: { color: colors.text, fontSize: 17, fontWeight: '900', writingDirection: 'rtl' },
+    metricValue: { color: colors.text, fontSize: 17, fontWeight: '900', writingDirection: 'rtl', fontVariant: ['tabular-nums'] as ('tabular-nums')[] },
     metricLabel: { color: colors.textMuted, fontSize: 9, fontWeight: '700', textAlign: 'right', writingDirection: 'rtl' },
     filterRow: { marginTop: 14, flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
     filterChip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardBg, justifyContent: 'center' },
@@ -44,6 +44,14 @@ function make(colors: any) {
     ghostButton: { minHeight: 42, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardBg, justifyContent: 'center', alignItems: 'center' },
     ghostButtonText: { color: colors.textSoft, fontSize: 10, fontWeight: '800', writingDirection: 'rtl' },
     buttonDisabled: { opacity: 0.55 },
+    dangerButton: { backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: withAlpha(colors.danger, 0.2) },
+    dangerButtonText: { color: colors.dangerText },
+    infoButton: { backgroundColor: colors.infoBg, borderWidth: 1, borderColor: withAlpha(colors.info, 0.2) },
+    infoButtonText: { color: colors.infoText },
+    dangerChip: { borderColor: withAlpha(colors.danger, 0.4) },
+    dangerText: { color: colors.dangerText },
+    warningText: { color: colors.warningText },
+    infoText: { color: colors.infoText },
     formGrid: { marginTop: 14, gap: 12 },
     field: { gap: 6 },
     label: { color: colors.textSoft, fontSize: 10, fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
@@ -94,5 +102,21 @@ export function useLifecycleStyles() {
   return useMemo(() => make(colors), [colors]);
 }
 
-// Backward-compatible static export (light defaults). Prefer useLifecycleStyles() in screens.
-export const lifecycleStyles = make(staticColors);
+type LifecycleStyles = ReturnType<typeof make>;
+let cachedMode = getThemeMode();
+let cachedStyles: LifecycleStyles = make(staticColors);
+
+/**
+ * Backward-compatible export for screens that have not migrated to the hook.
+ * Reads the active palette on access so light/dark switching still works.
+ */
+export const lifecycleStyles: LifecycleStyles = new Proxy({} as LifecycleStyles, {
+  get(_target, property: keyof LifecycleStyles) {
+    const mode = getThemeMode();
+    if (mode !== cachedMode) {
+      cachedMode = mode;
+      cachedStyles = make(staticColors);
+    }
+    return cachedStyles[property];
+  },
+});

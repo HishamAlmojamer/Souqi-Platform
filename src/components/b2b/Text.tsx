@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Text as RNText, StyleSheet, type TextProps, type TextStyle } from 'react-native';
 
+import { resolveFontFamily } from './typography';
 import { translateChildren } from '@/i18n/translate';
 import { useLanguage } from '@/state/LanguageContext';
 
@@ -24,8 +25,10 @@ export function Text({ children, style, ...rest }: TextProps) {
     if (!align || align === 'auto' || align === 'right' || align === 'left') {
       override.textAlign = isRTL ? 'right' : 'left';
     }
+    const fontFamily = resolveFontFamily(flattened?.fontFamily, language);
+    if (fontFamily) override.fontFamily = fontFamily;
     return override;
-  }, [flattened?.textAlign, isRTL]);
+  }, [flattened?.fontFamily, flattened?.textAlign, isRTL, language]);
 
   return (
     <RNText {...rest} style={[style, directionalStyle]}>

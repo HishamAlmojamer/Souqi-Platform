@@ -197,7 +197,7 @@ export default function EditDraftRfqScreen() {
                 </View>
                 <View style={styles.field}>
                   <Text style={styles.fieldLabel}>الموعد المستهدف</Text>
-                  <TextInput accessibilityLabel="الموعد المستهدف" value={targetDate} onChangeText={setTargetDate} style={styles.input} placeholder="YYYY-MM-DD" placeholderTextColor="#8A948D" textAlign="right" />
+                  <TextInput accessibilityLabel="الموعد المستهدف" value={targetDate} onChangeText={setTargetDate} style={styles.input} placeholder="YYYY-MM-DD" textAlign="right" />
                 </View>
               </View>
 

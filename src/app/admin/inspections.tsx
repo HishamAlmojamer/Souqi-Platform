@@ -98,8 +98,8 @@ export default function AdminInspectionsScreen() {
                     <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void update(report, 'APPROVED'); }}>
                       <Text style={s.buttonText}>اعتماد التقرير</Text>
                     </MotionPressable>
-                    <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void update(report, 'REJECTED'); }}>
-                      <Text style={[s.buttonText, { color: '#8A4A29' }]}>رفض</Text>
+                    <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void update(report, 'REJECTED'); }}>
+                      <Text style={[s.buttonText, s.dangerButtonText]}>رفض</Text>
                     </MotionPressable>
                   </View>
                 </View>
@@ -153,8 +153,8 @@ export default function AdminInspectionsScreen() {
                         <MotionPressable accessibilityRole="button" style={s.button} onPress={() => { void updateQuality(inspection, 'CONDITIONAL_PASS'); }}>
                           <Text style={s.buttonText}>نجاح مشروط</Text>
                         </MotionPressable>
-                        <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void updateQuality(inspection, 'FAILED'); }}>
-                          <Text style={[s.buttonText, { color: '#8A4A29' }]}>فاشل</Text>
+                        <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void updateQuality(inspection, 'FAILED'); }}>
+                          <Text style={[s.buttonText, s.dangerButtonText]}>فاشل</Text>
                         </MotionPressable>
                       </>
                     ) : null}

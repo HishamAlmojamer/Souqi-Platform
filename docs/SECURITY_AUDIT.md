@@ -1,4 +1,9 @@
-# Souqi Platform — Security Audit
+# Safeer Platform — Security Audit (historical snapshot)
+
+> **This document records the original findings that motivated the hardening work.** Several
+> items below have since been fixed: role model (14 roles), account `status`, public uploads
+> config, RFQ permission ordering and attachment org, escrow DEMO enforcement, restricted CORS,
+> and the AI assistant. For the **current** state of every control, see `docs/security-checklist.md`.
 
 **Evidence Source:** `server/auth.ts`, `server/access.ts`, `server/config.ts`, `server/index.ts`, `server/domain/permissions.ts`, `server/routes/*.ts`, `src/state/AuthContext.tsx`, `src/data/navigation.ts`
 
@@ -29,4 +34,4 @@
 | **Medium** | **Client-side `safeDestination` allowlist incomplete** | `src/data/navigation.ts:1-10` | Missing `/products`, `/supplier`, `/notifications`, and new module routes; deep-link redirects from login fall back to `/dashboard`. |
 | **Medium** | **Upload MIME type & size only checked via Zod metadata** | `server/routes/uploads.ts`, `server/validation.ts` | `uploadRequestSchema` allows any `mimeType` string up to 25MB without an explicit MIME allowlist; `EvidenceFile.scanStatus` / `RfqAttachment.scanStatus` remain `PENDING` with no scanning hook. Add strict MIME allowlist for documents/images/CAD. |
 | **Low** | **`GET /api/uploads/config` requires auth inadvertently** | `server/routes/uploads.ts:19-27` | Move `authenticate` middleware below `GET /api/uploads/config` (or keep config public-safe as tested in `api.test.ts`). |
-| **Low** | **No AI prompt-injection / PII / token-budget guardrails yet** | N/A (Gemini AI not yet built) | New Gemini AI service must enforce backend-only API keys, strict org-scoped authorized data retrieval, per-user/org rate limits, token tracking, and output grounding rules. |
+| **Low** | **AI prompt-injection / PII / token-budget guardrails** | `server/routes/ai.ts`, `server/ai/provider.ts` | **Partially addressed.** The Gemini key is server-only, data retrieval is org-scoped via `requireOrgAccess`, per-account rate limits and token usage logging exist (`AI_USAGE`). Prompt-injection hardening and a hard token budget remain open. |

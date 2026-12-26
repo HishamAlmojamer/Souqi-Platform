@@ -1,10 +1,10 @@
-# Souqi Platform — Development Roadmap & Phase Execution Plan
+# Safeer Platform — Development Roadmap & Phase Execution Plan
 
-**Target:** Upgrade Souqi into a comprehensive AI-powered B2C, B2B, Wholesale, and Industrial Marketplace while preserving 100% of existing platform functionality, data, and Vercel deployability.
+**Target:** Upgrade Safeer into a comprehensive AI-powered B2C, B2B, Wholesale, and Industrial Marketplace while preserving 100% of existing platform functionality, data, and Vercel deployability.
 
 ---
 
-## Phase Overview (12 Controlled Phases)
+## Phase Overview (17 Controlled Phases)
 
 | Phase | Scope | Key Deliverables | Status |
 |---|---|---|---|
@@ -22,6 +22,9 @@
 | **Phase 12** | Deployment & Staging Verification | Vercel build verification (`npm run build:vercel`), `api/index.ts` bundle verification, `.env.staging.example`, deployment readiness checklist, final implementation report | **COMPLETED** |
 | **Phase 13** | Rewards Earning + Focused UI | Admin loyalty earning endpoint, dedicated rewards screen, header navigation entry | **COMPLETED** |
 | **Phase 14** | Navigation, i18n & UI Consistency | Full-route redirect allow-list, grouped/translated header, translated auth flows and shared feedback states, localized text wrappers across screens | **COMPLETED** |
+| **Phase 15** | Release Hardening & Integration Transparency | `/api/v1/*` aliases, integration status endpoint, themed 404, EAS build profiles | **COMPLETED** |
+| **Phase 16** | Authentication Hardening & Security Fixes | Password/OTP/TOTP hardening, lockout, session management APIs, CORS & webhook fixes | **COMPLETED** |
+| **Phase 17** | Post-Registration Account Verification | Kind-specific verification forms & documents for all 5 `RegistrationAccountKind` values, drafts, submit, admin review queue, approval sync into domain profiles | **COMPLETED** |
 
 ---
 
@@ -133,11 +136,11 @@
 - Note: `npm run test:api` requires a test PostgreSQL database (`API_TEST_DATABASE_URL` with "test" in the name) and is validated in CI, not locally.
 
 ### Phase 12 — Deployment & Staging Verification (completed)
-- Build pipeline: `npm run build:vercel` runs `prisma generate`, `tsc -p tsconfig.server.json` (server output to `server-dist/`), cache cleanup, then `expo export -p web`. Server compilation verified; web export step requires additional build time/resources beyond this session.
+- Build pipeline: `npm run build:vercel` runs `prisma generate`, `tsc -p tsconfig.server.json` (server output to `server-dist/`), cache cleanup, then `expo export -p web` and asserts `dist/index.html` exists. Web export failure is now fatal (previously it was silently skipped), so Vercel cannot deploy an empty `dist/`.
 - `api/index.ts`: Vercel serverless handler imports compiled app from `../server-dist/server/index.js`; `vercel.json` includes `server-dist/**` in function bundle and rewrites `/api/*` to `/api/index`.
 - `.env.staging.example`: staging environment template with DATABASE_URL, JWT_SECRET, ALLOWED_ORIGINS, EXPO_PUBLIC_API_URL, STORAGE_MODE/R2, RESEND_API_KEY, CRON_SECRET, ESCROW_MODE/STRIPE, ADMIN credentials, GEMINI_API_KEY, and AI rate limits.
 - Deployment readiness checklist:
-  - [ ] Set `NODE_ENV=staging` or `production`
+  - [ ] Set `NODE_ENV=production` (staging must also use production-equivalent security flags)
   - [ ] Configure `DATABASE_URL` to a managed PostgreSQL instance
   - [ ] Set strong `JWT_SECRET` (32+ random characters)
   - [ ] Configure `ALLOWED_ORIGINS` for staging/production domains
@@ -167,7 +170,7 @@
 ### Phase 14 — Navigation, i18n & UI Consistency (completed)
 - Goal: remove the highest-friction gaps found in the end-to-end audit without changing domain APIs or the Prisma schema.
 - Navigation: `src/data/navigation.ts` allow-list now covers every shipped screen (factories, marketplace, wholesale, private-label, business, finance, rewards, entrepreneur, assistant, notifications, products, supplier portal), normalizes `.`/`..` segments, rejects encoded traversal, and preserves query/fragment suffixes when producing a safe `next` destination.
-- Header: `src/components/b2b/AppHeader.tsx` groups links into primary actions and a translated "More" group; the mobile menu is scrollable with an explicit expanded state. Navigation links, the "More" label and accessibility strings use the language dictionary; the permanent brand wordmark (`سوقي` / `للتصنيع والتوريد`) and role labels remain Arabic source strings (`roleLabel(role, locale)` can localize the latter). Desktop and mobile both expose the secondary group without crowding the bar.
+- Header: `src/components/b2b/AppHeader.tsx` groups links into primary actions and a translated "More" group; the mobile menu is scrollable with an explicit expanded state. Navigation links, the "More" label and accessibility strings use the language dictionary; the permanent brand wordmark (`سفير` / `للتصنيع والتوريد`) and role labels remain Arabic source strings (`roleLabel(role, locale)` can localize the latter). Desktop and mobile both expose the secondary group without crowding the bar.
 - i18n: added complete `nav.*`, `feedback.*`, and `auth.*` dictionaries for `ar`, `en`, `zh`, `fr`; login/register now use `t()` for titles, fields, validation messages and accessibility labels instead of hardcoded Arabic. `ApiFeedback` uses the same translated loading/error/retry/empty states.
 - Shared text surface: all screens under `src/app/` and the main dashboard/admin/review components import `Text`/`TextInput` through `src/components/b2b/rn.ts`, so existing Arabic copy is routed through the translation dictionary and receives consistent RTL alignment automatically.
 - Demo mode: no behavioral change; fallback data remains strictly gated by `EXPO_PUBLIC_DEMO_MODE=true`, so production/test runs continue to surface real API failures.
@@ -186,9 +189,31 @@
 - Docs harmonized: `docs/API_ANALYSIS.md`, `docs/FEATURE_GAP_ANALYSIS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `README.md` and `DEPLOYMENT_STATUS.md` now describe the real code rather than the earlier architecture proposals.
 - Verification: `npm run build:vercel` completed (Prisma client, server TypeScript and `expo export -p web` → `dist`); `npm run typecheck`, `npx tsc -p tsconfig.server.json`, `npm run lint` and `npm test` pass. `npm run test:api` still requires a dedicated `API_TEST_DATABASE_URL` with migrations applied.
 
+### Phase 16 — Authentication Hardening, Security Fixes & Consistency (completed 2026-12-21)
+- Goal: close the highest-risk findings from the backend/frontend/docs audits without changing the public API shape of existing endpoints.
+- Database: added the additive migration `20261219100000_auth_hardening` (account lockout/verification/TOTP fields, purpose-salted `EmailVerificationCode` table, refresh-token device/family metadata). All 12 migrations are applied locally; no destructive changes.
+- Password security: `server/security/password.ts` centralizes bcrypt hashing with configurable cost, complexity rules, common-password blocklist and HIBP k-anonymity checks. Login transparently upgrades stale hashes; register, admin account creation and admin seeding all enforce the same policy.
+- Auth API (`server/routes/auth.ts`): progressive lockout with exponential backoff, uniform login errors with timing equalization, purpose-salted one-time codes (`/email/verify`, `/email/resend`, `/password-reset/request`, `/password-reset/confirm`), TOTP enrollment/verify/disable/recovery codes, and session listing/revocation. Login now returns a `twoFactorRequired` challenge instead of a session when 2FA applies.
+- Refresh/session security (`server/auth.ts`): `sessionMetadata()` binds device id/IP/user-agent, replay detection revokes the whole family, and `getSessionAccountId()` prevents cross-account session revocation.
+- Backend fixes: business-order factory/PO party validation, AI search/recommendation per-account rate limits, Stripe webhook session/amount/currency binding plus ledger idempotency, CORS fail-closed in production, and a Base32 masking bug in `server/security/totp.ts` that produced invalid/short TOTP secrets (found by the new RFC 6238 test).
+- Frontend fixes: real 2FA challenge/enrollment step on the login screen, single-flight refresh with stale-session cleanup, React Query cache isolation by account id and clearing on auth changes, `QueryClientProvider` hoisted above `AuthProvider`, onboarding route collision removed (`(onboarding)/index.tsx` → `onboarding/index.tsx`), assistant factory links use `id` instead of `slug`, `onboarding.cta`/`footer.styleGuide` + 2FA keys added to all four dictionaries, formatter/theme side effects moved out of render, `ui/Input` direction derived from language, and `ui/Button` made genuinely haptic-free.
+- Deployment config: `build:vercel` now fails on export error and asserts `dist/index.html`; `.env.staging.example` uses a production-equivalent `NODE_ENV`, a correct API base URL (no double `/api`), DEMO escrow until Stripe keys are set, and explicit auth hardening flags; `.env.example` documents every consumed config key.
+- Tests/docs: added `server/security/auth-hardening.test.ts` (password rules, transparent rehash, OTP hashing/cooldown, RFC 6238 TOTP vector, recovery codes); `npm test` is now **79/79**. Rewrote `docs/security-checklist.md` with API-vs-UI status, refreshed model/router/screen counts and SDK versions across the docs, and marked `SECURITY_AUDIT.md` as a historical snapshot.
+- Verification: `npx tsc --noEmit`, `npx tsc -p tsconfig.server.json --noEmit`, `npm test` and `npm run lint` pass. Local API smoke test: `/api/v1/health` 200 with `database: ok`, login 200 for a valid account. `npm run test:api` still needs a disposable `API_TEST_DATABASE_URL`.
+
+### Phase 17 — Post-Registration Account Verification (completed 2026-12-23)
+- Goal: complete the post-signup account verification flow for every `RegistrationAccountKind` (`FACTORY`, `TRADING_COMPANY`, `SUPPLY_CHAIN`, `LOGISTICS`, `CONSULTING_OFFICE`) without breaking existing auth or domain API contracts.
+- Shared schema: `shared/verification-schema.ts` defines kind-specific field and document specs, statuses (`UNVERIFIED`, `DRAFT`, `SUBMITTED`, `IN_REVIEW`, `APPROVED`, `REJECTED`, `SUSPENDED`), `getMissingRequirements()` and `computeVerificationCompleteness()`, consumed by both server and Expo client.
+- Database: additive migration `20261223130000_account_verification` adds `AccountVerification`, `AccountVerificationDocument`, `AccountVerificationDocumentKind` (13 values) and relations to `PlatformAccount`/`Organization`; 16 migrations applied locally.
+- Server: `server/domain/verification.ts` (Zod draft/submit builders and `ApiError` assertions), `server/routes/verification.ts` (user `/api/verification*` + admin `/api/admin/verifications*`), `server/index.ts` mounts both at `/api/*` and `/api/v1/*`. Validation and MIME whitelist in `server/validation.ts`, `server/services/storage.ts`, presign purpose `"account-verification"` in `server/routes/uploads.ts`; documents optional unless `VERIFICATION_REQUIRE_DOCUMENTS=true` (default `false`). Document object keys must start with `${organizationId}/account-verification/`; PDF/JPEG/PNG/WebP up to 25 MB; one document per `(verification, kind)`.
+- Review lifecycle: editable in `UNVERIFIED`/`DRAFT`/`REJECTED`; submit requires all required fields + `declarationAccepted`; admin decisions write `AuditEvent`, `OutboxEvent` (`account.verification.reviewed`) and an in-app notification; `APPROVED` syncs `SupplierProfile`, plus `Factory`/`FactoryDocument` for `FACTORY` and `LogisticsProvider` for `LOGISTICS`, satisfying downstream verification gates on RFQ invitations/quotes.
+- Frontend: `src/app/verification/index.tsx` (schema-driven multi-step form, draft save, document upload via presign, declaration, status/completeness card), `src/app/admin/verifications.tsx` (status-filterable review queue with decision notes), `src/data/verification.ts`, `src/data/uploads.ts`, DEMO-mode shims in `src/state/localWorkspace.ts`, post-registration redirect to `/verification` via `/success` in `src/app/(auth)/register.tsx`, `/verification` added to `src/data/navigation.ts` allow-list, admin entry in `src/components/b2b/admin/AdminDashboard.tsx`, and `verification.*` / `admin.*` keys added to all four language dictionaries.
+- Tests: `server/verification.test.ts` covers all five kinds, completeness, declaration enforcement and object-key/document-kind scoping; `server/api.test.ts` covers the full draft → document → submit → admin review → approval sync path.
+- Verification: `npm run typecheck`, `npx tsc -p tsconfig.server.json --noEmit`, `npm run lint`, `npm test` and `npm run test:api` (against a disposable `API_TEST_DATABASE_URL`).
+
 ## Execution Rules per Phase
 
 At the conclusion of every phase:
-1. Run `npm run typecheck`, `npx tsc -p tsconfig.server.json --noEmit`, `npm test`, `npm run test:api` (against `souqi_test`), and `npm run lint`.
-2. Verify zero regressions in existing Souqi endpoints and screens.
+1. Run `npm run typecheck`, `npx tsc -p tsconfig.server.json --noEmit`, `npm test`, `npm run test:api` (against `safeer_test`), and `npm run lint`.
+2. Verify zero regressions in existing Safeer endpoints and screens.
 3. Update `docs/DEVELOPMENT_ROADMAP.md` and relevant technical docs with exact modified files, created APIs, database migrations, and test results.

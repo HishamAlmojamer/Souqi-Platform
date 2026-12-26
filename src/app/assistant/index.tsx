@@ -125,7 +125,7 @@ export default function AssistantScreen() {
         >
           <ScreenEntrance style={styles.content}>
             <View style={styles.headingCopy}>
-              <Text style={styles.kicker}>Souqi Intelligence</Text>
+              <Text style={styles.kicker}>Safeer Intelligence</Text>
               <Text style={styles.pageTitle}>المساعد الذكي والبحث الذكي</Text>
               <Text style={styles.pageSubtitle}>
                 مساعد مصادر يعمل على بيانات المنصة المصرح لك بها، مع بحث فوري عن المنتجات والمصانع والموردين وترشيحات مبنية على القدرات والتحقق.
@@ -294,7 +294,7 @@ export default function AssistantScreen() {
                   <View style={styles.panel}>
                     <Text style={styles.panelTitle}>مصانع مطابقة</Text>
                     {searchResults.factories.map((factory) => (
-                      <MotionPressable key={factory.id} accessibilityRole="button" onPress={() => router.navigate(`/factories/${factory.slug}` as any)} style={styles.resultRow}>
+                      <MotionPressable key={factory.id} accessibilityRole="button" onPress={() => router.navigate(`/factories/${factory.id}` as any)} style={styles.resultRow}>
                         <View style={styles.resultCopy}>
                           <Text style={styles.itemTitle}>{factory.name}</Text>
                           <Text style={styles.meta}>{factory.city ?? ''} · {factory.countryCode} · تقييم {factory.ratingAvg}</Text>
@@ -330,7 +330,7 @@ export default function AssistantScreen() {
                     <Text style={styles.meta}>ترتيب حسب التحقق والملاءمة</Text>
                   </View>
                   {recommendations.length ? recommendations.map(({ factory, score, reasons }) => (
-                    <MotionPressable key={factory.id} accessibilityRole="button" onPress={() => router.navigate(`/factories/${factory.slug}` as any)} style={styles.recommendationCard}>
+                    <MotionPressable key={factory.id} accessibilityRole="button" onPress={() => router.navigate(`/factories/${factory.id}` as any)} style={styles.recommendationCard}>
                       <View style={styles.rowBetween}>
                         <Text style={styles.itemTitle}>{factory.name}</Text>
                         <Text style={styles.score}>{score}</Text>

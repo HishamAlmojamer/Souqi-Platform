@@ -10,6 +10,7 @@ export const UPLOAD_PURPOSES = [
   "product-media",
   "inspection-reports",
   "factory-documents",
+  "account-verification",
 ] as const;
 
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];

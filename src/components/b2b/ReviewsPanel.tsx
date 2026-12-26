@@ -86,13 +86,13 @@ export function ReviewsPanel({ targetType, targetId }: ReviewsPanelProps) {
                   {review.verifiedPurchase ? ' · شراء موثّق' : ''}
                 </Text>
               </View>
-              <Text style={{ color: '#B08A32', fontSize: 13, fontWeight: '900' }}>{'★'.repeat(review.rating)}</Text>
+              <Text style={[s.warningText, { fontSize: 13, fontWeight: '900' }]}>{'★'.repeat(review.rating)}</Text>
             </View>
             {review.comment ? <Text style={s.body}>{review.comment}</Text> : null}
             {account?.id === review.reviewer.id ? (
               <View style={s.buttonRow}>
-                <MotionPressable accessibilityRole="button" style={[s.button, { backgroundColor: '#FBECE2' }]} onPress={() => { void remove(review.id); }}>
-                  <Text style={[s.buttonText, { color: '#8A4A29' }]}>حذف تقييمي</Text>
+                <MotionPressable accessibilityRole="button" style={[s.button, s.dangerButton]} onPress={() => { void remove(review.id); }}>
+                  <Text style={[s.buttonText, s.dangerButtonText]}>حذف تقييمي</Text>
                 </MotionPressable>
               </View>
             ) : null}
@@ -120,7 +120,6 @@ export function ReviewsPanel({ targetType, targetId }: ReviewsPanelProps) {
         value={title}
         onChangeText={setTitle}
         placeholder="عنوان قصير (اختياري)"
-        placeholderTextColor="#8A948D"
         style={s.input}
         textAlign="right"
       />
@@ -129,7 +128,6 @@ export function ReviewsPanel({ targetType, targetId }: ReviewsPanelProps) {
         value={comment}
         onChangeText={setComment}
         placeholder="شارك تجربتك في الجودة والتعامل والتسليم"
-        placeholderTextColor="#8A948D"
         style={[s.input, s.inputMultiline]}
         textAlign="right"
         multiline

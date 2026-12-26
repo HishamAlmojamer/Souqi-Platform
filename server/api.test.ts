@@ -75,6 +75,7 @@ async function api<T = unknown>(
 async function register(
   accountType: "BUYER" | "SUPPLIER",
   label: string,
+  registrationKind?: string,
 ): Promise<Account> {
   const email = `api-test-${suffix}-${label}@example.com`;
   const response = await api<SessionResponse>("POST", "/auth/register", {
@@ -84,6 +85,7 @@ async function register(
       email,
       password,
       accountType,
+      ...(registrationKind ? { registrationKind } : {}),
     },
   });
   assert.equal(response.status, 201, JSON.stringify(response.data));
@@ -162,6 +164,8 @@ after(async () => {
       await prisma.product.deleteMany({ where: { supplierOrgId: orgFilter } });
       await prisma.inspectionReport.deleteMany({ where: { organizationId: orgFilter } });
       await prisma.supplierProfile.deleteMany({ where: { organizationId: orgFilter } });
+      await prisma.accountVerificationDocument.deleteMany({ where: { organizationId: orgFilter } });
+      await prisma.accountVerification.deleteMany({ where: { organizationId: orgFilter } });
       await prisma.membership.deleteMany({ where: { organizationId: orgFilter } });
       await prisma.organization.deleteMany({ where: { id: orgFilter } });
     }
@@ -626,9 +630,9 @@ describe("API integration", () => {
     assert.equal(denied.status, 403);
 
     const invalid = await api("POST", "/uploads/presign", {
-      token: supplierA.token,
+      token: buyerA.token,
       body: {
-        organizationId: supplierA.organizationId,
+        organizationId: buyerA.organizationId,
         purpose: "unknown",
         fileName: "spec.pdf",
         mimeType: "application/pdf",
@@ -638,9 +642,9 @@ describe("API integration", () => {
     assert.equal(invalid.status, 400);
 
     const blockedMime = await api("POST", "/uploads/presign", {
-      token: supplierA.token,
+      token: buyerA.token,
       body: {
-        organizationId: supplierA.organizationId,
+        organizationId: buyerA.organizationId,
         purpose: "rfq-attachments",
         fileName: "spec.pdf",
         mimeType: "text/html",
@@ -650,9 +654,9 @@ describe("API integration", () => {
     assert.equal(blockedMime.status, 400);
 
     const blockedExtension = await api("POST", "/uploads/presign", {
-      token: supplierA.token,
+      token: buyerA.token,
       body: {
-        organizationId: supplierA.organizationId,
+        organizationId: buyerA.organizationId,
         purpose: "rfq-attachments",
         fileName: "payload.exe",
         mimeType: "application/pdf",
@@ -662,9 +666,9 @@ describe("API integration", () => {
     assert.equal(blockedExtension.status, 400);
 
     const missingStorage = await api<{ code: string }>("POST", "/uploads/presign", {
-      token: supplierA.token,
+      token: buyerA.token,
       body: {
-        organizationId: supplierA.organizationId,
+        organizationId: buyerA.organizationId,
         purpose: "rfq-attachments",
         fileName: "spec.pdf",
         mimeType: "application/pdf",
@@ -673,6 +677,145 @@ describe("API integration", () => {
     });
     assert.equal(missingStorage.status, 503);
     assert.equal(missingStorage.data.code, "STORAGE_NOT_CONFIGURED");
+  });
+
+  it("completes account verification after registration and activates the approved factory", async () => {
+    const factoryAccount = await register("SUPPLIER", "verification-factory", "FACTORY");
+    const orgId = factoryAccount.organizationId;
+
+    const initial = await api<{
+      kind: string;
+      schema: { fields: unknown[]; documents: unknown[] };
+      storageConfigured: boolean;
+    }>("GET", "/verification", { token: factoryAccount.token });
+    assert.equal(initial.status, 200, JSON.stringify(initial.data));
+    assert.equal(initial.data.kind, "FACTORY");
+    assert.ok(initial.data.schema.fields.length > 12);
+    assert.equal(initial.data.storageConfigured, false);
+
+    const draft = await api<{ verification: { status: string; completeness: number } }>(
+      "PUT",
+      "/verification/draft",
+      {
+        token: factoryAccount.token,
+        body: { organizationId: orgId, data: { legalName: "مصنع الاختبار", city: "الرياض" } },
+      },
+    );
+    assert.equal(draft.status, 200, JSON.stringify(draft.data));
+    assert.equal(draft.data.verification.status, "DRAFT");
+    assert.ok(draft.data.verification.completeness > 0);
+
+    const invalidDoc = await api("POST", "/verification/documents", {
+      token: factoryAccount.token,
+      body: {
+        organizationId: orgId,
+        kind: "PROFESSIONAL_LICENSE",
+        title: "invalid.pdf",
+        objectKey: `${orgId}/account-verification/invalid.pdf`,
+        checksum: "sha256:1234567890abcdef",
+        mimeType: "application/pdf",
+        sizeBytes: 1024,
+      },
+    });
+    assert.equal(invalidDoc.status, 400);
+
+    const document = await api("POST", "/verification/documents", {
+      token: factoryAccount.token,
+      body: {
+        organizationId: orgId,
+        kind: "COMMERCIAL_REGISTER",
+        title: "commercial-register.pdf",
+        objectKey: `${orgId}/account-verification/commercial-register.pdf`,
+        checksum: "sha256:1234567890abcdef",
+        mimeType: "application/pdf",
+        sizeBytes: 1024,
+      },
+    });
+    assert.equal(document.status, 201, JSON.stringify(document.data));
+
+    const incompleteSubmit = await api("POST", "/verification/submit", {
+      token: factoryAccount.token,
+      body: { organizationId: orgId, data: { legalName: "ناقص" } },
+    });
+    assert.equal(incompleteSubmit.status, 400);
+
+    const fullData = {
+      legalName: "مصنع الاختبار المتقدم",
+      commercialRegistrationNumber: "CR-TEST-001",
+      taxNumber: "VA-TEST-001",
+      countryCode: "sa",
+      city: "الرياض",
+      address: "طريق الملك فهد، مبنى 12",
+      establishedYear: 2016,
+      employeeCount: 80,
+      industrySector: "FOOD",
+      mainProducts: "منتجات ألبان",
+      industrialLicenseNumber: "IND-TEST-001",
+      floorAreaSqm: 2400,
+      productionLines: 2,
+      workerCount: 60,
+      annualCapacity: "5000 طن",
+      contactPersonName: "أحمد العتيبي",
+      contactPersonRole: "مدير الامتثال",
+      contactPhone: "+966501234567",
+      declarationAccepted: true,
+    };
+    const submitted = await api<{
+      verification: { id: string; status: string; completeness: number };
+      missingDocuments: string[];
+    }>("POST", "/verification/submit", {
+      token: factoryAccount.token,
+      body: { organizationId: orgId, data: fullData },
+    });
+    assert.equal(submitted.status, 201, JSON.stringify(submitted.data));
+    assert.equal(submitted.data.verification.status, "SUBMITTED");
+    // All required fields are present, but 2 of 3 required documents are still missing.
+    assert.equal(submitted.data.verification.completeness, 83);
+    assert.deepEqual(submitted.data.missingDocuments, ["TAX_CERTIFICATE", "INDUSTRIAL_LICENSE"]);
+
+    const locked = await api("PUT", "/verification/draft", {
+      token: factoryAccount.token,
+      body: { organizationId: orgId, data: fullData },
+    });
+    assert.equal(locked.status, 409);
+
+    const forbidden = await api("GET", "/admin/verifications", { token: factoryAccount.token });
+    assert.equal(forbidden.status, 403);
+
+    const queue = await api<{ total: number; verifications: { id: string }[] }>(
+      "GET",
+      "/admin/verifications?status=SUBMITTED",
+      { token: admin.token },
+    );
+    assert.equal(queue.status, 200, JSON.stringify(queue.data));
+    const item = queue.data.verifications.find(
+      (entry) => entry.id === submitted.data.verification.id,
+    );
+    assert.ok(item, "submitted verification should appear in admin queue");
+
+    const inReview = await api(
+      "PATCH",
+      `/admin/verifications/${submitted.data.verification.id}`,
+      { token: admin.token, body: { status: "IN_REVIEW" } },
+    );
+    assert.equal(inReview.status, 200, JSON.stringify(inReview.data));
+
+    const approved = await api(
+      "PATCH",
+      `/admin/verifications/${submitted.data.verification.id}`,
+      { token: admin.token, body: { status: "APPROVED", decisionNotes: "مطابق" } },
+    );
+    assert.equal(approved.status, 200, JSON.stringify(approved.data));
+
+    const supplierProfile = await prisma!.supplierProfile.findUnique({
+      where: { organizationId: orgId },
+    });
+    assert.equal(supplierProfile?.verificationStatus, "APPROVED");
+    const factory = await prisma!.factory.findFirst({ where: { organizationId: orgId } });
+    assert.ok(factory, "approval should create the factory record");
+    assert.equal(factory?.verificationStatus, "APPROVED");
+    const factoryDocs = await prisma!.factoryDocument.count({ where: { factoryId: factory!.id } });
+    assert.equal(factoryDocs, 1);
   });
 
   it("publishes outbox events into notifications and email delivery", async () => {
