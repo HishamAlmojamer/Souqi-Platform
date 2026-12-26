@@ -483,6 +483,6 @@ export function startOutboxWorker(): () => void {
 
   tick();
   const timer = setInterval(tick, config.outbox.intervalMs);
-  timer.unref();
+  (timer as { unref?: () => void }).unref?.();
   return () => clearInterval(timer);
 }
