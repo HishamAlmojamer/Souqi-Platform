@@ -37,6 +37,19 @@ export function isKnownPrismaError(
   return error instanceof Prisma.PrismaClientKnownRequestError;
 }
 
+export function isPrismaInitializationError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientInitializationError) return true;
+  return error instanceof Error && error.name === "PrismaClientInitializationError";
+}
+
+export function isPrismaConnectionError(error: unknown): boolean {
+  if (isPrismaInitializationError(error)) return true;
+  if (isKnownPrismaError(error)) {
+    return ["P1000", "P1001", "P1002", "P1003", "P1008", "P1017"].includes(error.code);
+  }
+  return false;
+}
+
 export async function disconnectDatabase(): Promise<void> {
   await prisma.$disconnect();
 }

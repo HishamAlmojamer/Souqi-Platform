@@ -6,7 +6,7 @@ import type {
   Response,
 } from "express";
 import { ZodError } from "zod";
-import { isKnownPrismaError } from "./db.js";
+import { isKnownPrismaError, isPrismaConnectionError } from "./db.js";
 
 export class ApiError extends Error {
   constructor(
@@ -81,6 +81,17 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
       code: "INVALID_JSON",
       error: "Invalid JSON format",
       message: "Invalid JSON format",
+      ...(rid ? { requestId: rid } : {}),
+    });
+    return;
+  }
+
+  if (isPrismaConnectionError(error)) {
+    console.error("Database connection/initialization error", error);
+    res.status(503).json({
+      code: "DATABASE_UNAVAILABLE",
+      error: "Database is currently unavailable. Ensure the database is running and migrations are applied.",
+      message: "Database is currently unavailable. Ensure the database is running and migrations are applied.",
       ...(rid ? { requestId: rid } : {}),
     });
     return;

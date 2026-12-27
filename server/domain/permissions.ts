@@ -2,28 +2,20 @@ import type { BusinessRole, MembershipRole } from "@prisma/client";
 import type { AccessContext } from "../auth";
 import { ApiError } from "../http";
 import {
-  effectivePermissions as sharedEffectivePermissions,
   hasPermission as sharedHasPermission,
   type PermissionContext as SharedPermissionContext,
+  type PermissionKey,
 } from "../../shared/permissions.js";
 
 export * from "../../shared/permissions.js";
 
 export type PermissionContext = SharedPermissionContext;
 
-export function effectivePermissions(context: PermissionContext): readonly import("../../shared/permissions.js").PermissionKey[] {
-  return sharedEffectivePermissions(context);
-}
-
-export function hasPermission(context: PermissionContext, permission: import("../../shared/permissions.js").PermissionKey): boolean {
-  return sharedHasPermission(context, permission);
-}
-
 export function assertPermission(
   context: PermissionContext,
-  permission: import("../../shared/permissions.js").PermissionKey,
+  permission: PermissionKey,
 ): void {
-  if (!hasPermission(context, permission)) {
+  if (!sharedHasPermission(context, permission)) {
     throw new ApiError(403, "لا تملك الصلاحية المطلوبة لهذا الإجراء", "FORBIDDEN");
   }
 }

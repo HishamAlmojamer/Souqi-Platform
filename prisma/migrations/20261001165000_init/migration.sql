@@ -1,4 +1,12 @@
-CREATE EXTENSION IF NOT EXISTS postgis;
+-- PostGIS is optional: managed Postgres providers such as Prisma Postgres do not
+-- expose the postgis extension. Keep full GIS behavior where available and fall
+-- back to JSONB elsewhere so the schema can be deployed on any PostgreSQL host.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis') THEN
+    CREATE EXTENSION IF NOT EXISTS postgis;
+  END IF;
+END $$;
 
 CREATE TYPE "user_role" AS ENUM ('CUSTOMER', 'MERCHANT', 'DRIVER', 'ADMIN');
 CREATE TYPE "order_status" AS ENUM (
@@ -29,13 +37,21 @@ CREATE TABLE "stores" (
   "address" TEXT NOT NULL,
   "latitude" DOUBLE PRECISION NOT NULL,
   "longitude" DOUBLE PRECISION NOT NULL,
-  "location" geometry(Point, 4326),
   "is_active" BOOLEAN NOT NULL DEFAULT true,
   "preparation_time_mins" INTEGER NOT NULL,
   CONSTRAINT "stores_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "stores_preparation_time_mins_nonnegative"
     CHECK ("preparation_time_mins" >= 0)
 );
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis') THEN
+    EXECUTE 'ALTER TABLE "stores" ADD COLUMN "location" geometry(Point, 4326)';
+  ELSE
+    ALTER TABLE "stores" ADD COLUMN "location" JSONB;
+  END IF;
+END $$;
 
 CREATE TABLE "categories" (
   "id" UUID NOT NULL,
@@ -115,7 +131,12 @@ CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 CREATE INDEX "users_role_idx" ON "users"("role");
 CREATE INDEX "stores_owner_id_idx" ON "stores"("owner_id");
 CREATE INDEX "stores_is_active_idx" ON "stores"("is_active");
-CREATE INDEX "stores_location_gist_idx" ON "stores" USING GIST ("location");
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis') THEN
+    EXECUTE 'CREATE INDEX "stores_location_gist_idx" ON "stores" USING GIST ("location")';
+  END IF;
+END $$;
 CREATE UNIQUE INDEX "categories_store_id_name_key" ON "categories"("store_id", "name");
 CREATE INDEX "categories_store_id_display_order_idx" ON "categories"("store_id", "display_order");
 CREATE INDEX "products_store_id_is_available_idx" ON "products"("store_id", "is_available");
@@ -155,17 +176,22 @@ ALTER TABLE "notifications"
   ADD CONSTRAINT "notifications_user_id_fkey"
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-CREATE FUNCTION "sync_store_location"() RETURNS trigger
-LANGUAGE plpgsql AS $$
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis') THEN
+    EXECUTE 'CREATE FUNCTION "sync_store_location"() RETURNS trigger
+LANGUAGE plpgsql AS $body$
 BEGIN
   NEW."location" := ST_SetSRID(ST_MakePoint(NEW."longitude", NEW."latitude"), 4326);
   RETURN NEW;
 END;
-$$;
+$body$';
 
-CREATE TRIGGER "stores_sync_location"
+    EXECUTE 'CREATE TRIGGER "stores_sync_location"
 BEFORE INSERT OR UPDATE OF "latitude", "longitude" ON "stores"
-FOR EACH ROW EXECUTE FUNCTION "sync_store_location"();
+FOR EACH ROW EXECUTE FUNCTION "sync_store_location"()';
+  END IF;
+END $$;
 
 CREATE FUNCTION "enforce_product_category_store"() RETURNS trigger
 LANGUAGE plpgsql AS $$

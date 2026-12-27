@@ -3,12 +3,8 @@ import { z } from "zod";
 
 import { ApiError } from "../http.js";
 import {
-  computeVerificationCompleteness,
-  getMissingRequirements,
   VERIFICATION_ALL_DOCUMENT_KINDS,
-  VERIFICATION_DOCUMENT_MIME_TYPES,
   VERIFICATION_SCHEMAS,
-  VERIFICATION_STATUSES,
   type VerificationData,
   type VerificationFieldSpec,
   type VerificationKind,

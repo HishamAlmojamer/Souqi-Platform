@@ -1,2 +1,7 @@
 .expo/
+.git/
+node_modules/
+dist/
 *.log
+.env
+.env.vercel.local

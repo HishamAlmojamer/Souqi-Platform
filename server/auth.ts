@@ -55,8 +55,15 @@ declare global {
   }
 }
 
+// jose v6 is ESM-only. TypeScript's CommonJS output rewrites import("jose")
+// into require("jose"), which fails with ERR_REQUIRE_ESM on Vercel's Node
+// runtime. Indirect evaluation keeps a genuine dynamic ESM import.
+const importEsmModule = new Function("specifier", "return import(specifier)") as (
+  specifier: string,
+) => Promise<typeof import("jose")>;
+
 async function getJose() {
-  return import("jose");
+  return importEsmModule("jose");
 }
 
 export async function issueToken(account: AuthAccount): Promise<string> {

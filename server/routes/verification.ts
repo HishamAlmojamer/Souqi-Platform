@@ -35,7 +35,6 @@ import {
 } from "../validation.js";
 
 const EDITABLE_STATUSES: readonly VerificationStatus[] = ["UNVERIFIED", "DRAFT", "REJECTED"];
-const LOCKED_STATUSES: readonly VerificationStatus[] = ["SUBMITTED", "IN_REVIEW", "APPROVED", "SUSPENDED"];
 
 type VerificationWithDocs = Prisma.AccountVerificationGetPayload<{
   include: { documents: true };

@@ -202,10 +202,19 @@ function isNetworkFetchError(error: unknown) {
   );
 }
 
+function isLocalApiBase(base: string) {
+  try {
+    const { hostname } = new URL(base);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return false;
+  }
+}
+
 /** Turn a raw browser/network error into a clear, actionable Arabic message. */
-function normalizeFetchError(error: unknown): Error {
+async function normalizeFetchError(error: unknown): Promise<Error> {
   if (!isNetworkFetchError(error)) {
-    return error instanceof Error ? error : new Error('حدث خطأ غير متوقع أثناء الاتصال بالخادم.');
+    return error instanceof Error ? error : new Error('حدث خطأ غير متوقع. حاول مرة أخرى.');
   }
   let base = '';
   try {
@@ -213,10 +222,28 @@ function normalizeFetchError(error: unknown): Error {
   } catch {
     /* apiBaseUrl already produced a helpful message; keep a generic one here. */
   }
+  if (!base) {
+    return new Error('تعذر الاتصال بخادم API. تأكد من إعداد EXPO_PUBLIC_API_URL ثم أعد تشغيل التطبيق.');
+  }
+  if (isLocalApiBase(base)) {
+    return new Error(
+      `تعذر الاتصال بخادم API على ${base}. تحقق من أن خادم التطوير يعمل (الأمر "npm run dev") وأن قاعدة البيانات مُشغّلة (الأمر "npm run db:up"). إذاعدلت EXPO_PUBLIC_API_URL فأعد تشغيل التطبيق.`,
+    );
+  }
+  try {
+    const probe = await fetch(`${base}/api/health`, { cache: 'no-store' });
+    const payload = await probe.json().catch(() => ({}));
+    if (probe.status === 503 && payload.database === 'unavailable') {
+      return new Error('خادم API يعمل لكن قاعدة بيانات الإنتاج غير متصلة حاليًا (503). لا يمكن تسجيل الدخول حتى تُصلح إعدادات قاعدة البيانات ويُعاد نشر الخدمة.');
+    }
+    if (probe.ok) {
+      return new Error(`تعذر إتمام الطلب إلى ${base}. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.`);
+    }
+  } catch {
+    /* Health endpoint unreachable; fall through to the generic remote message. */
+  }
   return new Error(
-    base
-      ? `تعذر الاتصال بخادم API على ${base}. تأكد من تشغيل الخادم باستخدام "npm run dev" (يشغّل الواجهة والخادم معًا) ومن تشغيل قاعدة البيانات بـ "npm run db:up". إذا عدّلت EXPO_PUBLIC_API_URL فأعد تشغيل التطبيق، ثم حاول تسجيل الدخول مجددًا.`
-      : 'تعذر الاتصال بخادم API. تأكد من تشغيل الخادم وضبط المتغير EXPO_PUBLIC_API_URL في ملف البيئة، ثم أعد المحاولة.',
+    `تعذر الاتصال بخادم API على ${base}. قد يكون الخادم غير متاح مؤقتًا أو توجد مشكلة في إعدادات النشر/قاعدة البيانات. افحص /api/health وتأكد من صحة متغيرات البيئة على الخادم (مثل DATABASE_URL و ALLOWED_ORIGINS)، ثم أعد المحاولة.`,
   );
 }
 
@@ -469,7 +496,7 @@ async function fetchMe(token: string, account?: AuthAccount): Promise<MeResult> 
     ensureJson(response);
   } catch (error) {
     if (!DEMO_MODE) {
-      throw normalizeFetchError(error);
+      throw await normalizeFetchError(error);
     }
     const role: AppRole = account?.isPlatformAdmin
       ? 'PLATFORM_ADMIN'
@@ -657,7 +684,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ensureJson(response);
     } catch (error) {
       if (!DEMO_MODE) {
-        throw normalizeFetchError(error);
+        throw await normalizeFetchError(error);
       }
       const payload = body as RegisterInput & { email: string; password: string };
       const authResult = path.includes('register')
@@ -700,7 +727,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       ensureJson(response);
     } catch (error) {
-      throw normalizeFetchError(error);
+      throw await normalizeFetchError(error);
     }
     const payload = await parseJson(response);
     if (!response.ok) throw toAuthError(payload as ErrorPayload);
@@ -837,7 +864,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return staticFallbackForPath(path) as T;
         }
       }
-      throw normalizeFetchError(error);
+      throw await normalizeFetchError(error);
     }
   }, [clearSession, persist, session]);
 

@@ -16,7 +16,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import dotenv from 'dotenv';
 
 dotenv.config({ path: '.env.vercel.local' });
@@ -43,17 +43,85 @@ const databaseUrl = requireVar(
   'Add your managed PostgreSQL connection string as PRODUCTION_DATABASE_URL in .env.vercel.local.',
 );
 
-let orgId = process.env.VERCEL_ORG_ID?.trim();
-let projectId = process.env.VERCEL_PROJECT_ID?.trim();
-if (!orgId || !projectId) {
-  const projectFile = '.vercel/project.json';
-  if (!existsSync(projectFile)) {
-    console.error('Missing VERCEL_ORG_ID / VERCEL_PROJECT_ID and .vercel/project.json is absent.');
+// Vercel functions run in an isolated cloud network; a localhost/private DB URL
+// is the most common cause of a degraded /api/health in production.
+try {
+  const parsed = new URL(databaseUrl);
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  ) {
+    console.error(
+      `PRODUCTION_DATABASE_URL host "${host}" is not reachable from Vercel. ` +
+        'Use a managed PostgreSQL URL (Neon, Supabase, Vercel Postgres, etc.).',
+    );
     process.exit(1);
   }
-  const linked = JSON.parse(readFileSync(projectFile, 'utf8'));
-  orgId ??= linked.orgId;
-  projectId ??= linked.projectId;
+} catch {
+  console.error('PRODUCTION_DATABASE_URL is not a valid connection URL.');
+  process.exit(1);
+}
+
+const appUrl = (process.env.VERCEL_APP_URL?.trim() ?? 'https://souqi-platform-8imq.vercel.app').replace(/\/+$/, '');
+const appHost = new URL(appUrl).hostname;
+
+let orgId = process.env.VERCEL_ORG_ID?.trim();
+let projectId = process.env.VERCEL_PROJECT_ID?.trim();
+
+async function vercelApi(path, init = {}, overrideOrgId = orgId) {
+  const separator = path.includes('?') ? '&' : '?';
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    ...(init.headers ?? {}),
+  };
+  const teamUrl = overrideOrgId
+    ? `https://api.vercel.com${path}${separator}teamId=${encodeURIComponent(overrideOrgId)}`
+    : `https://api.vercel.com${path}`;
+  let response = await fetch(teamUrl, { ...init, headers });
+  // Personal accounts use the user id as orgId but reject the teamId query parameter.
+  if (overrideOrgId && (response.status === 400 || response.status === 403 || response.status === 404)) {
+    response = await fetch(`https://api.vercel.com${path}`, { ...init, headers });
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(`Vercel API ${response.status} on ${path}: ${body.error?.message ?? JSON.stringify(body)}`);
+  }
+  return body;
+}
+
+if (!orgId || !projectId) {
+  const projectFile = '.vercel/project.json';
+  if (existsSync(projectFile)) {
+    const linked = JSON.parse(readFileSync(projectFile, 'utf8'));
+    orgId ??= linked.orgId;
+    projectId ??= linked.projectId;
+  }
+  if (!projectId) {
+    console.log(`[link] Looking up Vercel project for ${appHost}...`);
+    const { projects } = await vercelApi('/v9/projects?limit=100', {}, orgId);
+    const match = (projects ?? []).find(
+      (item) =>
+        item.targets?.production?.url === appHost ||
+        item.alias?.includes(appHost) ||
+        item.name === appHost.split('.')[0],
+    );
+    if (!match) {
+      throw new Error(`Could not find a Vercel project serving ${appHost}. Set VERCEL_PROJECT_ID explicitly.`);
+    }
+    projectId = match.id;
+    orgId ??= match.teamId ?? (await vercelApi('/v2/user')).user?.id;
+    console.log(`[link] Found project ${match.name} (${projectId}) under ${orgId}`);
+  }
+  if (!orgId) orgId = (await vercelApi('/v2/user')).user?.id;
+  mkdirSync('.vercel', { recursive: true });
+  writeFileSync('.vercel/project.json', JSON.stringify({ orgId, projectId }, null, 2) + '\n');
 }
 
 let jwtSecret = process.env.JWT_SECRET?.trim();
@@ -64,8 +132,6 @@ if (!jwtSecret) {
   writeFileSync(localFile, `${existing}${existing.endsWith('\n') || !existing ? '' : '\n'}JWT_SECRET="${jwtSecret}"\n`, { mode: 0o600 });
   console.log('Generated a new JWT_SECRET and saved it to .env.vercel.local (git-ignored).');
 }
-
-const appUrl = (process.env.VERCEL_APP_URL?.trim() ?? 'https://souqi-platform-8imq.vercel.app').replace(/\/+$/, '');
 const allowedOrigins = [
   ...(appUrl ? [appUrl] : []),
   ...(process.env.ALLOWED_ORIGINS?.split(',').map((item) => item.trim()).filter(Boolean) ?? []),
@@ -75,28 +141,12 @@ const desiredEnv = {
   DATABASE_URL: databaseUrl,
   JWT_SECRET: jwtSecret,
   ALLOWED_ORIGINS: allowedOrigins,
+  APP_URL: appUrl,
   EXPO_PUBLIC_API_URL: appUrl,
   EXPO_PUBLIC_DEMO_MODE: 'false',
 };
-
-async function vercelApi(path, init = {}) {
-  const separator = path.includes('?') ? '&' : '?';
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-    ...(init.headers ?? {}),
-  };
-  const teamUrl = `https://api.vercel.com${path}${separator}teamId=${encodeURIComponent(orgId)}`;
-  let response = await fetch(teamUrl, { ...init, headers });
-  // Personal accounts use the user id as orgId but reject the teamId query parameter.
-  if (response.status === 400 || response.status === 403 || response.status === 404) {
-    response = await fetch(`https://api.vercel.com${path}`, { ...init, headers });
-  }
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(`Vercel API ${response.status} on ${path}: ${body.error?.message ?? JSON.stringify(body)}`);
-  }
-  return body;
+if (process.env.CRON_SECRET?.trim()) {
+  desiredEnv.CRON_SECRET = process.env.CRON_SECRET.trim();
 }
 
 async function syncEnvironment() {
@@ -129,7 +179,8 @@ await syncEnvironment();
 console.log('[3/3] Deploying to Vercel production...');
 const deployArgs = ['--yes', 'vercel@latest', '--prod', '--yes'];
 if (appUrl) deployArgs.push('--build-env', `EXPO_PUBLIC_API_URL=${appUrl}`);
-run(process.platform === 'win32' ? 'npx.cmd' : 'npx', deployArgs, {
+const isWindows = process.platform === 'win32';
+run(isWindows ? 'cmd.exe' : 'npx', isWindows ? ['/c', 'npx', ...deployArgs] : deployArgs, {
   env: { ...process.env, VERCEL_TOKEN: token, VERCEL_ORG_ID: orgId, VERCEL_PROJECT_ID: projectId },
 });
 
